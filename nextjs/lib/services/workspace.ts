@@ -3,6 +3,8 @@ import { ENDPOINTS } from "@/lib/endpoints";
 import type { Reply, Workspace } from "@/lib/types";
 
 export const workspaceService = {
+  list: (): Promise<Workspace[]> => apiRequest<Workspace[]>(ENDPOINTS.workspace.list()),
+
   create: (name: string): Promise<Workspace> =>
     apiRequest<Workspace>(ENDPOINTS.workspace.create(), "POST", { name, owner_id: "" }),
 

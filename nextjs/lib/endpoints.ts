@@ -27,6 +27,7 @@ export const ENDPOINTS = {
     deleteMe: () => build("/api/users/me"),
   },
   workspace: {
+    list: () => build("/api/workspaces"),
     create: () => build("/api/workspaces"),
     get: (workspaceId: string) => build("/api/workspaces/:workspaceId", { workspaceId }),
     rename: (workspaceId: string) => build("/api/workspaces/:workspaceId", { workspaceId }),
@@ -60,6 +61,23 @@ export const ENDPOINTS = {
       build("/api/workspaces/:workspaceId/cards/:cardId", { workspaceId, cardId }),
     remove: (workspaceId: string, cardId: string) =>
       build("/api/workspaces/:workspaceId/cards/:cardId", { workspaceId, cardId }),
+  },
+  usage: {
+    summary: (workspaceId: string, cardId: string, range: string) =>
+      build("/api/workspaces/:workspaceId/cards/:cardId/usage?range=:range", {
+        workspaceId,
+        cardId,
+        range,
+      }),
+    logs: (workspaceId: string, cardId: string, range: string, limit: number) =>
+      build("/api/workspaces/:workspaceId/cards/:cardId/usage/logs?range=:range&limit=:limit", {
+        workspaceId,
+        cardId,
+        range,
+        limit,
+      }),
+    history: (workspaceId: string, cardId: string) =>
+      build("/api/workspaces/:workspaceId/cards/:cardId/history", { workspaceId, cardId }),
   },
   gateway: {
     models: () => build("/v1/models"),

@@ -54,14 +54,20 @@ export type Model = {
 
 export type CardStatus = "active" | "paused";
 
+export type WorkspaceMemberRole = "admin" | "mod" | "member";
+
 export type Card = {
   card_id: string;
   workspace_id: string;
   owner_id: string;
   name: string;
   provider_id: string;
-  model_id: string;
+  model_id: string | null;
   status: CardStatus;
+  token_quota_daily: number | null;
+  token_quota_monthly: number | null;
+  max_output_tokens: number | null;
+  soft_threshold_pct: number;
   created_at: string;
   updated_at: string;
 };
@@ -69,6 +75,32 @@ export type Card = {
 export type CardCreateResult = {
   card: Card;
   api_key: string;
+};
+
+export type WorkspaceMember = {
+  workspace_id: string;
+  user_id: string;
+  role: WorkspaceMemberRole;
+  created_at: string;
+};
+
+export type UsageRange = "1h" | "today" | "7d" | "30d";
+
+export type UsageSummary = {
+  card_id: string;
+  range: string;
+  since: string;
+  cost_usd: string;
+  total_tokens: number;
+  input_tokens: number;
+  output_tokens: number;
+  cached_input_tokens: number;
+  reasoning_tokens: number;
+  requests: number;
+  remaining_tokens: number | null;
+  token_quota_daily: number | null;
+  token_quota_monthly: number | null;
+  soft_threshold_pct: number;
 };
 
 export type Reply = {
