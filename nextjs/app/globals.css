@@ -227,7 +227,7 @@
 
   body {
     @apply bg-background text-foreground;
-    font-weight: 400
+    font-weight: 350
   }
 
   html {

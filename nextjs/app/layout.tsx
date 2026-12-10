@@ -19,7 +19,7 @@ const geistMono = Geist_Mono({
 
 export const metadata: Metadata = {
   title: "Infernet",
-  description: "Bring your own keys. Use them everywhere.",
+  description: "AI tokens flexible like money",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
@@ -28,6 +28,9 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       lang="en"
       className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
     >
+      <head>
+        <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=5" />
+      </head>
       <body className="min-h-full flex flex-col">
         <ClerkProvider afterSignOutUrl="/login" appearance={{ theme: shadcn }}>
           {children}

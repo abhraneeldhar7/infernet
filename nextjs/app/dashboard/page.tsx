@@ -1,6 +1,6 @@
 "use client"
 import AccessCard from "@/components/access-card/access-card";
-import StatCard from "@/components/shared/star-card";
+import StatCard from "@/components/shared/stat-card";
 import { UsageChart } from "@/components/shared/usage-chart";
 import ScreenTabs from "@/components/tabs/screen-tabs";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -19,7 +19,7 @@ export default function Dashboard() {
     return (<div className="relative">
         <div className="z-5 fixed w-full top-0 left-0 flex flex-col">
 
-            <div className="w-full flex items-center justify-between px-2 md:px-3 py-2.5 border-b bg-background">
+            <div className="w-full flex items-center justify-between px-3 md:px-3 py-2.5 border-b bg-background">
                 <div className="flex items-center gap-2.5">
                     <Image src="/logos/infernet_logo_dark_transparent_trimmed.png" className="h-[25px] w-[25px] dark:hidden block object-cover" alt="" height={100} width={100} />
                     <Image src="/logos/infernet_logo_light_transparent_trimmed.png" className="h-[25px] w-[25px] hidden dark:block object-cover" alt="" height={100} width={100} />
@@ -30,7 +30,7 @@ export default function Dashboard() {
                         <PopoverTrigger>
                             <div className="flex items-center gap-2 leading-none transition-all rounded-sm hover:bg-muted p-1 pr-2.5">
                                 <div className="text-background rounded-xs p-1 flex items-center justify-center text-[11px] h-[25px] w-[25px] bg-foreground">AB</div>
-                                <p className="text-sm truncate max-w-[120px] w-full">Abhraneel Dhar's workspace</p>
+                                <p className="text-sm truncate max-w-[140px] md:max-w-[120px] w-full">Abhraneel Dhar's workspace</p>
                                 <ChevronDown size={16} />
                             </div>
                         </PopoverTrigger>
@@ -49,7 +49,7 @@ export default function Dashboard() {
 
 
                 <div className="flex items-center gap-3">
-                    <InputGroup className="max-w-sm">
+                    <InputGroup className="max-w-sm hidden md:flex">
                         <InputGroupInput placeholder="Search..." />
                         <InputGroupAddon>
                             <SearchIcon className="text-muted-foreground" />
@@ -72,7 +72,7 @@ export default function Dashboard() {
 
         </div>
 
-        <div className="pt-30 px-5">
+        <div className="pt-28 md:pt-30 px-3 md:px-5">
             <div className="content-max mx-auto">
                 <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
                     <StatCard />
