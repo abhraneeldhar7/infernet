@@ -64,6 +64,34 @@ class Workspace(BaseEntity):
     updated_at: datetime = Field(default_factory=utcnow)
 
 
+class WorkspaceMemberRole(StrEnum):
+    ADMIN = "admin"
+    MOD = "mod"
+    MEMBER = "member"
+
+
+class WorkspaceMember(BaseEntity):
+    """who can see a workspace. one row per user per workspace.
+
+    the list of workspaces a user can open is read from here, never from
+    workspaces.owner_id. owner_id stays on the workspace as the record of who
+    created it, access always comes from this table.
+    """
+
+    table_name: ClassVar[str] = "workspace_members"
+    columns: ClassVar[tuple[str, ...]] = (
+        "workspace_id",
+        "user_id",
+        "role",
+        "created_at",
+    )
+
+    workspace_id: uuid.UUID
+    user_id: uuid.UUID
+    role: WorkspaceMemberRole = WorkspaceMemberRole.MEMBER
+    created_at: datetime = Field(default_factory=utcnow)
+
+
 class UserProvider(BaseEntity):
     """one connected provider account.
 
@@ -299,6 +327,7 @@ class SystemLog(BaseEntity):
 TABLES: tuple[type[BaseEntity], ...] = (
     User,
     Workspace,
+    WorkspaceMember,
     UserProvider,
     Model,
     Card,

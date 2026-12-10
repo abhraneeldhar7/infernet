@@ -55,7 +55,7 @@ async def get_current_user(
     if user is None:
         raise _unauthorized("user not provisioned, sign in again")
 
-    workspace = await workspace_service.primary_for_owner(db, user["user_id"])
+    workspace = await workspace_service.primary_for_user(db, user["user_id"])
     if workspace is None:
         raise _unauthorized("workspace not provisioned, sign in again")
 

@@ -36,6 +36,7 @@ from app.models.entities import (
     User,
     UserProvider,
     Workspace,
+    WorkspaceMember,
 )
 
 
@@ -56,6 +57,16 @@ TABLE_SPECS: tuple[dict[str, Any], ...] = (
         "foreign_keys": {"owner_id": "users.user_id"},
         "unique": (),
         "indexes": (("owner_id",),),
+    },
+    {
+        "model": WorkspaceMember,
+        "primary_key": ("workspace_id", "user_id"),
+        "foreign_keys": {
+            "workspace_id": "workspaces.workspace_id",
+            "user_id": "users.user_id",
+        },
+        "unique": (),
+        "indexes": (("user_id",),),
     },
     {
         "model": UserProvider,

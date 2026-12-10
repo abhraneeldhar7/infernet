@@ -1,7 +1,17 @@
 """one repository per table, named after the entity"""
 from typing import ClassVar
 
-from app.models.entities import Card, Model, ModelPrice, SystemLog, UsageLog, User, UserProvider, Workspace
+from app.models.entities import (
+    Card,
+    Model,
+    ModelPrice,
+    SystemLog,
+    UsageLog,
+    User,
+    UserProvider,
+    Workspace,
+    WorkspaceMember,
+)
 from app.repositories.base import Repository
 
 
@@ -15,6 +25,12 @@ class WorkspaceRepository(Repository):
     table_name: ClassVar[str] = Workspace.table_name
     entity: ClassVar[type[Workspace]] = Workspace
     primary_key: ClassVar[tuple[str, ...]] = ("workspace_id",)
+
+
+class WorkspaceMemberRepository(Repository):
+    table_name: ClassVar[str] = WorkspaceMember.table_name
+    entity: ClassVar[type[WorkspaceMember]] = WorkspaceMember
+    primary_key: ClassVar[tuple[str, ...]] = ("workspace_id", "user_id")
 
 
 class UserProviderRepository(Repository):
