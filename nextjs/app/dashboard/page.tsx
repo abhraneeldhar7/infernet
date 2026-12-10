@@ -1,9 +1,13 @@
 "use client"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
+import { InputOTPSeparator } from "@/components/ui/input-otp";
+import { Kbd } from "@/components/ui/kbd";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Separator } from "@/components/ui/separator";
-import { ChevronDown, PlusIcon, ScissorsLineDashed, SeparatorVertical } from "lucide-react";
+import { ChevronDown, PlusIcon, ScissorsLineDashed, SearchIcon, SeparatorVertical } from "lucide-react";
 import Image from "next/image";
 
 export default function Dashboard() {
@@ -37,7 +41,17 @@ export default function Dashboard() {
                 </Popover>
             </div>
 
-            <div className="flex items-center">
+
+            <div className="flex items-center gap-3">
+                <InputGroup className="max-w-sm">
+                    <InputGroupInput placeholder="Search..." />
+                    <InputGroupAddon>
+                        <SearchIcon className="text-muted-foreground" />
+                    </InputGroupAddon>
+                    <InputGroupAddon align="inline-end">
+                        <Kbd>⌘K</Kbd>
+                    </InputGroupAddon>
+                </InputGroup>
                 <Avatar>
                     <AvatarFallback>A</AvatarFallback>
                 </Avatar>
