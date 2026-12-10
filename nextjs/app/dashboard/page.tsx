@@ -72,7 +72,7 @@ export default function Dashboard() {
 
         </div>
 
-        <div className="pt-28 md:pt-30 px-3 md:px-5">
+        <div className="py-28 md:py-30 px-3 md:px-5">
             <div className="content-max mx-auto">
                 <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
                     <StatCard />
@@ -96,12 +96,17 @@ export default function Dashboard() {
                     <UsageChart />
                 </div>
 
-                <div className="mt-20 grid grid-cols-1 md:grid-cols-3 gap-3">
-                    <AccessCard className="flex-1" />
-                    <AccessCard />
-                    <AccessCard />
-                    <AccessCard />
-                    <AccessCard />
+                <div className="mt-20 space-y-3 md:space-y-5">
+                    <div className="flex gap-5 items-start justify-between"><Label>Cards</Label>
+                        <Button>Create Card</Button>
+                    </div>
+                    <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                        <AccessCard className="flex-1" />
+                        <AccessCard />
+                        <AccessCard />
+                        <AccessCard />
+                        <AccessCard />
+                    </div>
                 </div>
 
 
