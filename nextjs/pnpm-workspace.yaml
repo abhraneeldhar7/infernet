@@ -1,0 +1,7 @@
+allowBuilds:
+  core-js: set this to true or false
+  sharp: false
+  unrs-resolver: false
+minimumReleaseAgeExclude:
+  - '@clerk/mosaic@0.17.0'
+  - '@clerk/nextjs@7.12.3'

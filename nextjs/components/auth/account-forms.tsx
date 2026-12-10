@@ -1,0 +1,347 @@
+"use client";
+
+import { useState, type FormEvent } from "react";
+import { toast } from "sonner";
+import { useClerk } from "@clerk/nextjs";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { InputOTP, InputOTPGroup, InputOTPSlot } from "@/components/ui/input-otp";
+import { Field, FieldGroup, FieldLabel } from "@/components/ui/field";
+
+const AFTER_AUTH = "/workspace";
+
+function clerkMessage(err: unknown): string | null {
+  const errors = (err as { errors?: Array<{ message?: string }> })?.errors;
+  return errors?.[0]?.message ?? null;
+}
+
+export function firstClerkError(err: unknown): string | null {
+  return clerkMessage(err);
+}
+
+type SignUpFormProps = {
+  globalLoading: boolean;
+  loading: boolean;
+  setLoading: (v: boolean) => void;
+  onScreenChange: (screen: "signup" | "verify") => void;
+  onEmailChange: (email: string) => void;
+};
+
+export function SignUpForm({
+  globalLoading,
+  loading,
+  setLoading,
+  onScreenChange,
+  onEmailChange,
+}: SignUpFormProps) {
+  const clerk = useClerk();
+  const [formValid, setFormValid] = useState(false);
+  const [account, setAccount] = useState({ name: "", email: "", password: "", confirmPassword: "" });
+  const isDisabled = loading || globalLoading;
+
+  const update = (key: keyof typeof account, value: string) => {
+    const next = { ...account, [key]: value };
+    setAccount(next);
+    setFormValid(
+      next.name.trim().length > 1 &&
+        next.email.includes("@") &&
+        next.password.length >= 8 &&
+        next.password === next.confirmPassword,
+    );
+  };
+
+  const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (isDisabled) return;
+    if (account.password !== account.confirmPassword) {
+      toast.error("Passwords do not match");
+      return;
+    }
+    if (!clerk.loaded || !clerk.client) {
+      toast.error("Auth is still loading. Please try again.");
+      return;
+    }
+    setLoading(true);
+    try {
+      const parts = account.name.trim().split(/\s+/);
+      await clerk.client.signUp.create({
+        firstName: parts[0],
+        lastName: parts.slice(1).join(" ") || undefined,
+        emailAddress: account.email,
+        password: account.password,
+      });
+      await clerk.client.signUp.prepareEmailAddressVerification({ strategy: "email_code" });
+      onEmailChange(account.email);
+      onScreenChange("verify");
+      toast.success("Verification code sent to your email");
+    } catch (err) {
+      toast.error(clerkMessage(err) ?? "Failed to create the account");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <form onSubmit={handleSubmit} className="w-full">
+      <FieldGroup>
+        <Field>
+          <FieldLabel htmlFor="signup-name">Name</FieldLabel>
+          <Input
+            id="signup-name"
+            autoComplete="name"
+            placeholder="your name"
+            value={account.name}
+            onChange={(event) => update("name", event.target.value)}
+            disabled={isDisabled}
+            required
+          />
+        </Field>
+        <Field>
+          <FieldLabel htmlFor="signup-email">Email</FieldLabel>
+          <Input
+            id="signup-email"
+            type="email"
+            autoComplete="email"
+            placeholder="you@example.com"
+            value={account.email}
+            onChange={(event) => update("email", event.target.value)}
+            disabled={isDisabled}
+            required
+          />
+        </Field>
+        <Field>
+          <FieldLabel htmlFor="signup-password">Password</FieldLabel>
+          <Input
+            id="signup-password"
+            type="password"
+            autoComplete="new-password"
+            value={account.password}
+            onChange={(event) => update("password", event.target.value)}
+            disabled={isDisabled}
+            required
+          />
+        </Field>
+        <Field>
+          <FieldLabel htmlFor="signup-confirm">Confirm password</FieldLabel>
+          <Input
+            id="signup-confirm"
+            type="password"
+            autoComplete="new-password"
+            value={account.confirmPassword}
+            onChange={(event) => update("confirmPassword", event.target.value)}
+            disabled={isDisabled}
+            required
+          />
+        </Field>
+        <Button type="submit" className="w-full" disabled={isDisabled || !formValid}>
+          Create account
+        </Button>
+      </FieldGroup>
+    </form>
+  );
+}
+
+type SignInFormProps = {
+  globalLoading: boolean;
+  loading: boolean;
+  setLoading: (v: boolean) => void;
+  onScreenChange: (screen: "signin" | "verify") => void;
+  onEmailChange: (email: string) => void;
+};
+
+export function SignInForm({
+  globalLoading,
+  loading,
+  setLoading,
+  onScreenChange,
+  onEmailChange,
+}: SignInFormProps) {
+  const clerk = useClerk();
+  const [formValid, setFormValid] = useState(false);
+  const [account, setAccount] = useState({ email: "", password: "" });
+  const isDisabled = loading || globalLoading;
+
+  const update = (key: keyof typeof account, value: string) => {
+    const next = { ...account, [key]: value };
+    setAccount(next);
+    setFormValid(next.email.includes("@") && next.password.length > 0);
+  };
+
+  const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (isDisabled) return;
+    if (!clerk.loaded || !clerk.client) {
+      toast.error("Auth is still loading. Please try again.");
+      return;
+    }
+    setLoading(true);
+    try {
+      const result = await clerk.client.signIn.create({
+        identifier: account.email,
+        password: account.password,
+      });
+
+      if (result.status === "complete" && result.createdSessionId) {
+        await clerk.setActive({ session: result.createdSessionId, redirectUrl: AFTER_AUTH });
+        return;
+      }
+
+      if (result.status === "needs_second_factor") {
+        onEmailChange(account.email);
+        onScreenChange("verify");
+        toast.success("Enter your two-factor code");
+        return;
+      }
+
+      toast.error("Sign in did not finish. Try again.");
+    } catch (err) {
+      toast.error(clerkMessage(err) ?? "Invalid email or password");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <form onSubmit={handleSubmit} className="w-full">
+      <FieldGroup>
+        <Field>
+          <FieldLabel htmlFor="signin-email">Email</FieldLabel>
+          <Input
+            id="signin-email"
+            type="email"
+            autoComplete="email"
+            placeholder="you@example.com"
+            value={account.email}
+            onChange={(event) => update("email", event.target.value)}
+            disabled={isDisabled}
+            required
+          />
+        </Field>
+        <Field>
+          <FieldLabel htmlFor="signin-password">Password</FieldLabel>
+          <Input
+            id="signin-password"
+            type="password"
+            autoComplete="current-password"
+            value={account.password}
+            onChange={(event) => update("password", event.target.value)}
+            disabled={isDisabled}
+            required
+          />
+        </Field>
+        <Button type="submit" className="w-full" disabled={isDisabled || !formValid}>
+          Sign in
+        </Button>
+      </FieldGroup>
+    </form>
+  );
+}
+
+type VerifyFormProps = {
+  email: string;
+  mode: "signup" | "signin";
+  globalLoading: boolean;
+  loading: boolean;
+  setLoading: (v: boolean) => void;
+  onBack: () => void;
+};
+
+export function VerifyForm({ email, mode, globalLoading, loading, setLoading, onBack }: VerifyFormProps) {
+  const clerk = useClerk();
+  const [code, setCode] = useState("");
+  const [resending, setResending] = useState(false);
+  const isDisabled = loading || globalLoading;
+
+  const verify = async (value: string) => {
+    if (isDisabled || value.length !== 6) return;
+    if (!clerk.loaded || !clerk.client) return;
+    setLoading(true);
+    try {
+      if (mode === "signup") {
+        const result = await clerk.client.signUp.attemptEmailAddressVerification({ code: value });
+        if (result.status !== "complete" || !result.createdSessionId) {
+          toast.error("Verification failed. Try again.");
+          return;
+        }
+        await clerk.setActive({ session: result.createdSessionId, redirectUrl: AFTER_AUTH });
+        return;
+      }
+
+      const result = await clerk.client.signIn.attemptSecondFactor({ strategy: "email_code", code: value });
+      if (result.status !== "complete" || !result.createdSessionId) {
+        toast.error("Invalid code");
+        return;
+      }
+      await clerk.setActive({ session: result.createdSessionId, redirectUrl: AFTER_AUTH });
+    } catch (err) {
+      toast.error(clerkMessage(err) ?? "Invalid code");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleResend = async () => {
+    if (!clerk.loaded || !clerk.client) return;
+    setResending(true);
+    try {
+      if (mode === "signup") {
+        await clerk.client.signUp.prepareEmailAddressVerification({ strategy: "email_code" });
+        toast.success("Code resent");
+      }
+    } catch (err) {
+      toast.error(clerkMessage(err) ?? "Failed to resend the code");
+    } finally {
+      setResending(false);
+    }
+  };
+
+  return (
+    <form
+      onSubmit={(event) => {
+        event.preventDefault();
+        void verify(code);
+      }}
+      className="flex w-full flex-col items-center gap-5"
+    >
+      <p className="text-center text-sm">
+        <span className="text-muted-foreground">
+          {mode === "signup" ? "Verification code sent to" : "Two-factor code for"}
+        </span>
+        <br />
+        {email}
+      </p>
+
+      <InputOTP maxLength={6} value={code} onChange={setCode} disabled={isDisabled} autoFocus>
+        <InputOTPGroup>
+          <InputOTPSlot index={0} />
+          <InputOTPSlot index={1} />
+          <InputOTPSlot index={2} />
+          <InputOTPSlot index={3} />
+          <InputOTPSlot index={4} />
+          <InputOTPSlot index={5} />
+        </InputOTPGroup>
+      </InputOTP>
+
+      <div className="flex w-full flex-col gap-2">
+        <Button type="submit" className="w-full" disabled={isDisabled || code.length !== 6}>
+          Verify code
+        </Button>
+        {mode === "signup" && (
+          <Button
+            type="button"
+            variant="secondary"
+            className="w-full"
+            disabled={isDisabled || resending}
+            onClick={handleResend}
+          >
+            Resend code
+          </Button>
+        )}
+      </div>
+
+      <Button type="button" variant="link" onClick={onBack} disabled={isDisabled}>
+        {mode === "signup" ? "Change email" : "Back to sign in"}
+      </Button>
+    </form>
+  );
+}

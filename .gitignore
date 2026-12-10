@@ -1,0 +1,52 @@
+# os
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# editors
+.vscode/*
+!.vscode/extensions.json
+.idea/
+*.swp
+*.swo
+
+# environment and secrets, never committed, not even a template
+.env
+.env.*
+*.pem
+secrets/
+
+# nextjs / node
+node_modules/
+.next/
+out/
+build/
+dist/
+*.tsbuildinfo
+next-env.d.ts
+.vercel/
+.turbo/
+coverage/
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+bun.lockb
+
+# python / fastapi
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.venv/
+venv/
+scripts/*.out.json
+scripts/*.err.json
+
+# misc
+*.local
+*.bak
+*.orig
