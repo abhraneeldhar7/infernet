@@ -9,12 +9,12 @@
 }
 
 @custom-variant dark (&:is(.dark *));
+@custom-variant hover (&:hover);
+
 
 @theme {
-  --site-max: 1200px;
-  --content-max: 800px;
 
-  --text-xs: 0.8rem;
+  --text-xs: 0.7rem;
   --text-sm: 0.89rem;
   --text-base: 1rem;
   --text-md: 1.2rem;
@@ -22,7 +22,7 @@
   --text-xl: 1.8rem;
   --text-2xl: 2.6rem;
   --text-3xl: 3rem;
-  --text-4xl: 3.6rem;
+  --text-4xl: 4rem;
 
   --font-weight-medium: 420;
   --font-weight-semibold: 500;
@@ -40,11 +40,15 @@
 }
 
 .site-max {
-  max-width: var(--site-max);
+  max-width: 1200px;
+  width: full;
+  margin: 0 auto;
 }
 
 .content-max {
-  max-width: var(--content-max);
+  max-width: 1000px;
+  width: full;
+  margin: 0 auto;
 }
 
 @theme inline {
@@ -92,33 +96,41 @@
   /* --radius-4xl: calc(var(--radius) * 2.6); */
   --animate-marquee: marquee var(--duration) infinite linear;
   --animate-marquee-vertical: marquee-vertical var(--duration) linear infinite;
-  @keyframes marquee {
-  from {
-    transform: translateX(0);
-    }
-  to {
-    transform: translateX(calc(-100% - var(--gap)));
-    }
-  }
-  @keyframes marquee-vertical {
-  from {
-    transform: translateY(0);
-    }
-  to {
-    transform: translateY(calc(-100% - var(--gap)));
-    }
-  }
-  --animate-ripple: ripple var(--duration,2s) ease calc(var(--i, 0)*.2s) infinite
 
-;
+  @keyframes marquee {
+    from {
+      transform: translateX(0);
+    }
+
+    to {
+      transform: translateX(calc(-100% - var(--gap)));
+    }
+  }
+
+  @keyframes marquee-vertical {
+    from {
+      transform: translateY(0);
+    }
+
+    to {
+      transform: translateY(calc(-100% - var(--gap)));
+    }
+  }
+
+  --animate-ripple: ripple var(--duration, 2s) ease calc(var(--i, 0)*.2s) infinite;
+
   @keyframes ripple {
-  0%, 100% {
-    transform: translate(-50%, -50%) scale(1);
+
+    0%,
+    100% {
+      transform: translate(-50%, -50%) scale(1);
     }
-  50% {
-    transform: translate(-50%, -50%) scale(0.9);
+
+    50% {
+      transform: translate(-50%, -50%) scale(0.9);
     }
-  }}
+  }
+}
 
 :root {
   --background: oklch(1 0 0);
@@ -221,12 +233,15 @@
   html {
     @apply font-sans;
   }
+
 }
 
 html {
   font-size: 16px;
+
   &::-webkit-scrollbar {
     display: none;
   }
+
   scrollbar-width: none;
 }
