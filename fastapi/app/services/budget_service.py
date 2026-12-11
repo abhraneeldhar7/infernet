@@ -1,22 +1,11 @@
-"""admission and settlement for a card's token quota.
-
-a card counts its limit in tokens. the usd a user types at creation was
-converted to tokens once and never stored, so this module only ever compares
-integers.
-
-concurrency: spent totals come from usage_logs and never change once written,
-so they are read outside the guard. the only moving number is reserved_tokens
-on the card row, and the check plus the increment happen there in one
-statement. two requests fighting for the last tokens cannot both win.
-"""
 import logging
 import uuid
 from datetime import datetime, timedelta, timezone
 
-from sqlalchemy import text
+from sqlalchemy import func, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.models.tables import TABLES
+from app.entities import Card
 from app.services import usage_service
 
 logger = logging.getLogger(__name__)
@@ -42,7 +31,7 @@ class Admission:
 
 
 class BudgetService:
-    def estimate(self, card: dict, body: dict, last_input: int | None) -> int:
+    def estimate(self, card: Card, body: dict, last_input: int | None) -> int:
         """a token estimate for one request, deliberately generous.
 
         the output side is whatever the request asks for, capped by the card.
@@ -51,7 +40,7 @@ class BudgetService:
         fallback for a card that has never run.
         """
         requested_max = _int(body.get("max_tokens") or body.get("max_completion_tokens"))
-        card_cap = _int(card.get("max_output_tokens"))
+        card_cap = _int(card.max_output_tokens)
         candidates = [value for value in (requested_max, card_cap) if value > 0]
         estimated_output = min(candidates) if candidates else DEFAULT_OUTPUT_ESTIMATE
 
@@ -67,15 +56,15 @@ class BudgetService:
 
         return estimated_input + estimated_output
 
-    async def limits(self, db: AsyncSession, card: dict) -> dict:
+    async def limits(self, db: AsyncSession, card: Card) -> dict:
         """what this card has left today and this month, in tokens"""
-        daily_quota = card.get("token_quota_daily")
-        monthly_quota = card.get("token_quota_monthly")
+        daily_quota = card.token_quota_daily
+        monthly_quota = card.token_quota_monthly
 
-        daily = await usage_service.usage_service.spent(db, card["card_id"], usage_service.start_of_day())
-        monthly = await usage_service.usage_service.spent(db, card["card_id"], usage_service.start_of_month())
+        daily = await usage_service.usage_service.spent(db, card.card_id, usage_service.start_of_day())
+        monthly = await usage_service.usage_service.spent(db, card.card_id, usage_service.start_of_month())
 
-        reserved = _int(card.get("reserved_tokens"))
+        reserved = _int(card.reserved_tokens)
         daily_remaining = None if daily_quota is None else max(_int(daily_quota) - daily["tokens"] - reserved, 0)
         monthly_remaining = (
             None if monthly_quota is None else max(_int(monthly_quota) - monthly["tokens"] - reserved, 0)
@@ -90,13 +79,13 @@ class BudgetService:
             "daily_spent_usd": daily["cost_usd"],
             "monthly_spent_usd": monthly["cost_usd"],
             "remaining_tokens": min(remaining) if remaining else None,
-            "soft_threshold_pct": _int(card.get("soft_threshold_pct")) or 80,
+            "soft_threshold_pct": _int(card.soft_threshold_pct) or 80,
         }
 
     async def reserve(
         self,
         db: AsyncSession,
-        card: dict,
+        card: Card,
         estimated_tokens: int,
     ) -> Admission:
         """check and book in one statement.
@@ -106,37 +95,36 @@ class BudgetService:
         conditional update is what makes the loser get zero rows back.
         a card with both quotas set must satisfy both.
         """
-        daily_quota = card.get("token_quota_daily")
-        monthly_quota = card.get("token_quota_monthly")
+        daily_quota = card.token_quota_daily
+        monthly_quota = card.token_quota_monthly
 
         if daily_quota is None and monthly_quota is None:
             return Admission(True, 0)
 
-        daily = await usage_service.usage_service.spent(db, card["card_id"], usage_service.start_of_day())
-        monthly = await usage_service.usage_service.spent(db, card["card_id"], usage_service.start_of_month())
+        daily = await usage_service.usage_service.spent(db, card.card_id, usage_service.start_of_day())
+        monthly = await usage_service.usage_service.spent(db, card.card_id, usage_service.start_of_month())
 
-        table = TABLES["cards"]
-        conditions = [table.c.card_id == card["card_id"]]
+        conditions = [Card.card_id == card.card_id]
         if daily_quota is not None:
-            conditions.append(daily["tokens"] + table.c.reserved_tokens + estimated_tokens <= daily_quota)
+            conditions.append(daily["tokens"] + Card.reserved_tokens + estimated_tokens <= daily_quota)
         if monthly_quota is not None:
-            conditions.append(monthly["tokens"] + table.c.reserved_tokens + estimated_tokens <= monthly_quota)
+            conditions.append(monthly["tokens"] + Card.reserved_tokens + estimated_tokens <= monthly_quota)
 
         statement = (
-            table.update()
+            update(Card)
             .where(*conditions)
             .values(
-                reserved_tokens=table.c.reserved_tokens + estimated_tokens,
-                reserved_at=func_coalesce_now(),
+                reserved_tokens=Card.reserved_tokens + estimated_tokens,
+                reserved_at=func.coalesce(Card.reserved_at, func.now()),
             )
-            .returning(table.c.reserved_tokens)
+            .returning(Card.reserved_tokens)
         )
 
         result = (await db.execute(statement)).scalar()
         if result is None:
             return Admission(False, 0, "token_quota_exceeded")
 
-        card["reserved_tokens"] = int(result)
+        card.reserved_tokens = int(result)
         return Admission(True, estimated_tokens)
 
     async def release(self, db: AsyncSession, card_id: uuid.UUID, reserved_tokens: int) -> None:
@@ -147,17 +135,15 @@ class BudgetService:
         """
         if reserved_tokens <= 0:
             return
-        table = TABLES["cards"]
         statement = (
-            table.update()
-            .where(table.c.card_id == card_id)
+            update(Card)
+            .where(Card.card_id == card_id)
             .values(
-                reserved_tokens=table.c.reserved_tokens - reserved_tokens,
+                reserved_tokens=Card.reserved_tokens - reserved_tokens,
                 reserved_at=None,
             )
-            .returning(table.c.reserved_tokens)
         )
-        (await db.execute(statement)).scalar()
+        await db.execute(statement)
 
     async def sweep(self, db: AsyncSession) -> int:
         """release reservations left behind by a process that died.
@@ -165,11 +151,10 @@ class BudgetService:
         a request that never reached settle would otherwise hold its estimate
         forever, so anything older than the ttl is dropped.
         """
-        table = TABLES["cards"]
         cutoff = datetime.now(timezone.utc) - RESERVATION_TTL
         statement = (
-            table.update()
-            .where(table.c.reserved_tokens > 0, table.c.reserved_at < cutoff)
+            update(Card)
+            .where(Card.reserved_tokens > 0, Card.reserved_at < cutoff)
             .values(reserved_tokens=0, reserved_at=None)
         )
         result = await db.execute(statement)
@@ -177,11 +162,6 @@ class BudgetService:
         if cleared:
             logger.info("released stale reservations on %s cards", cleared)
         return cleared
-
-
-def func_coalesce_now():
-    """keep the oldest open reservation's age, the sweep depends on it"""
-    return text("COALESCE(cards.reserved_at, now())")
 
 
 budget_service = BudgetService()

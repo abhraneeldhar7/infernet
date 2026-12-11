@@ -1,126 +1,91 @@
-"""card lifecycle. a card is one provider account plus one model plus a virtual key.
-
-the key itself is shown once at creation and never stored. only its keyed hash
-is persisted, so a database leak without env reveals nothing usable.
-"""
 import uuid
 from datetime import datetime, timezone
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.secrets import card_keys
-from app.models.entities import Card, CardStatus
-from app.repositories.entities import CardRepository, ModelRepository
-from app.services.errors import InvalidProvider, NotFound
-
-card_repository = CardRepository()
-model_repository = ModelRepository()
+from app.entities import Card, CardStatus
+from app.repositories.entities import card_repository, model_repository, user_provider_repository
+from app.services.errors import AppError, InvalidProvider, NotFound
+from app.services.pricing_service import pricing_service
 
 
 class CardService:
-    async def list_for_workspace(self, db: AsyncSession, workspace_id: uuid.UUID) -> list[dict]:
+    async def list_for_workspace(self, db: AsyncSession, workspace_id: uuid.UUID) -> list[Card]:
         return await card_repository.list(db, workspace_id=workspace_id)
 
-    async def get_owned(self, db: AsyncSession, workspace_id: uuid.UUID, card_id: uuid.UUID) -> dict:
-        row = await card_repository.get(db, card_id=card_id)
-        if row is None or row["workspace_id"] != workspace_id:
+    async def get_owned(self, db: AsyncSession, workspace_id: uuid.UUID, card_id: uuid.UUID) -> Card:
+        card = await card_repository.get(db, card_id=card_id)
+        if card is None or card.workspace_id != workspace_id:
             raise NotFound("card not found")
-        return row
+        return card
 
-    async def find_active_card(self, db: AsyncSession, key_hash: str) -> dict | None:
-        """gateway lookup. the hash is unique, so this is one indexed read."""
-        rows = await card_repository.list(db, key_hash=key_hash)
-        if not rows:
-            return None
-        card = rows[0]
-        if card["status"] != CardStatus.ACTIVE:
+    async def find_active_card(self, db: AsyncSession, key_hash: str) -> Card | None:
+        card = await card_repository.get(db, key_hash=key_hash)
+        if card is None or card.status != CardStatus.ACTIVE:
             return None
         return card
 
-    async def create(
-        self,
-        db: AsyncSession,
-        workspace_id: uuid.UUID,
-        owner_id: uuid.UUID,
-        name: str,
-        provider_id: uuid.UUID,
-        model_id: str | None = None,
-        token_quota_daily: int | None = None,
-        token_quota_monthly: int | None = None,
-        max_output_tokens: int | None = None,
-        soft_threshold_pct: int = 80,
-    ) -> tuple[dict, str]:
-        """returns the stored card and the one time plaintext key.
+    async def create(self, db: AsyncSession, workspace_id: uuid.UUID, payload: Card) -> tuple[Card, str]:
+        if payload.model_id and await model_repository.get(
+            db, model_id=payload.model_id, user_provider_id=payload.provider_id
+        ) is None:
+            raise InvalidProvider(f"model {payload.model_id} is not available on this provider")
 
-        the model is optional. when it is pinned it must exist on this account.
-        """
-        if model_id:
-            model_row = await model_repository.get(db, model_id=model_id, user_provider_id=provider_id)
-            if model_row is None:
-                raise InvalidProvider(f"model {model_id} is not available on this provider")
-
-        raw_key = card_keys().generate()
-        entity = Card(
-            workspace_id=workspace_id,
-            owner_id=owner_id,
-            name=name,
-            provider_id=provider_id,
-            model_id=model_id,
-            key_hash=card_keys().hash(raw_key),
-            token_quota_daily=token_quota_daily,
-            token_quota_monthly=token_quota_monthly,
-            max_output_tokens=max_output_tokens,
-            soft_threshold_pct=soft_threshold_pct,
-        )
-        stored = await card_repository.create(db, entity.model_dump())
-        return stored, raw_key
-
-    async def set_limits(
-        self,
-        db: AsyncSession,
-        card_id: uuid.UUID,
-        changes: dict,
-    ) -> dict:
-        """change quotas, model pin or per request cap.
-
-        a None value means "leave alone" for the caller, so only the keys that
-        were actually supplied reach here.
-        """
-        payload = {name: value for name, value in changes.items() if value is not None}
-        payload["updated_at"] = datetime.now(timezone.utc)
-        row = await card_repository.update(db, payload, card_id=card_id)
-        if row is None:
-            raise NotFound("card not found")
-        return row
-
-    async def set_status(self, db: AsyncSession, card_id: uuid.UUID, status: CardStatus) -> dict:
-        row = await card_repository.update(
+        api_key = card_keys().generate()
+        card = await card_repository.create(
             db,
-            {"status": status, "updated_at": datetime.now(timezone.utc)},
-            card_id=card_id,
+            Card(
+                workspace_id=workspace_id,
+                owner_id=payload.owner_id,
+                provider_id=payload.provider_id,
+                name=payload.name,
+                model_id=payload.model_id,
+                key_hash=card_keys().hash(api_key),
+                **await self._quotas(db, payload),
+                max_output_tokens=payload.max_output_tokens,
+                soft_threshold_pct=payload.soft_threshold_pct,
+            ),
         )
-        if row is None:
-            raise NotFound("card not found")
-        return row
+        return card, api_key
 
-    async def rename(self, db: AsyncSession, card_id: uuid.UUID, name: str) -> dict:
-        row = await card_repository.update(
-            db,
-            {"name": name, "updated_at": datetime.now(timezone.utc)},
-            card_id=card_id,
+    async def update(self, db: AsyncSession, card: Card, payload: Card) -> Card:
+        return card_repository.update(
+            card,
+            {
+                "name": payload.name,
+                "model_id": payload.model_id,
+                "status": payload.status,
+                "max_output_tokens": payload.max_output_tokens,
+                "soft_threshold_pct": payload.soft_threshold_pct,
+                **await self._quotas(db, payload),
+                "updated_at": datetime.now(timezone.utc),
+            },
         )
-        if row is None:
-            raise NotFound("card not found")
-        return row
+
+    async def _quotas(self, db: AsyncSession, payload: Card) -> dict[str, int | None]:
+        if not payload.token_quota_daily and not payload.token_quota_monthly:
+            return {"token_quota_daily": None, "token_quota_monthly": None}
+
+        budget = getattr(payload, "budget_usd", None)
+        if budget:
+            if not payload.model_id:
+                raise AppError("a usd budget needs a model on the card")
+            provider = await user_provider_repository.get(db, provider_id=payload.provider_id)
+            price = await pricing_service.resolve_price(
+                db, payload.model_id, provider.provider_key if provider else None
+            )
+            if price is None:
+                raise AppError(f"model {payload.model_id} has no price")
+            return {
+                "token_quota_daily": pricing_service.tokens_for_budget(price, budget),
+                "token_quota_monthly": pricing_service.tokens_for_budget(price, budget),
+            }
+
+        return {"token_quota_daily": payload.token_quota_daily, "token_quota_monthly": payload.token_quota_monthly}
 
     async def delete(self, db: AsyncSession, card_id: uuid.UUID) -> None:
         await card_repository.delete(db, card_id=card_id)
-
-    async def delete_for_provider(self, db: AsyncSession, provider_id: uuid.UUID) -> None:
-        await card_repository.delete(db, provider_id=provider_id)
-
-    async def delete_for_workspace(self, db: AsyncSession, workspace_id: uuid.UUID) -> None:
-        await card_repository.delete(db, workspace_id=workspace_id)
 
 
 card_service = CardService()

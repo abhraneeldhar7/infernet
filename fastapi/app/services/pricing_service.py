@@ -1,10 +1,3 @@
-"""the rate card.
-
-prices arrive from the daily litellm sync into model_prices. this module owns
-two things and nothing else: turning a model id into a price row, and turning
-tokens into money. every cost in the system goes through cost_of, so a second
-copy of this arithmetic anywhere is a bug.
-"""
 import re
 from datetime import datetime, timezone
 from decimal import Decimal
@@ -13,7 +6,7 @@ from typing import Any
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.models.tables import TABLES
+from app.entities import ModelPrice
 
 # a trailing date or version never changes the price. the bare digit forms are
 # anchored to 8 digits so a real version like "gpt-4" survives intact.
@@ -50,15 +43,15 @@ def match_key(model_id: str) -> str:
     return key
 
 
-def public_price(row: dict) -> dict:
+def public_price(row: ModelPrice) -> dict:
     """the shape handed to the caller and frozen into a usage log"""
     return {
-        "model_id": row["model_id"],
-        "input_per_1m": str(row["input_per_1m"]),
-        "output_per_1m": str(row["output_per_1m"]),
-        "cached_input_per_1m": str(row["cached_input_per_1m"]),
-        "cache_write_per_1m": str(row["cache_write_per_1m"]),
-        "reasoning_per_1m": str(row["reasoning_per_1m"]) if row["reasoning_per_1m"] is not None else None,
+        "model_id": row.model_id,
+        "input_per_1m": str(row.input_per_1m),
+        "output_per_1m": str(row.output_per_1m),
+        "cached_input_per_1m": str(row.cached_input_per_1m),
+        "cache_write_per_1m": str(row.cache_write_per_1m),
+        "reasoning_per_1m": str(row.reasoning_per_1m) if row.reasoning_per_1m is not None else None,
     }
 
 
@@ -70,7 +63,7 @@ def _decimal(value: Any) -> Decimal:
     return Decimal(str(value))
 
 
-def cost_of(price: dict, tokens: dict[str, int]) -> Decimal:
+def cost_of(price: ModelPrice, tokens: dict[str, int]) -> Decimal:
     """the only place tokens become money.
 
     cached and cache-write tokens are already counted inside input tokens by
@@ -91,18 +84,18 @@ def cost_of(price: dict, tokens: dict[str, int]) -> Decimal:
     billable_input = max(input_tokens - cached_input - cache_write, 0)
 
     total = (
-        Decimal(billable_input) * _decimal(price.get("input_per_1m"))
-        + Decimal(cached_input) * _decimal(price.get("cached_input_per_1m"))
-        + Decimal(cache_write) * _decimal(price.get("cache_write_per_1m"))
-        + Decimal(output_tokens) * _decimal(price.get("output_per_1m"))
+        Decimal(billable_input) * _decimal(price.input_per_1m)
+        + Decimal(cached_input) * _decimal(price.cached_input_per_1m)
+        + Decimal(cache_write) * _decimal(price.cache_write_per_1m)
+        + Decimal(output_tokens) * _decimal(price.output_per_1m)
     )
 
-    reasoning_rate = price.get("reasoning_per_1m")
+    reasoning_rate = price.reasoning_per_1m
     if reasoning_rate is not None and reasoning:
         # reasoning is normally inside output already, so replace that slice of
         # output with the reasoning rate instead of adding a second charge
         billed_reasoning = min(reasoning, output_tokens)
-        total += Decimal(billed_reasoning) * (_decimal(reasoning_rate) - _decimal(price.get("output_per_1m")))
+        total += Decimal(billed_reasoning) * (_decimal(reasoning_rate) - _decimal(price.output_per_1m))
 
     return (total / _TOKENS_PER_MILLION).quantize(Decimal("0.00000001"))
 
@@ -113,7 +106,7 @@ class PricingService:
         db: AsyncSession,
         model_id: str,
         provider_key: str | None = None,
-    ) -> dict | None:
+    ) -> ModelPrice | None:
         """the price row for a model, or None when it is not priced.
 
         exact provider match wins, then any provider offering the same model,
@@ -122,63 +115,51 @@ class PricingService:
         "gpt-4o" is preferred over a dated "gpt-4o-2024-08-06" when both
         normalize to the same key.
         """
-        table = TABLES["model_prices"]
         key = match_key(model_id)
-        order = func.length(table.c.model_id).asc()
+        order = func.length(ModelPrice.model_id).asc()
 
         if provider_key:
-            result = await db.execute(
-                select(table)
-                .where(table.c.provider_key == provider_key, table.c.match_key == key)
+            statement = (
+                select(ModelPrice)
+                .where(ModelPrice.provider_key == provider_key, ModelPrice.match_key == key)
                 .order_by(order)
                 .limit(1)
             )
-            row = result.mappings().first()
-            if row:
-                return dict(row)
+            row = (await db.execute(statement)).scalar_one_or_none()
+            if row is not None:
+                return row
 
-        result = await db.execute(
-            select(table).where(table.c.match_key == key).order_by(order).limit(1)
-        )
-        row = result.mappings().first()
-        return dict(row) if row else None
+        statement = select(ModelPrice).where(ModelPrice.match_key == key).order_by(order).limit(1)
+        return (await db.execute(statement)).scalar_one_or_none()
 
-    async def save_price(self, db: AsyncSession, values: dict) -> dict:
+    async def save_price(self, db: AsyncSession, values: dict) -> ModelPrice:
         """insert or update one price row, skipping manual overrides"""
-        table = TABLES["model_prices"]
-        key = match_key(values["model_id"])
-        existing = await db.execute(
-            select(table).where(
-                table.c.provider_key == values["provider_key"],
-                table.c.model_id == values["model_id"],
+        price = await db.get(ModelPrice, (values["provider_key"], values["model_id"]))
+        if price is None:
+            price = ModelPrice(
+                provider_key=values["provider_key"],
+                model_id=values["model_id"],
+                match_key=match_key(values["model_id"]),
             )
-        )
-        row = existing.mappings().first()
+            db.add(price)
+        elif price.source == "manual":
+            return price
 
-        payload = {
-            "provider_key": values["provider_key"],
-            "model_id": values["model_id"],
-            "match_key": key,
-            "input_per_1m": values.get("input_per_1m", 0),
-            "output_per_1m": values.get("output_per_1m", 0),
-            "cached_input_per_1m": values.get("cached_input_per_1m", 0),
-            "cache_write_per_1m": values.get("cache_write_per_1m", 0),
-            "reasoning_per_1m": values.get("reasoning_per_1m"),
-            "context_window": values.get("context_window"),
-            "max_output_tokens": values.get("max_output_tokens"),
-            "source": values.get("source", "litellm"),
-            "last_synced_at": datetime.now(timezone.utc),
-        }
-
-        if row is None:
-            await db.execute(table.insert().values(payload))
-        elif row["source"] != "manual":
-            await db.execute(
-                table.update()
-                .where(table.c.provider_key == payload["provider_key"], table.c.model_id == payload["model_id"])
-                .values(**payload)
-            )
-        return payload
+        for name in (
+            "input_per_1m",
+            "output_per_1m",
+            "cached_input_per_1m",
+            "cache_write_per_1m",
+            "reasoning_per_1m",
+            "context_window",
+            "max_output_tokens",
+            "source",
+        ):
+            if name in values:
+                setattr(price, name, values[name])
+        price.last_synced_at = datetime.now(timezone.utc)
+        await db.flush()
+        return price
 
     async def bulk_upsert(self, db: AsyncSession, rows: list[dict]) -> int:
         """write many price rows in a few statements.
@@ -187,7 +168,7 @@ class PricingService:
         one statement per row would take minutes. this upserts in chunks and
         leaves manual overrides alone.
         """
-        table = TABLES["model_prices"]
+        table = ModelPrice.__table__
         if not rows:
             return 0
 
@@ -247,15 +228,15 @@ class PricingService:
             written += len(chunk)
         return written
 
-    def tokens_for_budget(self, price: dict, usd: float) -> int:
+    def tokens_for_budget(self, price: ModelPrice, usd: float) -> int:
         """convert a usd amount into a token quota.
 
         a card counts its limit in tokens, so the usd a user types is turned
         into tokens once, here. the split assumes a request is mostly output
         on the expensive side, so half the money is allotted to output.
         """
-        input_rate = _decimal(price.get("input_per_1m"))
-        output_rate = _decimal(price.get("output_per_1m"))
+        input_rate = _decimal(price.input_per_1m)
+        output_rate = _decimal(price.output_per_1m)
         if output_rate <= 0 and input_rate <= 0:
             return 0
 

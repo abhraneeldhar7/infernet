@@ -1,11 +1,8 @@
-"""service exceptions that the api layer turns into status codes"""
 from app.providers.base import ProviderError
 from app.providers.registry import UnknownProvider
 
 
 class AppError(Exception):
-    """base for anything the api layer reports with a fixed message"""
-
     status = 400
 
     def __init__(self, message: str) -> None:

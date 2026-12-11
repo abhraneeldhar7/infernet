@@ -1,9 +1,3 @@
-"""role to action table
-
-one place to answer "can this role do this". the membership claim carries the
-role, this table carries what the role is allowed to do, so an endpoint never
-hardcodes a role name.
-"""
 from typing import Literal, TypeAlias
 
 WorkspaceRole: TypeAlias = Literal["owner", "admin", "member"]

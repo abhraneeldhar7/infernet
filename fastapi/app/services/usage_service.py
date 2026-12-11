@@ -1,8 +1,3 @@
-"""the usage ledger. append only, one row per gateway request.
-
-nothing here updates a row. a correction is a new row. every read is an
-aggregate over created_at, so a dashboard never has to trust a counter.
-"""
 import json
 import uuid
 from datetime import datetime, timedelta, timezone
@@ -12,14 +7,9 @@ from typing import Any
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.models.entities import CostSource, UsageLog, UsageStatus
-from app.models.tables import TABLES
-from app.repositories.entities import UsageLogRepository
+from app.entities import CostSource, UsageLog, UsageStatus
+from app.repositories.entities import usage_log_repository
 
-usage_log_repository = UsageLogRepository()
-
-# the ranges the api accepts. a free form date picker is not worth the query
-# builder, these four cover every screen the product needs.
 RANGES: dict[str, timedelta | None] = {
     "1h": timedelta(hours=1),
     "today": None,
@@ -39,7 +29,6 @@ def start_of_month(now: datetime | None = None) -> datetime:
 
 
 def range_start(name: str, now: datetime | None = None) -> datetime:
-    """the lower bound of a named range. unknown names fall back to today."""
     now = now or datetime.now(timezone.utc)
     window = RANGES.get(name)
     if name == "today" or window is None:
@@ -79,37 +68,34 @@ class UsageService:
         latency_ms: int | None = None,
         ttft_ms: int | None = None,
         created_at: datetime | None = None,
-    ) -> dict:
-        """write one ledger row. the caller owns the transaction.
-
-        created_at is the moment the call started, not the moment it settled,
-        so a slow request lands in the window it actually belonged to.
-        """
-        entity = UsageLog(
-            request_id=request_id,
-            workspace_id=workspace_id,
-            card_id=card_id,
-            provider_id=provider_id,
-            model_id=model_id,
-            status=status,
-            http_status=http_status,
-            error_code=error_code,
-            finish_reason=finish_reason,
-            streamed=streamed,
-            input_tokens=tokens.get("input_tokens", 0),
-            output_tokens=tokens.get("output_tokens", 0),
-            cached_input_tokens=tokens.get("cached_input_tokens", 0),
-            reasoning_tokens=tokens.get("reasoning_tokens", 0),
-            cache_write_tokens=tokens.get("cache_write_tokens", 0),
-            total_tokens=tokens.get("total_tokens", 0),
-            price_snapshot=_json(price_snapshot),
-            cost_usd=float(cost_usd),
-            cost_source=cost_source,
-            latency_ms=latency_ms,
-            ttft_ms=ttft_ms,
-            created_at=created_at or datetime.now(timezone.utc),
+    ) -> UsageLog:
+        return await usage_log_repository.create(
+            db,
+            UsageLog(
+                request_id=request_id,
+                workspace_id=workspace_id,
+                card_id=card_id,
+                provider_id=provider_id,
+                model_id=model_id,
+                status=status,
+                http_status=http_status,
+                error_code=error_code,
+                finish_reason=finish_reason,
+                streamed=streamed,
+                input_tokens=tokens.get("input_tokens", 0),
+                output_tokens=tokens.get("output_tokens", 0),
+                cached_input_tokens=tokens.get("cached_input_tokens", 0),
+                reasoning_tokens=tokens.get("reasoning_tokens", 0),
+                cache_write_tokens=tokens.get("cache_write_tokens", 0),
+                total_tokens=tokens.get("total_tokens", 0),
+                price_snapshot=_json(price_snapshot),
+                cost_usd=float(cost_usd),
+                cost_source=cost_source,
+                latency_ms=latency_ms,
+                ttft_ms=ttft_ms,
+                created_at=created_at or datetime.now(timezone.utc),
+            ),
         )
-        return await usage_log_repository.create(db, entity.model_dump())
 
     async def spent(
         self,
@@ -117,18 +103,11 @@ class UsageService:
         card_id: uuid.UUID,
         since: datetime,
     ) -> dict[str, Decimal | int]:
-        """tokens and money this card has spent since a moment.
-
-        the card id is indexed with created_at, so this is one index scan.
-        limit_blocked rows are zero cost and are included on purpose: a
-        blocked request still counts as a request.
-        """
-        table = TABLES["usage_logs"]
         statement = select(
-            func.coalesce(func.sum(table.c.cost_usd), 0),
-            func.coalesce(func.sum(table.c.total_tokens), 0),
+            func.coalesce(func.sum(UsageLog.cost_usd), 0),
+            func.coalesce(func.sum(UsageLog.total_tokens), 0),
             func.count(),
-        ).where(table.c.card_id == card_id, table.c.created_at >= since)
+        ).where(UsageLog.card_id == card_id, UsageLog.created_at >= since)
         row = (await db.execute(statement)).one()
         return {
             "cost_usd": Decimal(str(row[0] or 0)),
@@ -142,20 +121,18 @@ class UsageService:
         card_id: uuid.UUID,
         range_name: str,
     ) -> dict:
-        """totals over one named range, for the card usage screen"""
-        table = TABLES["usage_logs"]
         since = range_start(range_name)
         statement = (
             select(
-                func.coalesce(func.sum(table.c.cost_usd), 0),
-                func.coalesce(func.sum(table.c.total_tokens), 0),
-                func.coalesce(func.sum(table.c.input_tokens), 0),
-                func.coalesce(func.sum(table.c.output_tokens), 0),
-                func.coalesce(func.sum(table.c.cached_input_tokens), 0),
-                func.coalesce(func.sum(table.c.reasoning_tokens), 0),
+                func.coalesce(func.sum(UsageLog.cost_usd), 0),
+                func.coalesce(func.sum(UsageLog.total_tokens), 0),
+                func.coalesce(func.sum(UsageLog.input_tokens), 0),
+                func.coalesce(func.sum(UsageLog.output_tokens), 0),
+                func.coalesce(func.sum(UsageLog.cached_input_tokens), 0),
+                func.coalesce(func.sum(UsageLog.reasoning_tokens), 0),
                 func.count(),
             )
-            .where(table.c.card_id == card_id, table.c.created_at >= since)
+            .where(UsageLog.card_id == card_id, UsageLog.created_at >= since)
         )
         row = (await db.execute(statement)).one()
         return {
@@ -176,35 +153,20 @@ class UsageService:
         card_id: uuid.UUID,
         range_name: str,
         limit: int = 50,
-    ) -> list[dict]:
-        """the recent request log. never includes prompt or response text."""
-        table = TABLES["usage_logs"]
+    ) -> list[UsageLog]:
         statement = (
-            select(table)
-            .where(table.c.card_id == card_id, table.c.created_at >= range_start(range_name))
-            .order_by(table.c.created_at.desc())
+            select(UsageLog)
+            .where(UsageLog.card_id == card_id, UsageLog.created_at >= range_start(range_name))
+            .order_by(UsageLog.created_at.desc())
             .limit(max(1, min(limit, 200)))
         )
-        rows = await db.execute(statement)
-        result = []
-        for row in rows.mappings().all():
-            item = dict(row)
-            price = item.pop("price_snapshot", None)
-            item["price_snapshot"] = json.loads(price) if price else None
-            result.append(item)
-        return result
+        return list((await db.execute(statement)).scalars().all())
 
     async def last_input_tokens(self, db: AsyncSession, card_id: uuid.UUID) -> int | None:
-        """input size of this card's most recent real request.
-
-        the admission estimate uses it so the guess self corrects after the
-        first call instead of staying a constant fudge factor forever.
-        """
-        table = TABLES["usage_logs"]
         statement = (
-            select(table.c.input_tokens)
-            .where(table.c.card_id == card_id, table.c.input_tokens > 0)
-            .order_by(table.c.created_at.desc())
+            select(UsageLog.input_tokens)
+            .where(UsageLog.card_id == card_id, UsageLog.input_tokens > 0)
+            .order_by(UsageLog.created_at.desc())
             .limit(1)
         )
         value = (await db.execute(statement)).scalar()
