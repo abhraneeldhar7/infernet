@@ -4,6 +4,8 @@ from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlmodel import SQLModel
 
+from app.entities import Card, SystemLog, UsageLog, User, UserProvider, Workspace, WorkspaceMember
+
 
 class Repository[Entity: SQLModel]:
     entity: type[Entity]
@@ -34,3 +36,12 @@ class Repository[Entity: SQLModel]:
         statement = delete(self.entity).where(*[getattr(self.entity, key) == value for key, value in keys.items()])
         result = await db.execute(statement)
         return result.rowcount or 0
+
+
+user_repository = Repository(User)
+workspace_repository = Repository(Workspace)
+workspace_member_repository = Repository(WorkspaceMember)
+user_provider_repository = Repository(UserProvider)
+card_repository = Repository(Card)
+usage_log_repository = Repository(UsageLog)
+system_log_repository = Repository(SystemLog)
