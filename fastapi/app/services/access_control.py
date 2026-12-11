@@ -1,7 +1,6 @@
 from fastapi import HTTPException
 
-from app.core.security import VerifiedRequest
-from app.shared.permissions import Action, can
+from app.core.security import Action, can, VerifiedRequest
 
 
 def require_access(auth: VerifiedRequest, workspace_id: str, action: Action) -> str:
