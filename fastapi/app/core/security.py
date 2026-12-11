@@ -1,12 +1,3 @@
-"""clerk request verification
-
-the clerk backend sdk verifies the session token, fetches the signing keys and
-checks the expiry. no local key cache and no manual jwt decoding, the sdk keeps
-the jwks cache and handles key rotation.
-
-the session token carries a membership array, one entry per workspace this user
-belongs to. reading a role from there costs no database round trip.
-"""
 from dataclasses import dataclass, field
 
 from clerk_backend_api import AuthenticateRequestOptions, Clerk

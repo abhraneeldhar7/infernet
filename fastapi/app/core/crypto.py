@@ -1,11 +1,3 @@
-"""secret handling
-
-provider keys must be readable again, so fernet encrypts them.
-card keys are only ever checked, so a keyed hmac is enough and the database
-stays useless without env.
-
-nothing here knows about postgres. values are plain strings in and out.
-"""
 import hmac
 from hashlib import sha256
 from secrets import token_hex

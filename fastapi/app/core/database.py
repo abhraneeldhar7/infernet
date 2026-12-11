@@ -1,9 +1,3 @@
-"""async engine and session factory
-
-the connection string comes from env untouched. sqlalchemy treats any value
-after ? as a driver option, so sslmode and channel_binding are moved into
-asyncpg's connect_args instead of being sent verbatim.
-"""
 from collections.abc import AsyncIterator
 from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 

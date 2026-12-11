@@ -1,6 +1,10 @@
-"""clerk backend api calls and webhook verification"""
+import base64
+import hashlib
+import hmac
+import json
+import time
+
 import httpx
-from svix.webhooks import Webhook, WebhookVerificationError
 
 from app.core.config import get_settings
 
@@ -15,10 +19,22 @@ class WebhookError(Exception):
 
 def verify_webhook(payload: bytes, headers: dict[str, str]) -> dict:
     """svix signs every webhook with the endpoint secret"""
-    try:
-        return Webhook(get_settings().CLERK_WEBHOOK_SECRET).verify(payload, headers)
-    except WebhookVerificationError as exc:
-        raise WebhookError("invalid signature") from exc
+    message_id = headers.get("svix-id", "")
+    timestamp = headers.get("svix-timestamp", "")
+    signature = headers.get("svix-signature", "")
+    secret = get_settings().CLERK_WEBHOOK_SECRET.removeprefix("whsec_")
+    if not message_id or not timestamp or not signature:
+        raise WebhookError("missing signature headers")
+    if abs(time.time() - int(timestamp)) > 300:
+        raise WebhookError("signature expired")
+
+    key = base64.b64decode(secret)
+    signed = hmac.new(key, f"{message_id}.{timestamp}.{payload.decode()}".encode(), hashlib.sha256).digest()
+    expected = base64.b64encode(signed).decode()
+    if not any(hmac.compare_digest(expected, part.removeprefix("v1,")) for part in signature.split()):
+        raise WebhookError("invalid signature")
+
+    return json.loads(payload)
 
 
 async def patch_user_metadata(clerk_user_id: str, public_metadata: dict) -> None:
