@@ -3,8 +3,11 @@
 the clerk backend sdk verifies the session token, fetches the signing keys and
 checks the expiry. no local key cache and no manual jwt decoding, the sdk keeps
 the jwks cache and handles key rotation.
+
+the session token carries a membership array, one entry per workspace this user
+belongs to. reading a role from there costs no database round trip.
 """
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 from clerk_backend_api import AuthenticateRequestOptions, Clerk
 from fastapi import Request
@@ -12,6 +15,41 @@ from fastapi import Request
 from app.core.config import get_settings
 
 clerk_client = Clerk(bearer_auth=get_settings().CLERK_SECRET_KEY)
+
+OWNER = "owner"
+
+
+@dataclass
+class Membership:
+    """one workspace the signed in user belongs to"""
+
+    workspace_id: str
+    role: str
+
+
+@dataclass
+class VerifiedRequest:
+    """the claims of a signed in clerk session, after clerk verified them"""
+
+    user_id: str
+    membership: list[Membership] = field(default_factory=list)
+
+    def role_in(self, workspace_id: str) -> str | None:
+        for entry in self.membership:
+            if entry.workspace_id == workspace_id:
+                return entry.role
+        return None
+
+    def workspace_ids(self) -> list[str]:
+        return [entry.workspace_id for entry in self.membership]
+
+    def primary_workspace_id(self) -> str | None:
+        """the workspace to land on when the request names none: an owned one
+        first, then any other. the claim order is what clerk stored."""
+        for entry in self.membership:
+            if entry.role == OWNER:
+                return entry.workspace_id
+        return self.membership[0].workspace_id if self.membership else None
 
 
 def _auth_options() -> AuthenticateRequestOptions:
@@ -23,12 +61,18 @@ def _auth_options() -> AuthenticateRequestOptions:
     )
 
 
-@dataclass
-class VerifiedRequest:
-    """the claims of a signed in clerk session, after clerk verified them"""
-
-    user_id: str
-    workspace_id: str | None = None
+def _parse_membership(raw: object) -> list[Membership]:
+    if not isinstance(raw, list):
+        return []
+    entries: list[Membership] = []
+    for item in raw:
+        if not isinstance(item, dict):
+            continue
+        workspace_id = item.get("workspaceId")
+        role = item.get("role")
+        if workspace_id and role:
+            entries.append(Membership(workspace_id=str(workspace_id), role=str(role)))
+    return entries
 
 
 async def get_verified_request(request: Request) -> VerifiedRequest | None:
@@ -43,9 +87,7 @@ async def get_verified_request(request: Request) -> VerifiedRequest | None:
     if not user_id:
         return None
 
-    workspace_id = payload.get("workspace_id")
-
     return VerifiedRequest(
         user_id=str(user_id),
-        workspace_id=str(workspace_id) if workspace_id else None,
+        membership=_parse_membership(payload.get("membership")),
     )

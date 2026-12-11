@@ -11,7 +11,7 @@ import uuid
 from fastapi import APIRouter, Depends
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.api.deps import CurrentUser, get_current_user, require_workspace
+from app.api.deps import CurrentUser, get_current_user, require_delete, require_edit, require_write, require_workspace
 from app.core.database import get_db
 from app.schemas.entities import CardCreate, CardCreateOut, CardOut, CardUpdate, ModelOut, Reply
 from app.services import card_service, model_service, provider_service
@@ -71,7 +71,7 @@ async def list_cards(
 @router.post("", response_model=CardCreateOut, status_code=201)
 async def create_card(
     payload: CardCreate,
-    workspace_id: uuid.UUID = Depends(require_workspace),
+    workspace_id: uuid.UUID = Depends(require_write),
     current_user: CurrentUser = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ) -> dict:
@@ -130,7 +130,7 @@ async def read_card(
 async def update_card(
     card_id: uuid.UUID,
     payload: CardUpdate,
-    workspace_id: uuid.UUID = Depends(require_workspace),
+    workspace_id: uuid.UUID = Depends(require_edit),
     current_user: CurrentUser = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ) -> dict:
@@ -186,7 +186,7 @@ async def update_card(
 @router.delete("/{card_id}", response_model=Reply)
 async def delete_card(
     card_id: uuid.UUID,
-    workspace_id: uuid.UUID = Depends(require_workspace),
+    workspace_id: uuid.UUID = Depends(require_delete),
     current_user: CurrentUser = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ) -> Reply:

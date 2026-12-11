@@ -54,7 +54,7 @@ export type Model = {
 
 export type CardStatus = "active" | "paused";
 
-export type WorkspaceMemberRole = "admin" | "mod" | "member";
+export type WorkspaceMemberRole = "owner" | "admin" | "member";
 
 export type Card = {
   card_id: string;

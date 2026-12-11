@@ -2,21 +2,21 @@
 
 token verification lives in app/core/security.py, access rules live here so
 every router gets the same answer, business logic stays in app/services.
+
+the workspace role comes from the verified membership claim, so no endpoint
+needs a database read to know what the caller may do.
 """
-import asyncio
-import logging
 import uuid
 from dataclasses import dataclass
 
 from fastapi import Depends, Header, HTTPException, Request, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.clerk import ClerkError, patch_user_metadata
 from app.core.database import get_db
-from app.core.security import get_verified_request
+from app.core.security import VerifiedRequest, get_verified_request
 from app.core.secrets import card_keys
-from app.services import card_service, provider_service, user_service, workspace_service
-logger = logging.getLogger(__name__)
+from app.shared.permissions import Action, can
+from app.services import card_service, provider_service, user_service
 
 
 @dataclass
@@ -24,6 +24,7 @@ class CurrentUser:
     user_id: uuid.UUID
     clerk_user_id: str
     workspace_id: uuid.UUID
+    role: str
 
 
 @dataclass
@@ -40,61 +41,80 @@ def _unauthorized(detail: str) -> HTTPException:
     )
 
 
-async def get_current_user(
+async def get_verified(
     request: Request,
-    db: AsyncSession = Depends(get_db),
-) -> CurrentUser:
-    """verifies the clerk session token, then resolves the local user and workspace"""
+) -> VerifiedRequest:
+    """the raw verified claims, for endpoints that resolve the workspace themselves"""
     verified = await get_verified_request(request)
     if verified is None:
         raise _unauthorized("invalid or missing session token")
+    return verified
 
-    clerk_user_id = verified.user_id
-    user = await user_service.find_by_clerk_id(db, clerk_user_id)
+
+async def get_current_user(
+    verified: VerifiedRequest = Depends(get_verified),
+    db: AsyncSession = Depends(get_db),
+) -> CurrentUser:
+    """resolves the local user row and the workspace this request defaults to"""
+    user = await user_service.find_by_clerk_id(db, verified.user_id)
     if user is None:
         raise _unauthorized("user not provisioned, sign in again")
 
-    workspace = await workspace_service.primary_for_user(db, user["user_id"])
-    if workspace is None:
-        raise _unauthorized("workspace not provisioned, sign in again")
+    workspace_id = verified.primary_workspace_id()
+    if workspace_id is None:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="no workspace available",
+        )
 
-    remember_workspace_claim(verified.workspace_id, clerk_user_id, workspace["workspace_id"])
+    role = verified.role_in(workspace_id)
+    if role is None:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="workspace access denied",
+        )
 
     return CurrentUser(
         user_id=user["user_id"],
-        clerk_user_id=clerk_user_id,
-        workspace_id=workspace["workspace_id"],
+        clerk_user_id=verified.user_id,
+        workspace_id=uuid.UUID(workspace_id),
+        role=role,
     )
-
-
-def remember_workspace_claim(current_claim: str | None, clerk_user_id: str, workspace_id: uuid.UUID) -> None:
-    """workspace_id belongs in the clerk session claims. the webhook and the
-    first sign in both write it. if the incoming token predates that write, push
-    it once more in the background so the next refreshed token carries it."""
-    if str(current_claim or "") == str(workspace_id):
-        return
-    try:
-        loop = asyncio.get_running_loop()
-    except RuntimeError:
-        return
-    loop.create_task(_sync_workspace_claim(clerk_user_id, workspace_id))
-
-
-async def _sync_workspace_claim(clerk_user_id: str, workspace_id: uuid.UUID) -> None:
-    try:
-        await patch_user_metadata(clerk_user_id, {"workspace_id": str(workspace_id)})
-    except ClerkError as exc:
-        logger.warning("workspace claim sync failed: %s", exc)
 
 
 async def require_workspace(
     workspace_id: uuid.UUID,
-    current_user: CurrentUser = Depends(get_current_user),
+    verified: VerifiedRequest = Depends(get_verified),
 ) -> uuid.UUID:
-    """the workspace in the path must be the caller's own"""
-    if workspace_id != current_user.workspace_id:
+    """the workspace in the path must be one of the caller's memberships"""
+    if verified.role_in(str(workspace_id)) is None:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="workspace access denied")
     return workspace_id
+
+
+def require(action: Action):
+    """builds a dependency that checks the caller's role for one action"""
+
+    async def dependency(
+        workspace_id: uuid.UUID = Depends(require_workspace),
+        verified: VerifiedRequest = Depends(get_verified),
+    ) -> uuid.UUID:
+        role = verified.role_in(str(workspace_id))
+        if not can(role, action):
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail=f"role {role} cannot {action}",
+            )
+        return workspace_id
+
+    return dependency
+
+
+require_view = require("view")
+require_write = require("create")
+require_edit = require("edit")
+require_delete = require("delete")
+require_manage_members = require("manage_members")
 
 
 async def get_gateway_caller(

@@ -65,8 +65,8 @@ class Workspace(BaseEntity):
 
 
 class WorkspaceMemberRole(StrEnum):
+    OWNER = "owner"
     ADMIN = "admin"
-    MOD = "mod"
     MEMBER = "member"
 
 
@@ -90,7 +90,6 @@ class WorkspaceMember(BaseEntity):
     user_id: uuid.UUID
     role: WorkspaceMemberRole = WorkspaceMemberRole.MEMBER
     created_at: datetime = Field(default_factory=utcnow)
-
 
 class UserProvider(BaseEntity):
     """one connected provider account.
