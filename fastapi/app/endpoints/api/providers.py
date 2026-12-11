@@ -9,9 +9,10 @@ from app.services.model_service import model_service
 from app.services.provider_service import provider_service
 
 router = APIRouter(prefix="/providers", tags=["providers"])
+catalog_router = APIRouter(prefix="/providers", tags=["providers"])
 
 
-@router.get("")
+@catalog_router.get("/catalog")
 # list provider accounts in a workspace; without workspace_id returns the public provider catalogue
 async def list_providers(
     auth: Auth, db: Session, workspace_id: uuid.UUID | None = Query(default=None)

@@ -5,7 +5,9 @@ from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
-from app.api import gateway, router as api_router, webhooks
+from app.endpoints.api import router as api_router
+from app.endpoints.v1 import router as v1_router
+from app.endpoints.webhooks import router as webhooks_router
 from app.core.config import get_settings
 from app.core.crypto import UnreadableSecret
 from app.core.database import dispose_engine
@@ -65,8 +67,8 @@ async def unreadable_secret_handler(request: Request, exc: UnreadableSecret) -> 
 
 
 app.include_router(api_router.router)
-app.include_router(gateway.router)
-app.include_router(webhooks.router)
+app.include_router(v1_router.router)
+app.include_router(webhooks_router.router)
 
 
 @app.get("/ping")
