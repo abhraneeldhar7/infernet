@@ -3,18 +3,18 @@ import { ENDPOINTS } from "@/lib/endpoints";
 import type { Card } from "@/lib/types";
 
 export const cardService = {
-  list: (workspaceId: string): Promise<Card[]> =>
-    apiRequest<Card[]>(ENDPOINTS.card.list(workspaceId)),
+  list: (token: string, workspaceId: string): Promise<Card[]> =>
+    apiRequest<Card[]>(ENDPOINTS.card.list(workspaceId), token),
 
-  create: (workspaceId: string, input: Card): Promise<{ card: Card; api_key: string }> =>
-    apiRequest<{ card: Card; api_key: string }>(ENDPOINTS.card.create(workspaceId), "POST", input),
+  create: (token: string, workspaceId: string, input: Card): Promise<{ card: Card; api_key: string }> =>
+    apiRequest<{ card: Card; api_key: string }>(ENDPOINTS.card.create(workspaceId), token, "POST", input),
 
-  get: (workspaceId: string, cardId: string): Promise<Card> =>
-    apiRequest<Card>(ENDPOINTS.card.get(workspaceId, cardId)),
+  get: (token: string, cardId: string): Promise<Card> =>
+    apiRequest<Card>(ENDPOINTS.card.get(cardId), token),
 
-  update: (workspaceId: string, cardId: string, input: Card): Promise<Card> =>
-    apiRequest<Card>(ENDPOINTS.card.update(workspaceId, cardId), "PATCH", input),
+  update: (token: string, cardId: string, input: Card): Promise<Card> =>
+    apiRequest<Card>(ENDPOINTS.card.get(cardId), token, "PATCH", input),
 
-  remove: (workspaceId: string, cardId: string): Promise<void> =>
-    apiRequest<void>(ENDPOINTS.card.remove(workspaceId, cardId), "DELETE"),
+  remove: (token: string, cardId: string): Promise<void> =>
+    apiRequest<void>(ENDPOINTS.card.get(cardId), token, "DELETE"),
 };

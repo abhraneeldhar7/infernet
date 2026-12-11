@@ -1,7 +1,3 @@
-import { auth } from "@clerk/nextjs/server";
-
-import { API_BASE_URL } from "@/lib/endpoints";
-
 export class ApiError extends Error {
   status: number;
 
@@ -11,7 +7,7 @@ export class ApiError extends Error {
   }
 }
 
-type Method = "GET" | "POST" | "PATCH" | "DELETE";
+export type Method = "GET" | "POST" | "PATCH" | "DELETE";
 
 async function readError(response: Response): Promise<string> {
   try {
@@ -25,10 +21,12 @@ async function readError(response: Response): Promise<string> {
   return response.statusText || `request failed with ${response.status}`;
 }
 
-export async function apiRequest<T>(url: string, method: Method = "GET", body?: unknown): Promise<T> {
-  const { getToken } = await auth();
-  const token = await getToken();
-
+export async function apiRequest<T>(
+  url: string,
+  token: string,
+  method: Method = "GET",
+  body?: unknown,
+): Promise<T> {
   if (!token) {
     throw new ApiError(401, "not signed in");
   }
@@ -53,5 +51,3 @@ export async function apiRequest<T>(url: string, method: Method = "GET", body?: 
 
   return (await response.json()) as T;
 }
-
-export { API_BASE_URL };

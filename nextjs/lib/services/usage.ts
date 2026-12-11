@@ -1,14 +1,30 @@
 import { apiRequest } from "@/lib/api";
 import { ENDPOINTS } from "@/lib/endpoints";
-import type { SystemLog, UsageLog, UsageRange, UsageSummary } from "@/lib/types";
+import type { UsageLog, UsageSummary } from "@/lib/types";
+
+export type UsageFilters = {
+  workspaceId: string;
+  cardId?: string;
+  providerId?: string;
+  range?: string;
+};
+
+function params(filters: UsageFilters): Record<string, string> {
+  return {
+    workspace_id: filters.workspaceId,
+    ...(filters.cardId ? { card_id: filters.cardId } : {}),
+    ...(filters.providerId ? { provider_id: filters.providerId } : {}),
+    ...(filters.range ? { range: filters.range } : {}),
+  };
+}
 
 export const usageService = {
-  summary: (workspaceId: string, cardId: string, range: UsageRange): Promise<UsageSummary> =>
-    apiRequest<UsageSummary>(ENDPOINTS.card.usage(workspaceId, cardId, range)),
+  summary: (token: string, filters: UsageFilters): Promise<UsageSummary> =>
+    apiRequest<UsageSummary>(ENDPOINTS.usage.summary(params(filters)), token),
 
-  logs: (workspaceId: string, cardId: string, range: UsageRange, limit = 50): Promise<UsageLog[]> =>
-    apiRequest<UsageLog[]>(ENDPOINTS.card.logs(workspaceId, cardId, range, limit)),
-
-  history: (workspaceId: string, cardId: string): Promise<SystemLog[]> =>
-    apiRequest<SystemLog[]>(ENDPOINTS.card.history(workspaceId, cardId)),
+  logs: (token: string, filters: UsageFilters & { limit?: number }): Promise<UsageLog[]> =>
+    apiRequest<UsageLog[]>(
+      ENDPOINTS.usage.logs({ ...params(filters), ...(filters.limit ? { limit: filters.limit } : {}) }),
+      token,
+    ),
 };

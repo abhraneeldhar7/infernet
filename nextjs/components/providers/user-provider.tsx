@@ -4,6 +4,7 @@ import { useAuth, useClerk } from "@clerk/nextjs";
 import { createContext, useCallback, useContext, useEffect, useState } from "react";
 
 import { ENDPOINTS } from "@/lib/endpoints";
+import { userService } from "@/lib/services/user";
 import type { User } from "@/lib/types";
 
 type UserContextValue = {
@@ -15,18 +16,6 @@ type UserContextValue = {
 };
 
 const UserContext = createContext<UserContextValue | null>(null);
-
-async function fetchMe(token: string): Promise<User> {
-  const response = await fetch(ENDPOINTS.user.me(), {
-    headers: { Authorization: `Bearer ${token}` },
-    cache: "no-store",
-  });
-  if (!response.ok) {
-    const body = (await response.json().catch(() => ({}))) as { detail?: string };
-    throw new Error(body.detail ?? "failed to load user");
-  }
-  return (await response.json()) as User;
-}
 
 export function UserProvider({ children }: { children: React.ReactNode }) {
   const { getToken } = useAuth();
@@ -45,7 +34,7 @@ export function UserProvider({ children }: { children: React.ReactNode }) {
     setLoading(true);
     setError(null);
     try {
-      setUser(await fetchMe(token));
+      setUser(await userService.me(token));
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "failed to load user");
     } finally {
@@ -61,7 +50,7 @@ export function UserProvider({ children }: { children: React.ReactNode }) {
     let cancelled = false;
 
     getToken()
-      .then((token) => (token ? fetchMe(token) : Promise.reject(new Error("not signed in"))))
+      .then((token) => (token ? userService.me(token) : Promise.reject(new Error("not signed in"))))
       .then((result) => {
         if (!cancelled) setUser(result);
       })

@@ -3,24 +3,24 @@ import { ENDPOINTS } from "@/lib/endpoints";
 import type { Provider, ProviderInfo } from "@/lib/types";
 
 export const providerService = {
-  catalog: (): Promise<ProviderInfo[]> =>
-    apiRequest<ProviderInfo[]>(ENDPOINTS.provider.catalog()),
+  catalogue: (token: string): Promise<ProviderInfo[]> =>
+    apiRequest<ProviderInfo[]>(ENDPOINTS.provider.list(), token),
 
-  list: (workspaceId: string): Promise<Provider[]> =>
-    apiRequest<Provider[]>(ENDPOINTS.provider.list(workspaceId)),
+  list: (token: string, workspaceId: string): Promise<Provider[]> =>
+    apiRequest<Provider[]>(ENDPOINTS.provider.list(workspaceId), token),
 
-  create: (workspaceId: string, input: Provider): Promise<Provider> =>
-    apiRequest<Provider>(ENDPOINTS.provider.create(workspaceId), "POST", input),
+  create: (token: string, workspaceId: string, input: Provider): Promise<Provider> =>
+    apiRequest<Provider>(ENDPOINTS.provider.create(workspaceId), token, "POST", input),
 
-  get: (workspaceId: string, providerId: string): Promise<Provider> =>
-    apiRequest<Provider>(ENDPOINTS.provider.get(workspaceId, providerId)),
+  get: (token: string, providerId: string): Promise<Provider> =>
+    apiRequest<Provider>(ENDPOINTS.provider.get(providerId), token),
 
-  update: (workspaceId: string, providerId: string, input: Provider): Promise<Provider> =>
-    apiRequest<Provider>(ENDPOINTS.provider.update(workspaceId, providerId), "PATCH", input),
+  update: (token: string, providerId: string, input: Provider): Promise<Provider> =>
+    apiRequest<Provider>(ENDPOINTS.provider.get(providerId), token, "PATCH", input),
 
-  remove: (workspaceId: string, providerId: string): Promise<void> =>
-    apiRequest<void>(ENDPOINTS.provider.remove(workspaceId, providerId), "DELETE"),
+  remove: (token: string, providerId: string): Promise<void> =>
+    apiRequest<void>(ENDPOINTS.provider.get(providerId), token, "DELETE"),
 
-  models: (workspaceId: string, providerId: string): Promise<string[]> =>
-    apiRequest<string[]>(ENDPOINTS.provider.models(workspaceId, providerId)),
+  models: (token: string, providerId: string): Promise<string[]> =>
+    apiRequest<string[]>(ENDPOINTS.provider.models(providerId), token),
 };

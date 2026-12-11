@@ -3,7 +3,7 @@
 import { useAuth } from "@clerk/nextjs";
 import { createContext, useCallback, useContext, useEffect, useState } from "react";
 
-import { ENDPOINTS } from "@/lib/endpoints";
+import { workspaceService } from "@/lib/services/workspace";
 import { useWorkspaceStore } from "@/lib/store";
 import type { Workspace } from "@/lib/types";
 
@@ -17,18 +17,6 @@ type WorkspaceContextValue = {
 };
 
 const WorkspaceContext = createContext<WorkspaceContextValue | null>(null);
-
-async function fetchWorkspaces(token: string): Promise<Workspace[]> {
-  const response = await fetch(ENDPOINTS.workspace.listAvailable(), {
-    headers: { Authorization: `Bearer ${token}` },
-    cache: "no-store",
-  });
-  if (!response.ok) {
-    const body = (await response.json().catch(() => ({}))) as { detail?: string };
-    throw new Error(body.detail ?? "failed to load workspaces");
-  }
-  return (await response.json()) as Workspace[];
-}
 
 export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
   const { getToken } = useAuth();
@@ -57,7 +45,7 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
     setLoading(true);
     setError(null);
     try {
-      apply(await fetchWorkspaces(token));
+      apply(await workspaceService.list(token));
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "failed to load workspaces");
     } finally {
@@ -76,7 +64,7 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
     let cancelled = false;
 
     getToken()
-      .then((token) => (token ? fetchWorkspaces(token) : Promise.reject(new Error("not signed in"))))
+      .then((token) => (token ? workspaceService.list(token) : Promise.reject(new Error("not signed in"))))
       .then((list) => {
         if (!cancelled) apply(list);
       })

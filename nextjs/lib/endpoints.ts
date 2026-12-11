@@ -1,71 +1,51 @@
 export const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:8000";
 
-type Params = Record<string, string | number>;
+type Params = Record<string, string | number | boolean | null | undefined>;
 
 function build(path: string, params: Params = {}): string {
   const filled = path.replace(/:([a-zA-Z_]+)/g, (_, key: string) => {
     const value = params[key];
-    if (value === undefined) {
+    if (value === undefined || value === null) {
       throw new Error(`missing endpoint param "${key}" for ${path}`);
     }
     return encodeURIComponent(String(value));
   });
-  return `${API_BASE_URL.replace(/\/$/, "")}${filled}`;
+
+  const query = new URLSearchParams();
+  for (const [key, value] of Object.entries(params)) {
+    if (value === undefined || value === null || path.includes(`:${key}`)) {
+      continue;
+    }
+    query.set(key, String(value));
+  }
+
+  const suffix = query.toString();
+  return `${API_BASE_URL.replace(/\/$/, "")}${filled}${suffix ? `?${suffix}` : ""}`;
 }
 
 export const ENDPOINTS = {
-  health: {
-    ping: () => build("/ping"),
-  },
+  ping: () => build("/ping"),
   user: {
     me: () => build("/api/users/me"),
-    updateMe: () => build("/api/users/me"),
   },
   workspace: {
-    listAvailable: () => build("/api/workspaces/list-available"),
+    list: () => build("/api/workspaces/list-available"),
     get: (workspaceId: string) => build("/api/workspaces/:workspaceId", { workspaceId }),
-    update: (workspaceId: string) => build("/api/workspaces/:workspaceId", { workspaceId }),
   },
   provider: {
-    catalog: () => build("/api/providers/catalog"),
-    list: (workspaceId: string) => build("/api/workspaces/:workspaceId/providers", { workspaceId }),
-    create: (workspaceId: string) => build("/api/workspaces/:workspaceId/providers", { workspaceId }),
-    get: (workspaceId: string, providerId: string) =>
-      build("/api/workspaces/:workspaceId/providers/:providerId", { workspaceId, providerId }),
-    update: (workspaceId: string, providerId: string) =>
-      build("/api/workspaces/:workspaceId/providers/:providerId", { workspaceId, providerId }),
-    remove: (workspaceId: string, providerId: string) =>
-      build("/api/workspaces/:workspaceId/providers/:providerId", { workspaceId, providerId }),
-    models: (workspaceId: string, providerId: string) =>
-      build("/api/workspaces/:workspaceId/providers/:providerId/models", { workspaceId, providerId }),
-  },
-  model: {
-    list: (workspaceId: string) => build("/api/workspaces/:workspaceId/models", { workspaceId }),
+    list: (workspaceId?: string) => build("/api/providers", { workspaceId }),
+    create: (workspaceId: string) => build("/api/providers", { workspaceId }),
+    get: (providerId: string) => build("/api/providers/:providerId", { providerId }),
+    models: (providerId: string) => build("/api/providers/:providerId/models", { providerId }),
   },
   card: {
-    list: (workspaceId: string) => build("/api/workspaces/:workspaceId/cards", { workspaceId }),
-    create: (workspaceId: string) => build("/api/workspaces/:workspaceId/cards", { workspaceId }),
-    get: (workspaceId: string, cardId: string) =>
-      build("/api/workspaces/:workspaceId/cards/:cardId", { workspaceId, cardId }),
-    update: (workspaceId: string, cardId: string) =>
-      build("/api/workspaces/:workspaceId/cards/:cardId", { workspaceId, cardId }),
-    remove: (workspaceId: string, cardId: string) =>
-      build("/api/workspaces/:workspaceId/cards/:cardId", { workspaceId, cardId }),
-    usage: (workspaceId: string, cardId: string, range: string) =>
-      build("/api/workspaces/:workspaceId/cards/:cardId/usage?range=:range", {
-        workspaceId,
-        cardId,
-        range,
-      }),
-    logs: (workspaceId: string, cardId: string, range: string, limit: number) =>
-      build("/api/workspaces/:workspaceId/cards/:cardId/usage/logs?range=:range&limit=:limit", {
-        workspaceId,
-        cardId,
-        range,
-        limit,
-      }),
-    history: (workspaceId: string, cardId: string) =>
-      build("/api/workspaces/:workspaceId/cards/:cardId/history", { workspaceId, cardId }),
+    list: (workspaceId: string) => build("/api/cards", { workspaceId }),
+    create: (workspaceId: string) => build("/api/cards", { workspaceId }),
+    get: (cardId: string) => build("/api/cards/:cardId", { cardId }),
+  },
+  usage: {
+    summary: (filters: Params) => build("/api/usage", filters),
+    logs: (filters: Params) => build("/api/logs", filters),
   },
   gateway: {
     models: () => build("/v1/models"),

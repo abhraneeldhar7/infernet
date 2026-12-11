@@ -1,9 +1,9 @@
 export const AUTH_ROUTES = {
   login: "/login",
-  afterLogin: "/workspace",
+  afterLogin: "/dashboard",
 } as const;
 
-export const PROTECTED_PREFIXES = ["/workspace", "/settings"] as const;
+export const PROTECTED_PREFIXES = ["/dashboard"] as const;
 
 export const PUBLIC_ROUTES = ["/", "/login", "/sso"] as const;
 

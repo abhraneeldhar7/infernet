@@ -26,20 +26,6 @@ export type Provider = {
   updated_at: string;
 };
 
-export type Model = {
-  model_id: string;
-  provider_key: string;
-  display_name: string | null;
-  context_window: number | null;
-  max_output_tokens: number | null;
-  output_modalities: string;
-  supports_streaming: boolean;
-  supports_tools: boolean;
-  is_deprecated: boolean;
-  indexed_at: string;
-  created_at: string;
-};
-
 export type ProviderInfo = {
   key: string;
   label: string;
@@ -71,7 +57,9 @@ export type Card = {
 export type UsageRange = "1h" | "today" | "7d" | "30d";
 
 export type UsageSummary = {
-  card_id: string;
+  workspace_id: string;
+  card_id: string | null;
+  provider_id: string | null;
   range: string;
   since: string;
   cost_usd: string;
@@ -81,10 +69,6 @@ export type UsageSummary = {
   cached_input_tokens: number;
   reasoning_tokens: number;
   requests: number;
-  remaining_tokens: number | null;
-  token_quota_daily: number | null;
-  token_quota_monthly: number | null;
-  soft_threshold_pct: number;
 };
 
 export type UsageLog = {
