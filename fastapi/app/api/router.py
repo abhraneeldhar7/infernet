@@ -1,15 +1,10 @@
-"""api router, everything under /api
-gateway (/v1), webhooks and health are mounted separately in main.py because
-they do not use the user session.
-"""
 from fastapi import APIRouter
 
-from app.api import cards, providers, usage, users
+from app.api import cards, providers, users, workspaces
 
-api_router = APIRouter(prefix="/api")
-api_router.include_router(users.router)
-api_router.include_router(users.workspaces_router)
-api_router.include_router(providers.router)
-api_router.include_router(cards.router)
-api_router.include_router(cards.models_router)
-api_router.include_router(usage.router)
+router = APIRouter(prefix="/api")
+router.include_router(users.router)
+router.include_router(workspaces.router)
+router.include_router(providers.router)
+router.include_router(cards.router)
+router.include_router(cards.models_router)

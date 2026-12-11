@@ -1,216 +1,118 @@
-"""card routes and the scraped model index
-
-a card's limit is stored in tokens. the api accepts a limit in dollars as
-well, because that is the unit a user thinks in, and converts it once against
-the card's pinned model. the conversion needs a model to price against, so a
-usd limit on a card with no model is rejected rather than silently stored as a
-number that means nothing.
-"""
 import uuid
+from datetime import datetime
+from decimal import Decimal
+from typing import Annotated
 
-from fastapi import APIRouter, Depends
-from sqlalchemy.ext.asyncio import AsyncSession
+from fastapi import APIRouter, Query, status
+from pydantic import BaseModel
 
-from app.api.deps import Auth, Session, User
-from app.core.database import get_db
-from app.schemas.entities import CardCreate, CardCreateOut, CardOut, CardUpdate, ModelOut, Reply
-from app.services import card_service, model_service, provider_service
-from app.services.audit_service import audit_service
+from app.api.deps import Auth, Session
+from app.entities import Card, Model, SystemLog, UsageLog
 from app.services.access_control import require_access
-from app.services.errors import AppError
-from app.services.pricing_service import pricing_service
+from app.services.audit_service import audit_service
+from app.services.budget_service import budget_service
+from app.services.card_service import card_service
+from app.services.model_service import model_service
+from app.services.provider_service import provider_service
+from app.services.usage_service import usage_service
 
 router = APIRouter(prefix="/workspaces/{workspace_id}/cards", tags=["cards"])
+models_router = APIRouter(prefix="/workspaces/{workspace_id}/models", tags=["models"])
+
+RangeQuery = Annotated[str, Query(pattern="^(1h|today|7d|30d)$")]
 
 
-class LimitNeedsModel(AppError):
-    """a dollar limit cannot be converted without a model to price against"""
-
-    status = 400
-
-
-async def _quotas(
-    db: AsyncSession,
-    provider_key: str,
-    model_id: str | None,
-    usd_daily: float | None,
-    usd_monthly: float | None,
-    tokens_daily: int | None,
-    tokens_monthly: int | None,
-) -> tuple[int | None, int | None]:
-    """turn the limit a user typed into the token quota that gets enforced.
-
-    tokens win when both are sent, because they are already the stored unit.
-    usd is converted here and never stored.
-    """
-    if tokens_daily is not None or tokens_monthly is not None:
-        return tokens_daily, tokens_monthly
-
-    if usd_daily is None and usd_monthly is None:
-        return None, None
-
-    if not model_id:
-        raise LimitNeedsModel("a dollar limit needs a model on the card, set model_id or send a token quota")
-
-    price = await pricing_service.resolve_price(db, model_id, provider_key)
-    if price is None:
-        raise LimitNeedsModel(f"model {model_id} has no price, send a token quota instead")
-
-    daily = pricing_service.tokens_for_budget(price, usd_daily) if usd_daily else None
-    monthly = pricing_service.tokens_for_budget(price, usd_monthly) if usd_monthly else None
-    return daily, monthly
+class UsageSummary(BaseModel):
+    card_id: uuid.UUID
+    range: str
+    since: datetime
+    cost_usd: Decimal
+    total_tokens: int
+    input_tokens: int
+    output_tokens: int
+    cached_input_tokens: int
+    reasoning_tokens: int
+    requests: int
+    remaining_tokens: int | None = None
+    token_quota_daily: int | None = None
+    token_quota_monthly: int | None = None
+    soft_threshold_pct: int = 80
 
 
-@router.get("", response_model=list[CardOut])
-async def list_cards(workspace_id: uuid.UUID, auth: Auth, db: Session) -> list[dict]:
+@router.get("")
+async def list_cards(workspace_id: uuid.UUID, auth: Auth, db: Session) -> list[Card]:
     require_access(auth, str(workspace_id), "view")
     return await card_service.list_for_workspace(db, workspace_id)
 
 
-@router.post("", response_model=CardCreateOut, status_code=201)
-async def create_card(
-    workspace_id: uuid.UUID,
-    payload: CardCreate,
-    user: User,
-    auth: Auth,
-    db: Session,
-) -> dict:
-    """api_key appears in this response once and is never stored in plaintext"""
+@router.post("", status_code=status.HTTP_201_CREATED)
+async def create_card(workspace_id: uuid.UUID, payload: Card, auth: Auth, db: Session) -> dict:
     require_access(auth, str(workspace_id), "create")
-    provider = await provider_service.require_owned(db, workspace_id, payload.provider_id)
-
-    daily, monthly = await _quotas(
-        db,
-        provider["provider_key"],
-        payload.model_id,
-        payload.budget_usd_daily,
-        payload.budget_usd_monthly,
-        payload.token_quota_daily,
-        payload.token_quota_monthly,
-    )
-
-    card, api_key = await card_service.create(
-        db,
-        workspace_id,
-        user.user_id,
-        payload.name,
-        payload.provider_id,
-        payload.model_id,
-        daily,
-        monthly,
-        payload.max_output_tokens,
-        payload.soft_threshold_pct,
-    )
-    await audit_service.write(
-        db,
-        workspace_id=workspace_id,
-        entity_type="card",
-        entity_id=card["card_id"],
-        action="created",
-        actor_id=user.user_id,
-        changes={
-            "name": payload.name,
-            "model_id": payload.model_id,
-            "token_quota_daily": daily,
-            "token_quota_monthly": monthly,
-        },
-    )
-    return {"card": card, "api_key": api_key}
+    await provider_service.require_owned(db, workspace_id, payload.provider_id)
+    card, api_key = await card_service.create(db, workspace_id, payload)
+    return {"card": card.model_dump(), "api_key": api_key}
 
 
-@router.get("/{card_id}", response_model=CardOut)
-async def read_card(card_id: uuid.UUID, workspace_id: uuid.UUID, auth: Auth, db: Session) -> dict:
+@router.get("/{card_id}")
+async def read_card(card_id: uuid.UUID, workspace_id: uuid.UUID, auth: Auth, db: Session) -> Card:
     require_access(auth, str(workspace_id), "view")
     return await card_service.get_owned(db, workspace_id, card_id)
 
 
-@router.patch("/{card_id}", response_model=CardOut)
-async def update_card(
-    card_id: uuid.UUID,
-    workspace_id: uuid.UUID,
-    payload: CardUpdate,
-    user: User,
-    auth: Auth,
-    db: Session,
-) -> dict:
+@router.patch("/{card_id}")
+async def update_card(card_id: uuid.UUID, workspace_id: uuid.UUID, payload: Card, auth: Auth, db: Session) -> Card:
     require_access(auth, str(workspace_id), "edit")
     card = await card_service.get_owned(db, workspace_id, card_id)
-    provider = await provider_service.require_owned(db, workspace_id, card["provider_id"])
-
-    changes: dict = {}
-    if payload.name is not None:
-        changes["name"] = payload.name
-    if payload.status is not None:
-        changes["status"] = payload.status
-    if payload.model_id is not None:
-        changes["model_id"] = payload.model_id or None
-    if payload.max_output_tokens is not None:
-        changes["max_output_tokens"] = payload.max_output_tokens
-    if payload.soft_threshold_pct is not None:
-        changes["soft_threshold_pct"] = payload.soft_threshold_pct
-
-    if (
-        payload.budget_usd_daily is not None
-        or payload.budget_usd_monthly is not None
-        or payload.token_quota_daily is not None
-        or payload.token_quota_monthly is not None
-    ):
-        model_id = changes.get("model_id", card["model_id"])
-        daily, monthly = await _quotas(
-            db,
-            provider["provider_key"],
-            model_id,
-            payload.budget_usd_daily,
-            payload.budget_usd_monthly,
-            payload.token_quota_daily,
-            payload.token_quota_monthly,
-        )
-        if daily is not None:
-            changes["token_quota_daily"] = daily
-        if monthly is not None:
-            changes["token_quota_monthly"] = monthly
-
-    updated = await card_service.set_limits(db, card_id, changes)
-    await audit_service.write(
-        db,
-        workspace_id=workspace_id,
-        entity_type="card",
-        entity_id=card_id,
-        action="updated",
-        actor_id=user.user_id,
-        changes=changes,
-    )
-    return updated
+    await provider_service.require_owned(db, workspace_id, card.provider_id)
+    return await card_service.update(db, card, payload)
 
 
-@router.delete("/{card_id}", response_model=Reply)
-async def delete_card(
+@router.delete("/{card_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_card(card_id: uuid.UUID, workspace_id: uuid.UUID, auth: Auth, db: Session) -> None:
+    require_access(auth, str(workspace_id), "delete")
+    await card_service.get_owned(db, workspace_id, card_id)
+    await card_service.delete(db, card_id)
+
+
+@router.get("/{card_id}/usage", response_model=UsageSummary)
+async def card_usage(
+    card_id: uuid.UUID, workspace_id: uuid.UUID, auth: Auth, db: Session, range: RangeQuery = "today"
+) -> dict:
+    require_access(auth, str(workspace_id), "view")
+    card = await card_service.get_owned(db, workspace_id, card_id)
+    limits = await budget_service.limits(db, card)
+    return {
+        "card_id": card.card_id,
+        **await usage_service.summary(db, card.card_id, range),
+        "remaining_tokens": limits["remaining_tokens"],
+        "token_quota_daily": card.token_quota_daily,
+        "token_quota_monthly": card.token_quota_monthly,
+        "soft_threshold_pct": card.soft_threshold_pct,
+    }
+
+
+@router.get("/{card_id}/usage/logs", response_model=list[UsageLog])
+async def card_usage_logs(
     card_id: uuid.UUID,
     workspace_id: uuid.UUID,
-    user: User,
     auth: Auth,
     db: Session,
-) -> Reply:
-    require_access(auth, str(workspace_id), "delete")
-    card = await card_service.get_owned(db, workspace_id, card_id)
-    await card_service.delete(db, card_id)
-    await audit_service.write(
-        db,
-        workspace_id=workspace_id,
-        entity_type="card",
-        entity_id=card["card_id"],
-        action="deleted",
-        actor_id=user.user_id,
-        changes={"name": card["name"]},
-    )
-    return Reply(detail="card deleted")
+    range: RangeQuery = "today",
+    limit: Annotated[int, Query(ge=1, le=200)] = 50,
+) -> list[UsageLog]:
+    require_access(auth, str(workspace_id), "view")
+    await card_service.get_owned(db, workspace_id, card_id)
+    return await usage_service.logs(db, card_id, range, limit)
 
 
-models_router = APIRouter(prefix="/workspaces/{workspace_id}/models", tags=["models"])
+@router.get("/{card_id}/history", response_model=list[SystemLog])
+async def card_history(card_id: uuid.UUID, workspace_id: uuid.UUID, auth: Auth, db: Session) -> list[SystemLog]:
+    require_access(auth, str(workspace_id), "view")
+    await card_service.get_owned(db, workspace_id, card_id)
+    return await audit_service.list_for_entity(db, "card", card_id)
 
 
-@models_router.get("", response_model=list[ModelOut])
-async def list_workspace_models(workspace_id: uuid.UUID, auth: Auth, db: Session) -> list[dict]:
-    """the whole scraped index for this workspace"""
+@models_router.get("")
+async def list_workspace_models(workspace_id: uuid.UUID, auth: Auth, db: Session) -> list[Model]:
     require_access(auth, str(workspace_id), "view")
     return await model_service.list_for_workspace(db, workspace_id)
