@@ -21,7 +21,6 @@ class Settings(BaseSettings):
     APP_ENCRYPTION_KEY: str
     CARD_KEY_SECRET: str
     CORS_ORIGINS: list[str] = ["http://localhost:3000"]
-    CLERK_API_URL: str = "https://api.clerk.com/v1"
     PRICE_SYNC_SECRET: str
 
 

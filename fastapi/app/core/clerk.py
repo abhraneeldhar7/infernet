@@ -4,9 +4,8 @@ import hmac
 import json
 import time
 
-import httpx
-
 from app.core.config import get_settings
+from app.core.security import clerk_client
 
 
 class ClerkError(Exception):
@@ -39,13 +38,10 @@ def verify_webhook(payload: bytes, headers: dict[str, str]) -> dict:
 
 async def patch_user_metadata(clerk_user_id: str, public_metadata: dict) -> None:
     """replace the user's public metadata, which is what session claims read from"""
-    settings = get_settings()
-    url = f"{settings.CLERK_API_URL}/users/{clerk_user_id}/metadata"
-    async with httpx.AsyncClient(timeout=15.0) as client:
-        response = await client.patch(
-            url,
-            headers={"Authorization": f"Bearer {settings.CLERK_SECRET_KEY}"},
-            json={"public_metadata": public_metadata},
+    try:
+        clerk_client.users.update_user_metadata(
+            user_id=clerk_user_id,
+            public_metadata=public_metadata,
         )
-    if response.status_code >= 300:
-        raise ClerkError(f"clerk metadata update failed: {response.status_code}")
+    except Exception as exc:
+        raise ClerkError(f"clerk metadata update failed: {exc}") from exc

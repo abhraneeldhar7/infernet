@@ -1,6 +1,3 @@
-from app.providers.openai_compatible import ProviderError
-
-
 class AppError(Exception):
     status = 400
 
@@ -17,4 +14,4 @@ class InvalidProvider(AppError):
     status = 400
 
 
-__all__ = ["AppError", "InvalidProvider", "NotFound", "ProviderError"]
+__all__ = ["AppError", "InvalidProvider", "NotFound"]

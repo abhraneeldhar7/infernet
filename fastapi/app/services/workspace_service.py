@@ -1,6 +1,4 @@
 import uuid
-from datetime import datetime
-
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.clerk import ClerkError, patch_user_metadata

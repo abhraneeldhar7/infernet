@@ -1,9 +1,6 @@
-import hmac
-
 from fastapi import APIRouter, Depends, Header, HTTPException, Request, status
 
 from app.core.clerk import WebhookError, verify_webhook
-from app.core.config import get_settings
 from app.core.database import get_db
 from app.services.user_service import user_service
 from app.services.workspace_service import workspace_service
