@@ -2,7 +2,7 @@ import uuid
 
 from fastapi import APIRouter
 
-from app.api.deps import Auth, Session
+from app.endpoints.deps import Auth, Session
 from app.entities import Workspace
 from app.services.access_control import require_access
 from app.services.workspace_service import workspace_service

@@ -3,7 +3,7 @@ from fastapi.responses import JSONResponse, StreamingResponse
 from pydantic import BaseModel, ConfigDict
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.api.deps import GatewayCaller, get_gateway_caller
+from app.endpoints.deps import GatewayCaller, get_gateway_caller
 from app.core.database import AsyncSessionLocal, get_db
 from app.providers.openai_compatible import ProviderError
 from app.providers.providers import resolve_model

@@ -2,17 +2,17 @@ import uuid
 
 from fastapi import APIRouter, Query, status
 
-from app.api.deps import Auth, Session
+from app.endpoints.deps import Auth, Session
 from app.entities import UserProvider
 from app.services.access_control import require_access
+from app.services.errors import NotFound
 from app.services.model_service import model_service
 from app.services.provider_service import provider_service
 
 router = APIRouter(prefix="/providers", tags=["providers"])
-catalog_router = APIRouter(prefix="/providers", tags=["providers"])
 
 
-@catalog_router.get("/catalog")
+@router.get("/")
 # list provider accounts in a workspace; without workspace_id returns the public provider catalogue
 async def list_providers(
     auth: Auth, db: Session, workspace_id: uuid.UUID | None = Query(default=None)
@@ -35,7 +35,9 @@ async def create_provider(
 @router.get("/{provider_id}")
 # get a single provider account by id
 async def read_provider(provider_id: uuid.UUID, auth: Auth, db: Session) -> UserProvider:
-    provider = await provider_service.require_owned(db, provider_id)
+    provider = await provider_service.get(db, provider_id)
+    if provider is None:
+        raise NotFound("provider not found")
     require_access(auth, str(provider.workspace_id), "view-provider")
     return provider
 
@@ -45,7 +47,9 @@ async def read_provider(provider_id: uuid.UUID, auth: Auth, db: Session) -> User
 async def update_provider(
     provider_id: uuid.UUID, payload: UserProvider, auth: Auth, db: Session
 ) -> UserProvider:
-    provider = await provider_service.require_owned(db, provider_id)
+    provider = await provider_service.get(db, provider_id)
+    if provider is None:
+        raise NotFound("provider not found")
     require_access(auth, str(provider.workspace_id), "edit-provider")
     return await provider_service.update(db, provider, payload)
 
@@ -53,7 +57,9 @@ async def update_provider(
 @router.delete("/{provider_id}", status_code=status.HTTP_204_NO_CONTENT)
 # delete a provider account
 async def delete_provider(provider_id: uuid.UUID, auth: Auth, db: Session) -> None:
-    provider = await provider_service.require_owned(db, provider_id)
+    provider = await provider_service.get(db, provider_id)
+    if provider is None:
+        raise NotFound("provider not found")
     require_access(auth, str(provider.workspace_id), "delete-provider")
     await provider_service.delete(db, provider_id)
 
@@ -61,6 +67,8 @@ async def delete_provider(provider_id: uuid.UUID, auth: Auth, db: Session) -> No
 @router.get("/{provider_id}/models")
 # list indexed models for a provider account
 async def list_provider_models(provider_id: uuid.UUID, auth: Auth, db: Session) -> list[str]:
-    provider = await provider_service.require_owned(db, provider_id)
+    provider = await provider_service.get(db, provider_id)
+    if provider is None:
+        raise NotFound("provider not found")
     require_access(auth, str(provider.workspace_id), "view-provider")
     return [model.model_id for model in await model_service.list_for_provider(db, provider.provider_key)]

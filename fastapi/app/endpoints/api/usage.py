@@ -6,7 +6,7 @@ from typing import Annotated
 from fastapi import APIRouter, Query
 from pydantic import BaseModel
 
-from app.api.deps import Auth, Session
+from app.endpoints.deps import Auth, Session
 from app.entities import UsageLog
 from app.services.access_control import require_access
 from app.services.usage_service import usage_service

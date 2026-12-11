@@ -8,7 +8,7 @@ from app.utils.helpers import utcnow
 from app.entities import UserProvider
 from app.providers.providers import PROVIDERS, get_provider
 from app.repositories.base import user_provider_repository
-from app.services.errors import InvalidProvider, NotFound
+from app.services.errors import InvalidProvider
 
 
 class ProviderService:
@@ -17,12 +17,6 @@ class ProviderService:
 
     async def get(self, db: AsyncSession, provider_id: uuid.UUID) -> UserProvider | None:
         return await user_provider_repository.get(db, provider_id=provider_id)
-
-    async def require_owned(self, db: AsyncSession, provider_id: uuid.UUID) -> UserProvider:
-        provider = await self.get(db, provider_id)
-        if provider is None:
-            raise NotFound("provider not found")
-        return provider
 
     async def create(self, db: AsyncSession, workspace_id: uuid.UUID, payload: UserProvider) -> UserProvider:
         if get_provider(payload.provider_key) is None:
