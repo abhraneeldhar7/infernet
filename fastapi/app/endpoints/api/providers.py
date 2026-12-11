@@ -3,7 +3,7 @@ import uuid
 from fastapi import APIRouter, Query, status
 
 from app.endpoints.deps import Auth, Session
-from app.entities import UserProvider
+from app.core.schema import UserProvider
 from app.services.access_control import require_access
 from app.services.errors import NotFound
 from app.services.model_service import model_service

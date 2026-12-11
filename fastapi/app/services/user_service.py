@@ -2,7 +2,7 @@ import uuid
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.entities import User
+from app.core.schema import User
 from app.repositories.base import user_repository
 
 

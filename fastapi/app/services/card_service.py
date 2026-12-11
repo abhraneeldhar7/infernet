@@ -3,7 +3,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.secrets import card_keys
 from app.utils.helpers import utcnow
-from app.entities import Card, CardStatus, UserProvider
+from app.core.schema import Card, CardStatus, UserProvider
 from app.repositories.base import card_repository
 from app.services.errors import AppError, InvalidProvider, NotFound
 from app.services.model_service import model_service

@@ -3,7 +3,7 @@ import uuid
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.entities import Model, UserProvider
+from app.core.schema import Model, UserProvider
 
 
 class ModelService:

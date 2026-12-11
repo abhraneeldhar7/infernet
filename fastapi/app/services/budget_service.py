@@ -5,7 +5,7 @@ from datetime import timedelta
 from sqlalchemy import func, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.entities import Card
+from app.core.schema import Card
 from app.utils.helpers import utcnow
 from app.services import usage_service
 

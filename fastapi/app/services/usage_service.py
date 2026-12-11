@@ -7,7 +7,7 @@ from typing import Any
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.entities import CostSource, UsageLog, UsageStatus
+from app.core.schema import CostSource, UsageLog, UsageStatus
 from app.utils.helpers import utcnow
 from app.repositories.base import usage_log_repository
 

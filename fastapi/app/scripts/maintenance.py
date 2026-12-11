@@ -4,7 +4,7 @@ from pathlib import Path
 from sqlmodel import SQLModel
 
 from app.core.database import AsyncSessionLocal, dispose_engine, engine
-import app.entities
+import app.core.schema
 
 
 OUTPUT_DIR = Path(__file__).resolve().parent / "output"

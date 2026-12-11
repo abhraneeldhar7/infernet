@@ -3,7 +3,7 @@ import uuid
 from fastapi import APIRouter, status
 
 from app.endpoints.deps import Auth, Session
-from app.entities import Card
+from app.core.schema import Card
 from app.services.access_control import require_access
 from app.services.card_service import card_service
 from app.services.errors import NotFound

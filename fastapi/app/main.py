@@ -15,7 +15,7 @@ from app.providers.openai_compatible import ProviderError
 from app.services.errors import AppError
 from sqlmodel import SQLModel
 
-import app.entities
+import app.core.schema
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger("infernet")

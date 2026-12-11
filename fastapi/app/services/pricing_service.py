@@ -6,7 +6,7 @@ from sqlalchemy import func, select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.entities import Model, ModelPrice
+from app.core.schema import Model, ModelPrice
 from app.utils.helpers import utcnow
 
 # a trailing date or version never changes the price. the bare digit forms are

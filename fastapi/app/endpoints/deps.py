@@ -7,7 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.database import get_db
 from app.core.security import VerifiedRequest, get_verified_request
 from app.core.secrets import card_keys
-from app.entities import Card, UserProvider
+from app.core.schema import Card, UserProvider
 from app.services.card_service import card_service
 from app.services.provider_service import provider_service
 

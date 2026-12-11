@@ -1,7 +1,7 @@
 from fastapi import APIRouter, HTTPException, status
 
 from app.endpoints.deps import Auth, Session
-from app.entities import User
+from app.core.schema import User
 from app.services.user_service import user_service
 
 router = APIRouter(prefix="/users", tags=["users"])
