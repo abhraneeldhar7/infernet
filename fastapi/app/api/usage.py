@@ -32,6 +32,7 @@ class UsageSummary(BaseModel):
 
 
 @router.get("/usage")
+# workspace-level usage summary, filterable by card and provider
 async def usage_summary(
     workspace_id: uuid.UUID,
     auth: Auth,
@@ -46,6 +47,7 @@ async def usage_summary(
 
 
 @router.get("/logs")
+# paginated usage logs for a workspace, filterable by card and provider
 async def usage_logs(
     workspace_id: uuid.UUID,
     auth: Auth,

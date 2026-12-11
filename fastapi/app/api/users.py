@@ -15,11 +15,13 @@ async def current_user(auth: Auth, db: Session) -> User:
 
 
 @router.get("/me")
+# get the current authenticated user
 async def read_me(auth: Auth, db: Session) -> User:
     return await current_user(auth, db)
 
 
 @router.patch("/me")
+# update the current user's email and name
 async def update_me(payload: User, auth: Auth, db: Session) -> User:
     user = await current_user(auth, db)
     return await user_service.update(db, user, {"email": str(payload.email), "name": payload.name})

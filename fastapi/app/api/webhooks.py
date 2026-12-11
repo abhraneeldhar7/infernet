@@ -14,6 +14,7 @@ router = APIRouter(prefix="/webhooks", tags=["webhooks"])
 
 
 @router.post("/clerk", status_code=status.HTTP_204_NO_CONTENT)
+# clerk user webhook: provisions users and workspaces on user.created, cleans up on user.deleted
 async def clerk_webhook(
     request: Request,
     db: AsyncSession = Depends(get_db),
@@ -50,8 +51,8 @@ async def clerk_webhook(
 
 
 @router.post("/cron/sync-prices", status_code=status.HTTP_202_ACCEPTED)
+# github actions calls this once a day to trigger a background model price sync
 async def sync_prices_webhook(x_cron_secret: str | None = Header(default=None)) -> dict:
-    """github actions calls this once a day, the sync runs in the background"""
     if not x_cron_secret or not hmac.compare_digest(x_cron_secret, get_settings().PRICE_SYNC_SECRET):
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="invalid cron secret")
 

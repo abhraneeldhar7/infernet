@@ -44,6 +44,7 @@ async def _catalogue(db: AsyncSession, provider_key: str) -> list[str]:
 
 
 @router.get("/models")
+# list models available to the caller's card (openai-compatible format)
 async def list_models(caller: GatewayCaller = Depends(get_gateway_caller)) -> dict:
     async with AsyncSessionLocal() as db:
         models = await _catalogue(db, caller.provider.provider_key)
@@ -52,6 +53,7 @@ async def list_models(caller: GatewayCaller = Depends(get_gateway_caller)) -> di
 
 
 @router.post("/chat/completions")
+# openai-compatible chat completions with quota enforcement, usage tracking, and streaming
 async def chat_completions(
     body: ChatBody,
     caller: GatewayCaller = Depends(get_gateway_caller),

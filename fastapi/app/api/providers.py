@@ -12,10 +12,10 @@ router = APIRouter(prefix="/providers", tags=["providers"])
 
 
 @router.get("")
+# list provider accounts in a workspace; without workspace_id returns the public provider catalogue
 async def list_providers(
     auth: Auth, db: Session, workspace_id: uuid.UUID | None = Query(default=None)
 ) -> list[UserProvider] | list[dict]:
-    """no workspace_id lists the catalogue, one lists the keys that workspace holds"""
     if workspace_id is None:
         return provider_service.catalogue()
     require_access(auth, str(workspace_id), "view-provider")
@@ -23,14 +23,16 @@ async def list_providers(
 
 
 @router.post("", status_code=status.HTTP_201_CREATED)
+# create a provider account (connect an API key) in a workspace
 async def create_provider(
-    payload: UserProvider, auth: Auth, db: Session, workspace_id: uuid.UUID = Query()
+    payload: UserProvider, auth: Auth, db: Session, workspace_id: uuid.UUID
 ) -> UserProvider:
     require_access(auth, str(workspace_id), "create-provider")
     return await provider_service.create(db, workspace_id, payload)
 
 
 @router.get("/{provider_id}")
+# get a single provider account by id
 async def read_provider(provider_id: uuid.UUID, auth: Auth, db: Session) -> UserProvider:
     provider = await provider_service.require_owned(db, provider_id)
     require_access(auth, str(provider.workspace_id), "view-provider")
@@ -38,6 +40,7 @@ async def read_provider(provider_id: uuid.UUID, auth: Auth, db: Session) -> User
 
 
 @router.patch("/{provider_id}")
+# update a provider account (name, api key)
 async def update_provider(
     provider_id: uuid.UUID, payload: UserProvider, auth: Auth, db: Session
 ) -> UserProvider:
@@ -47,6 +50,7 @@ async def update_provider(
 
 
 @router.delete("/{provider_id}", status_code=status.HTTP_204_NO_CONTENT)
+# delete a provider account
 async def delete_provider(provider_id: uuid.UUID, auth: Auth, db: Session) -> None:
     provider = await provider_service.require_owned(db, provider_id)
     require_access(auth, str(provider.workspace_id), "delete-provider")
@@ -54,6 +58,7 @@ async def delete_provider(provider_id: uuid.UUID, auth: Auth, db: Session) -> No
 
 
 @router.get("/{provider_id}/models")
+# list indexed models for a provider account
 async def list_provider_models(provider_id: uuid.UUID, auth: Auth, db: Session) -> list[str]:
     provider = await provider_service.require_owned(db, provider_id)
     require_access(auth, str(provider.workspace_id), "view-provider")
