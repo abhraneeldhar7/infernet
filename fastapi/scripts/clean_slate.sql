@@ -1,17 +1,16 @@
--- clean slate. drops every infernet table and starts fresh.
--- paste into the neon sql editor. children go before parents so the drop order
--- never depends on the cascade behaviour.
+DO $$
+DECLARE
+    name text;
+BEGIN
+    FOR name IN
+        SELECT tablename FROM pg_tables WHERE schemaname = 'public'
+    LOOP
+        EXECUTE format('DROP TABLE IF EXISTS public.%I CASCADE', name);
+    END LOOP;
 
-BEGIN;
-
-DROP TABLE IF EXISTS usage_logs;
-DROP TABLE IF EXISTS system_logs;
-DROP TABLE IF EXISTS model_prices;
-DROP TABLE IF EXISTS cards;
-DROP TABLE IF EXISTS models;
-DROP TABLE IF EXISTS user_providers;
-DROP TABLE IF EXISTS workspace_members;
-DROP TABLE IF EXISTS workspaces;
-DROP TABLE IF EXISTS users;
-
-COMMIT;
+    FOR name IN
+        SELECT sequencename FROM pg_sequences WHERE schemaname = 'public'
+    LOOP
+        EXECUTE format('DROP SEQUENCE IF EXISTS public.%I CASCADE', name);
+    END LOOP;
+END $$;
