@@ -3,8 +3,8 @@ uvicorn[standard]>=0.30.0         # ASGI server + auto-reload
 pydantic[email]>=2.7.0            # Data validation + email
 pydantic-settings>=2.3.0          # Config from env/.env
 sqlalchemy[asyncio]>=2.0.30       # ORM + async DB
+sqlmodel>=0.0.50                  # Tables and models as one class
 asyncpg>=0.29.0                   # Async Postgres driver
 clerk-backend-api==5.0.2          # Clerk session verification
-svix>=1.40.0                      # Webhook verification
 httpx>=0.27.0                     # Async HTTP client
 Pillow>=12.2.0                    # Image compress
