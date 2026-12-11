@@ -4,7 +4,7 @@ from fastapi import APIRouter, Query, status
 
 from app.api.deps import Auth, Session
 from app.entities import UserProvider
-from app.services.access_control import require_access, require_row_access
+from app.services.access_control import require_access
 from app.services.model_service import model_service
 from app.services.provider_service import provider_service
 
@@ -33,7 +33,7 @@ async def create_provider(
 @router.get("/{provider_id}")
 async def read_provider(provider_id: uuid.UUID, auth: Auth, db: Session) -> UserProvider:
     provider = await provider_service.require_owned(db, provider_id)
-    require_row_access(auth, provider.workspace_id, "view")
+    require_access(auth, str(provider.workspace_id), "view")
     return provider
 
 
@@ -42,19 +42,19 @@ async def update_provider(
     provider_id: uuid.UUID, payload: UserProvider, auth: Auth, db: Session
 ) -> UserProvider:
     provider = await provider_service.require_owned(db, provider_id)
-    require_row_access(auth, provider.workspace_id, "edit")
+    require_access(auth, str(provider.workspace_id), "edit")
     return await provider_service.update(db, provider, payload)
 
 
 @router.delete("/{provider_id}", status_code=status.HTTP_204_NO_CONTENT)
 async def delete_provider(provider_id: uuid.UUID, auth: Auth, db: Session) -> None:
     provider = await provider_service.require_owned(db, provider_id)
-    require_row_access(auth, provider.workspace_id, "delete")
+    require_access(auth, str(provider.workspace_id), "delete")
     await provider_service.delete(db, provider_id)
 
 
 @router.get("/{provider_id}/models")
 async def list_provider_models(provider_id: uuid.UUID, auth: Auth, db: Session) -> list[str]:
     provider = await provider_service.require_owned(db, provider_id)
-    require_row_access(auth, provider.workspace_id, "view")
+    require_access(auth, str(provider.workspace_id), "view")
     return [model.model_id for model in await model_service.list_for_provider(db, provider.provider_key)]
