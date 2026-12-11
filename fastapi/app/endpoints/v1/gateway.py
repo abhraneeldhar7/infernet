@@ -30,15 +30,6 @@ def _error(status: int, message: str, code: str, error_type: str = "invalid_requ
     )
 
 
-def _headers(request_id: str, limits: dict) -> dict[str, str]:
-    headers = {"x-infernet-request-id": request_id, "x-infernet-usage-usd": "0"}
-    if limits.get("remaining_tokens") is not None:
-        headers["x-infernet-budget-remaining-tokens"] = str(limits["remaining_tokens"])
-    if limits.get("monthly_spent_usd") is not None:
-        headers["x-infernet-spent-month-usd"] = str(limits["monthly_spent_usd"])
-    return headers
-
-
 async def _catalogue(db: AsyncSession, provider_key: str) -> list[str]:
     return [model.model_id for model in await model_service.list_for_provider(db, provider_key)]
 
@@ -87,16 +78,13 @@ async def chat_completions(
                     "code": "token_quota_exceeded",
                 }
             },
-            headers=_headers(request_id, await budget_service.limits(db, caller.card)),
         )
-
-    limits = await budget_service.limits(db, caller.card)
 
     if payload.get("stream"):
         return StreamingResponse(
             _stream_with_release(caller, payload, model_id, request_id, price, admission.reserved_tokens),
             media_type="text/event-stream",
-            headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no", **_headers(request_id, limits)},
+            headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
         )
 
     try:
@@ -109,7 +97,7 @@ async def chat_completions(
         await budget_service.release(db, caller.card.card_id, admission.reserved_tokens)
         await db.commit()
 
-    return JSONResponse(content=result, headers=_headers(request_id, await budget_service.limits(db, caller.card)))
+    return JSONResponse(content=result)
 
 
 async def _stream_with_release(
