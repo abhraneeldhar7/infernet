@@ -1,7 +1,3 @@
-/**
- * workspace state shared across the dashboard.
- * the providers write here on load, any component reads from here.
- */
 import { create } from "zustand";
 
 import type { Workspace } from "@/lib/types";

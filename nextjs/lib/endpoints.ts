@@ -1,8 +1,4 @@
-/**
- * one place for every fastapi route.
- * params are user input, so they are encoded before they reach the url.
- */
-const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:8000";
+export const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:8000";
 
 type Params = Record<string, string | number>;
 
@@ -19,19 +15,16 @@ function build(path: string, params: Params = {}): string {
 
 export const ENDPOINTS = {
   health: {
-    liveness: () => build("/healthz"),
     ping: () => build("/ping"),
   },
   user: {
     me: () => build("/api/users/me"),
-    deleteMe: () => build("/api/users/me"),
+    updateMe: () => build("/api/users/me"),
   },
   workspace: {
-    list: () => build("/api/workspaces"),
-    create: () => build("/api/workspaces"),
+    listAvailable: () => build("/api/workspaces/list-available"),
     get: (workspaceId: string) => build("/api/workspaces/:workspaceId", { workspaceId }),
-    rename: (workspaceId: string) => build("/api/workspaces/:workspaceId", { workspaceId }),
-    remove: (workspaceId: string) => build("/api/workspaces/:workspaceId", { workspaceId }),
+    update: (workspaceId: string) => build("/api/workspaces/:workspaceId", { workspaceId }),
   },
   provider: {
     catalog: (workspaceId: string) =>
@@ -61,9 +54,7 @@ export const ENDPOINTS = {
       build("/api/workspaces/:workspaceId/cards/:cardId", { workspaceId, cardId }),
     remove: (workspaceId: string, cardId: string) =>
       build("/api/workspaces/:workspaceId/cards/:cardId", { workspaceId, cardId }),
-  },
-  usage: {
-    summary: (workspaceId: string, cardId: string, range: string) =>
+    usage: (workspaceId: string, cardId: string, range: string) =>
       build("/api/workspaces/:workspaceId/cards/:cardId/usage?range=:range", {
         workspaceId,
         cardId,
@@ -87,5 +78,3 @@ export const ENDPOINTS = {
     clerk: () => build("/webhooks/clerk"),
   },
 } as const;
-
-export { API_BASE_URL };

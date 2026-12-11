@@ -1,7 +1,3 @@
-/**
- * app facing access to the gateway.
- * this one is not server only: third party apps call it with their api-key.
- */
 import { ENDPOINTS } from "@/lib/endpoints";
 
 export type GatewayModel = {

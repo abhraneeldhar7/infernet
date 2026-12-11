@@ -1,12 +1,9 @@
 "use client";
 
-/**
- * loads every workspace the signed-in user can open and keeps the active one
- * in the zustand store. the server decides the active workspace from the
- * clerk session claim, this provider just mirrors that answer.
- */
+import { useAuth } from "@clerk/nextjs";
 import { createContext, useCallback, useContext, useEffect, useState } from "react";
 
+import { ENDPOINTS } from "@/lib/endpoints";
 import { useWorkspaceStore } from "@/lib/store";
 import type { Workspace } from "@/lib/types";
 
@@ -21,8 +18,11 @@ type WorkspaceContextValue = {
 
 const WorkspaceContext = createContext<WorkspaceContextValue | null>(null);
 
-async function fetchWorkspaces(): Promise<Workspace[]> {
-  const response = await fetch("/api/workspaces", { cache: "no-store" });
+async function fetchWorkspaces(token: string): Promise<Workspace[]> {
+  const response = await fetch(ENDPOINTS.workspace.listAvailable(), {
+    headers: { Authorization: `Bearer ${token}` },
+    cache: "no-store",
+  });
   if (!response.ok) {
     const body = (await response.json().catch(() => ({}))) as { detail?: string };
     throw new Error(body.detail ?? "failed to load workspaces");
@@ -31,6 +31,7 @@ async function fetchWorkspaces(): Promise<Workspace[]> {
 }
 
 export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
+  const { getToken } = useAuth();
   const activeWorkspace = useWorkspaceStore((state) => state.activeWorkspace);
   const workspaces = useWorkspaceStore((state) => state.workspaces);
   const setStoreActive = useWorkspaceStore((state) => state.setActiveWorkspace);
@@ -47,16 +48,22 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
   );
 
   const reload = useCallback(async () => {
+    const token = await getToken();
+    if (!token) {
+      setError("not signed in");
+      setLoading(false);
+      return;
+    }
     setLoading(true);
     setError(null);
     try {
-      apply(await fetchWorkspaces());
+      apply(await fetchWorkspaces(token));
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "failed to load workspaces");
     } finally {
       setLoading(false);
     }
-  }, [apply]);
+  }, [apply, getToken]);
 
   const setActiveWorkspace = useCallback(
     (workspace: Workspace) => {
@@ -68,7 +75,8 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     let cancelled = false;
 
-    fetchWorkspaces()
+    getToken()
+      .then((token) => (token ? fetchWorkspaces(token) : Promise.reject(new Error("not signed in"))))
       .then((list) => {
         if (!cancelled) apply(list);
       })
@@ -84,7 +92,7 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
     return () => {
       cancelled = true;
     };
-  }, [apply]);
+  }, [apply, getToken]);
 
   return (
     <WorkspaceContext.Provider

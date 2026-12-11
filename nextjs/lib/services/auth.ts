@@ -1,7 +1,3 @@
-/**
- * auth helpers. clerk owns sign up and sessions, these only describe the
- * routes that need it. protection itself runs in proxy.ts and in fastapi.
- */
 export const AUTH_ROUTES = {
   login: "/login",
   afterLogin: "/workspace",

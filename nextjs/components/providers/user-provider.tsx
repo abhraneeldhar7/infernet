@@ -1,17 +1,13 @@
 "use client";
 
-/**
- * fetches the signed-in user once and shares it with every page.
- * the user details always come from our own api, never from the clerk sdk.
- */
-import { useClerk } from "@clerk/nextjs";
+import { useAuth, useClerk } from "@clerk/nextjs";
 import { createContext, useCallback, useContext, useEffect, useState } from "react";
 
-import type { Me } from "@/lib/types";
+import { ENDPOINTS } from "@/lib/endpoints";
+import type { User } from "@/lib/types";
 
 type UserContextValue = {
-  user: Me["user"] | null;
-  workspace: Me["workspace"] | null;
+  user: User | null;
   loading: boolean;
   error: string | null;
   reload: () => Promise<void>;
@@ -20,32 +16,42 @@ type UserContextValue = {
 
 const UserContext = createContext<UserContextValue | null>(null);
 
-async function fetchMe(): Promise<Me> {
-  const response = await fetch("/api/me", { cache: "no-store" });
+async function fetchMe(token: string): Promise<User> {
+  const response = await fetch(ENDPOINTS.user.me(), {
+    headers: { Authorization: `Bearer ${token}` },
+    cache: "no-store",
+  });
   if (!response.ok) {
     const body = (await response.json().catch(() => ({}))) as { detail?: string };
     throw new Error(body.detail ?? "failed to load user");
   }
-  return (await response.json()) as Me;
+  return (await response.json()) as User;
 }
 
 export function UserProvider({ children }: { children: React.ReactNode }) {
+  const { getToken } = useAuth();
   const { signOut } = useClerk();
-  const [me, setMe] = useState<Me | null>(null);
+  const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
   const reload = useCallback(async () => {
+    const token = await getToken();
+    if (!token) {
+      setError("not signed in");
+      setLoading(false);
+      return;
+    }
     setLoading(true);
     setError(null);
     try {
-      setMe(await fetchMe());
+      setUser(await fetchMe(token));
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "failed to load user");
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [getToken]);
 
   const logout = useCallback(async () => {
     await signOut({ redirectUrl: "/login" });
@@ -54,9 +60,10 @@ export function UserProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     let cancelled = false;
 
-    fetchMe()
+    getToken()
+      .then((token) => (token ? fetchMe(token) : Promise.reject(new Error("not signed in"))))
       .then((result) => {
-        if (!cancelled) setMe(result);
+        if (!cancelled) setUser(result);
       })
       .catch((caught: unknown) => {
         if (!cancelled) {
@@ -70,19 +77,10 @@ export function UserProvider({ children }: { children: React.ReactNode }) {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [getToken]);
 
   return (
-    <UserContext.Provider
-      value={{
-        user: me?.user ?? null,
-        workspace: me?.workspace ?? null,
-        loading,
-        error,
-        reload,
-        logout,
-      }}
-    >
+    <UserContext.Provider value={{ user, loading, error, reload, logout }}>
       {children}
     </UserContext.Provider>
   );

@@ -1,7 +1,3 @@
-/**
- * the single fetch wrapper every service goes through.
- * server only: the clerk session token must never reach the browser.
- */
 import { auth } from "@clerk/nextjs/server";
 
 import { API_BASE_URL } from "@/lib/endpoints";
