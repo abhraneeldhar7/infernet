@@ -9,9 +9,10 @@ from app.services.model_service import model_service
 from app.services.provider_service import provider_service
 
 router = APIRouter(prefix="/workspaces/{workspace_id}/providers", tags=["providers"])
+catalog_router = APIRouter(prefix="/providers", tags=["providers"])
 
 
-@router.get("/catalog")
+@catalog_router.get("/catalog")
 async def list_provider_catalog() -> list[dict]:
     return provider_service.available()
 
