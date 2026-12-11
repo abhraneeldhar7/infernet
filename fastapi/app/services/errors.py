@@ -13,23 +13,8 @@ class NotFound(AppError):
     status = 404
 
 
-class Conflict(AppError):
-    status = 409
-
-
 class InvalidProvider(AppError):
     status = 400
 
 
-class ProviderCallFailed(AppError):
-    status = 502
-
-
-__all__ = [
-    "AppError",
-    "Conflict",
-    "InvalidProvider",
-    "NotFound",
-    "ProviderCallFailed",
-    "ProviderError",
-]
+__all__ = ["AppError", "InvalidProvider", "NotFound", "ProviderError"]

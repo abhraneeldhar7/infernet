@@ -52,9 +52,6 @@ class ProviderService:
     async def delete(self, db: AsyncSession, provider_id: uuid.UUID) -> None:
         await user_provider_repository.delete(db, provider_id=provider_id)
 
-    def reveal_key(self, provider: UserProvider) -> str:
-        return cipher().decrypt(provider.encrypted_key)
-
     def available(self) -> list[dict]:
         return [
             {"key": info.key, "label": info.label, "base_url": info.base_url, "docs": info.docs, "note": info.note}
