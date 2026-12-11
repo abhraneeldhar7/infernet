@@ -7,7 +7,7 @@ from sqlalchemy import BigInteger, Column, DateTime, ForeignKey, Numeric, String
 from sqlalchemy.dialects.postgresql import UUID
 from sqlmodel import Field, SQLModel
 
-from app.utils.helpers import utcnow
+from utils.helpers import utcnow
 
 
 class User(SQLModel, table=True):

@@ -2,7 +2,7 @@ import uuid
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.clerk import ClerkError, patch_user_metadata
-from app.utils.helpers import utcnow
+from utils.helpers import utcnow
 from app.core.schema import Workspace, WorkspaceMember, WorkspaceMemberRole
 from app.repositories.base import user_repository, workspace_member_repository, workspace_repository
 from app.services.errors import NotFound

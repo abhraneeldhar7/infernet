@@ -2,7 +2,7 @@ import uuid
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.secrets import cipher
-from app.utils.helpers import utcnow
+from utils.helpers import utcnow
 from app.core.schema import UserProvider
 from app.providers.providers import PROVIDERS, get_provider
 from app.repositories.base import user_provider_repository

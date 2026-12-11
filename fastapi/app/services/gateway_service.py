@@ -6,7 +6,7 @@ from collections.abc import AsyncIterator
 from decimal import Decimal
 
 from app.core.secrets import cipher
-from app.utils.helpers import utcnow
+from utils.helpers import utcnow
 from app.core.schema import Card, CostSource, ModelPrice, UsageStatus, UserProvider
 from app.providers.openai_compatible import OpenAICompatibleAdapter, ProviderError, sse_error_frame
 from app.providers.providers import get_provider

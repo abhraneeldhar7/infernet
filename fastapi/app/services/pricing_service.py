@@ -7,7 +7,7 @@ from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.schema import Model, ModelPrice
-from app.utils.helpers import utcnow
+from utils.helpers import utcnow
 
 # a trailing date or version never changes the price. the bare digit forms are
 # anchored to 8 digits so a real version like "gpt-4" survives intact.
