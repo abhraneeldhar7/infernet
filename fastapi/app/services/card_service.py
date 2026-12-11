@@ -15,9 +15,9 @@ class CardService:
     async def list_for_workspace(self, db: AsyncSession, workspace_id: uuid.UUID) -> list[Card]:
         return await card_repository.list(db, workspace_id=workspace_id)
 
-    async def get_owned(self, db: AsyncSession, workspace_id: uuid.UUID, card_id: uuid.UUID) -> Card:
+    async def get(self, db: AsyncSession, card_id: uuid.UUID) -> Card:
         card = await card_repository.get(db, card_id=card_id)
-        if card is None or card.workspace_id != workspace_id:
+        if card is None:
             raise NotFound("card not found")
         return card
 

@@ -46,6 +46,21 @@ def _money(value: Decimal | None) -> str:
     return str(value if value is not None else Decimal("0"))
 
 
+def _filters(
+    workspace_id: uuid.UUID,
+    since: datetime,
+    card_id: uuid.UUID | None,
+    provider_id: uuid.UUID | None,
+) -> list:
+    """every usage query is scoped to a workspace, the rest narrow it"""
+    conditions = [UsageLog.workspace_id == workspace_id, UsageLog.created_at >= since]
+    if card_id is not None:
+        conditions.append(UsageLog.card_id == card_id)
+    if provider_id is not None:
+        conditions.append(UsageLog.provider_id == provider_id)
+    return conditions
+
+
 class UsageService:
     async def record(
         self,
@@ -118,8 +133,10 @@ class UsageService:
     async def summary(
         self,
         db: AsyncSession,
-        card_id: uuid.UUID,
+        workspace_id: uuid.UUID,
         range_name: str,
+        card_id: uuid.UUID | None = None,
+        provider_id: uuid.UUID | None = None,
     ) -> dict:
         since = range_start(range_name)
         statement = (
@@ -132,7 +149,7 @@ class UsageService:
                 func.coalesce(func.sum(UsageLog.reasoning_tokens), 0),
                 func.count(),
             )
-            .where(UsageLog.card_id == card_id, UsageLog.created_at >= since)
+            .where(*_filters(workspace_id, since, card_id, provider_id))
         )
         row = (await db.execute(statement)).one()
         return {
@@ -150,13 +167,16 @@ class UsageService:
     async def logs(
         self,
         db: AsyncSession,
-        card_id: uuid.UUID,
+        workspace_id: uuid.UUID,
         range_name: str,
+        card_id: uuid.UUID | None = None,
+        provider_id: uuid.UUID | None = None,
         limit: int = 50,
     ) -> list[UsageLog]:
+        since = range_start(range_name)
         statement = (
             select(UsageLog)
-            .where(UsageLog.card_id == card_id, UsageLog.created_at >= range_start(range_name))
+            .where(*_filters(workspace_id, since, card_id, provider_id))
             .order_by(UsageLog.created_at.desc())
             .limit(max(1, min(limit, 200)))
         )

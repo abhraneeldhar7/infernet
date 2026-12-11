@@ -14,14 +14,11 @@ class ProviderService:
     async def list_for_workspace(self, db: AsyncSession, workspace_id: uuid.UUID) -> list[UserProvider]:
         return await user_provider_repository.list(db, workspace_id=workspace_id)
 
-    async def get_owned(self, db: AsyncSession, workspace_id: uuid.UUID, provider_id: uuid.UUID) -> UserProvider | None:
-        provider = await user_provider_repository.get(db, provider_id=provider_id)
-        if provider is None or provider.workspace_id != workspace_id:
-            return None
-        return provider
+    async def get(self, db: AsyncSession, provider_id: uuid.UUID) -> UserProvider | None:
+        return await user_provider_repository.get(db, provider_id=provider_id)
 
-    async def require_owned(self, db: AsyncSession, workspace_id: uuid.UUID, provider_id: uuid.UUID) -> UserProvider:
-        provider = await self.get_owned(db, workspace_id, provider_id)
+    async def require_owned(self, db: AsyncSession, provider_id: uuid.UUID) -> UserProvider:
+        provider = await self.get(db, provider_id)
         if provider is None:
             raise NotFound("provider not found")
         return provider
@@ -52,7 +49,7 @@ class ProviderService:
     async def delete(self, db: AsyncSession, provider_id: uuid.UUID) -> None:
         await user_provider_repository.delete(db, provider_id=provider_id)
 
-    def available(self) -> list[dict]:
+    def catalogue(self) -> list[dict]:
         return [
             {"key": info.key, "label": info.label, "base_url": info.base_url, "docs": info.docs, "note": info.note}
             for info in PROVIDERS.values()
