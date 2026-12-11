@@ -11,11 +11,12 @@ import uuid
 from fastapi import APIRouter, Depends
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.api.deps import CurrentUser, get_current_user, require_delete, require_edit, require_write, require_workspace
+from app.api.deps import Auth, Session, User
 from app.core.database import get_db
 from app.schemas.entities import CardCreate, CardCreateOut, CardOut, CardUpdate, ModelOut, Reply
 from app.services import card_service, model_service, provider_service
 from app.services.audit_service import audit_service
+from app.services.access_control import require_access
 from app.services.errors import AppError
 from app.services.pricing_service import pricing_service
 
@@ -61,21 +62,21 @@ async def _quotas(
 
 
 @router.get("", response_model=list[CardOut])
-async def list_cards(
-    workspace_id: uuid.UUID = Depends(require_workspace),
-    db: AsyncSession = Depends(get_db),
-) -> list[dict]:
+async def list_cards(workspace_id: uuid.UUID, auth: Auth, db: Session) -> list[dict]:
+    require_access(auth, str(workspace_id), "view")
     return await card_service.list_for_workspace(db, workspace_id)
 
 
 @router.post("", response_model=CardCreateOut, status_code=201)
 async def create_card(
+    workspace_id: uuid.UUID,
     payload: CardCreate,
-    workspace_id: uuid.UUID = Depends(require_write),
-    current_user: CurrentUser = Depends(get_current_user),
-    db: AsyncSession = Depends(get_db),
+    user: User,
+    auth: Auth,
+    db: Session,
 ) -> dict:
     """api_key appears in this response once and is never stored in plaintext"""
+    require_access(auth, str(workspace_id), "create")
     provider = await provider_service.require_owned(db, workspace_id, payload.provider_id)
 
     daily, monthly = await _quotas(
@@ -91,7 +92,7 @@ async def create_card(
     card, api_key = await card_service.create(
         db,
         workspace_id,
-        current_user.user_id,
+        user.user_id,
         payload.name,
         payload.provider_id,
         payload.model_id,
@@ -106,7 +107,7 @@ async def create_card(
         entity_type="card",
         entity_id=card["card_id"],
         action="created",
-        actor_id=current_user.user_id,
+        actor_id=user.user_id,
         changes={
             "name": payload.name,
             "model_id": payload.model_id,
@@ -118,22 +119,21 @@ async def create_card(
 
 
 @router.get("/{card_id}", response_model=CardOut)
-async def read_card(
-    card_id: uuid.UUID,
-    workspace_id: uuid.UUID = Depends(require_workspace),
-    db: AsyncSession = Depends(get_db),
-) -> dict:
+async def read_card(card_id: uuid.UUID, workspace_id: uuid.UUID, auth: Auth, db: Session) -> dict:
+    require_access(auth, str(workspace_id), "view")
     return await card_service.get_owned(db, workspace_id, card_id)
 
 
 @router.patch("/{card_id}", response_model=CardOut)
 async def update_card(
     card_id: uuid.UUID,
+    workspace_id: uuid.UUID,
     payload: CardUpdate,
-    workspace_id: uuid.UUID = Depends(require_edit),
-    current_user: CurrentUser = Depends(get_current_user),
-    db: AsyncSession = Depends(get_db),
+    user: User,
+    auth: Auth,
+    db: Session,
 ) -> dict:
+    require_access(auth, str(workspace_id), "edit")
     card = await card_service.get_owned(db, workspace_id, card_id)
     provider = await provider_service.require_owned(db, workspace_id, card["provider_id"])
 
@@ -177,7 +177,7 @@ async def update_card(
         entity_type="card",
         entity_id=card_id,
         action="updated",
-        actor_id=current_user.user_id,
+        actor_id=user.user_id,
         changes=changes,
     )
     return updated
@@ -186,10 +186,12 @@ async def update_card(
 @router.delete("/{card_id}", response_model=Reply)
 async def delete_card(
     card_id: uuid.UUID,
-    workspace_id: uuid.UUID = Depends(require_delete),
-    current_user: CurrentUser = Depends(get_current_user),
-    db: AsyncSession = Depends(get_db),
+    workspace_id: uuid.UUID,
+    user: User,
+    auth: Auth,
+    db: Session,
 ) -> Reply:
+    require_access(auth, str(workspace_id), "delete")
     card = await card_service.get_owned(db, workspace_id, card_id)
     await card_service.delete(db, card_id)
     await audit_service.write(
@@ -198,7 +200,7 @@ async def delete_card(
         entity_type="card",
         entity_id=card["card_id"],
         action="deleted",
-        actor_id=current_user.user_id,
+        actor_id=user.user_id,
         changes={"name": card["name"]},
     )
     return Reply(detail="card deleted")
@@ -208,9 +210,7 @@ models_router = APIRouter(prefix="/workspaces/{workspace_id}/models", tags=["mod
 
 
 @models_router.get("", response_model=list[ModelOut])
-async def list_workspace_models(
-    workspace_id: uuid.UUID = Depends(require_workspace),
-    db: AsyncSession = Depends(get_db),
-) -> list[dict]:
+async def list_workspace_models(workspace_id: uuid.UUID, auth: Auth, db: Session) -> list[dict]:
     """the whole scraped index for this workspace"""
+    require_access(auth, str(workspace_id), "view")
     return await model_service.list_for_workspace(db, workspace_id)

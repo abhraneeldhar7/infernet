@@ -12,7 +12,6 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
 from app.api import gateway, health, router as api_router, webhooks
-from app.api.middleware import install as install_guard
 from app.core.config import get_settings
 from app.core.crypto import UnreadableSecret
 from app.core.database import dispose_engine
@@ -54,7 +53,6 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
-install_guard(app)
 
 
 @app.exception_handler(AppError)
