@@ -3,7 +3,7 @@ import uuid
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.entities import User
-from app.repositories.entities import user_repository
+from app.repositories.base import user_repository
 
 
 class UserService:

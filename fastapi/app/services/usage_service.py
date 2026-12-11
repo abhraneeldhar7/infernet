@@ -8,7 +8,7 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.entities import CostSource, UsageLog, UsageStatus
-from app.repositories.entities import usage_log_repository
+from app.repositories.base import usage_log_repository
 
 RANGES: dict[str, timedelta | None] = {
     "1h": timedelta(hours=1),

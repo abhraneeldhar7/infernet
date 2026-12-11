@@ -5,7 +5,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.secrets import card_keys
 from app.entities import Card, CardStatus, UserProvider
-from app.repositories.entities import card_repository
+from app.repositories.base import card_repository
 from app.services.errors import AppError, InvalidProvider, NotFound
 from app.services.model_service import model_service
 from app.services.pricing_service import pricing_service

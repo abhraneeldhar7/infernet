@@ -6,7 +6,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.secrets import cipher
 from app.entities import UserProvider
 from app.providers.providers import PROVIDERS, get_provider
-from app.repositories.entities import user_provider_repository
+from app.repositories.base import user_provider_repository
 from app.services.errors import InvalidProvider, NotFound
 
 

@@ -10,14 +10,3 @@ def require_access(auth: VerifiedRequest, workspace_id: str, action: Action) -> 
     if not can(role, action):
         raise HTTPException(status_code=403, detail=f"role {role} cannot {action}")
     return role or ""
-
-
-def require_row_access(auth: VerifiedRequest, workspace_id, action: Action) -> None:
-    """rows are addressed by their own id, the workspace only authorizes.
-
-    a row belonging to a workspace the caller has no role in is reported as
-    missing, so an id cannot be probed for existence.
-    """
-    if auth.role_in(str(workspace_id)) is None:
-        raise HTTPException(status_code=404, detail="not found")
-    require_access(auth, str(workspace_id), action)
