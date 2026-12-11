@@ -1,61 +1,51 @@
-"""clerk session token verification
+"""clerk request verification
 
-tokens are verified against the instance jwks url. pyjwt caches the fetched
-keys in memory, so this is one network call on a cold start and a signature
-check per request after that.
-
-no pinned public key. a copy of the instance key saved in config goes stale on
-the first clerk key rotation and locks everyone out until someone notices, so
-the jwks url is the only source. if clerk is unreachable on a cold start the
-request fails closed with a 401.
+the clerk backend sdk verifies the session token, fetches the signing keys and
+checks the expiry. no local key cache and no manual jwt decoding, the sdk keeps
+the jwks cache and handles key rotation.
 """
-from datetime import datetime, timezone
+from dataclasses import dataclass
 
-import jwt
+from clerk_backend_api import AuthenticateRequestOptions, Clerk
+from fastapi import Request
 
 from app.core.config import get_settings
 
-ALGORITHMS = ["RS256"]
-LEEWAY_SECONDS = 5
+clerk_client = Clerk(bearer_auth=get_settings().CLERK_SECRET_KEY)
 
 
-class AuthError(Exception):
-    """token missing, malformed, expired or signed by someone else"""
+def _auth_options() -> AuthenticateRequestOptions:
+    settings = get_settings()
+    parties = [p.strip() for p in settings.CLERK_AUTHORIZED_PARTIES.split(",") if p.strip()]
+    return AuthenticateRequestOptions(
+        jwt_key=settings.CLERK_JWT_KEY,
+        authorized_parties=parties or None,
+    )
 
 
-_jwks_client: jwt.PyJWKClient | None = None
+@dataclass
+class VerifiedRequest:
+    """the claims of a signed in clerk session, after clerk verified them"""
+
+    user_id: str
+    workspace_id: str | None = None
 
 
-def _client() -> jwt.PyJWKClient:
-    global _jwks_client
-    if _jwks_client is None:
-        _jwks_client = jwt.PyJWKClient(get_settings().CLERK_JWKS_URL)
-    return _jwks_client
+async def get_verified_request(request: Request) -> VerifiedRequest | None:
+    """returns the verified claims, or none when the request is not signed in"""
+    request_state = clerk_client.authenticate_request(request, _auth_options())
 
+    if not request_state.is_signed_in:
+        return None
 
-def _decode(token: str) -> dict:
-    try:
-        key = _client().get_signing_key_from_jwt(token)
-        return jwt.decode(token, key.key, algorithms=ALGORITHMS)
-    except jwt.PyJWKClientError as exc:
-        raise AuthError(f"cannot fetch signing keys: {exc}") from exc
-    except jwt.PyJWTError as exc:
-        raise AuthError(str(exc)) from exc
+    payload = request_state.payload or {}
+    user_id = payload.get("sub")
+    if not user_id:
+        return None
 
+    workspace_id = payload.get("workspace_id")
 
-def verify_session_token(authorization: str | None) -> dict:
-    """returns the token claims. raises AuthError when it cannot be trusted."""
-    if not authorization or not authorization.lower().startswith("bearer "):
-        raise AuthError("missing bearer token")
-    claims = _decode(authorization.split(" ", 1)[1].strip())
-
-    subject = claims.get("sub")
-    if not subject:
-        raise AuthError("token has no sub")
-    if "exp" not in claims:
-        raise AuthError("token has no exp")
-    if int(claims["exp"]) < datetime.now(timezone.utc).timestamp() - LEEWAY_SECONDS:
-        raise AuthError("token expired")
-    if "nbf" in claims and int(claims["nbf"]) > datetime.now(timezone.utc).timestamp() + LEEWAY_SECONDS:
-        raise AuthError("token not yet valid")
-    return claims
+    return VerifiedRequest(
+        user_id=str(user_id),
+        workspace_id=str(workspace_id) if workspace_id else None,
+    )

@@ -16,7 +16,8 @@ class Settings(BaseSettings):
 
     DATABASE_URL: str
     CLERK_SECRET_KEY: str
-    CLERK_JWKS_URL: str
+    CLERK_JWT_KEY: str
+    CLERK_AUTHORIZED_PARTIES: str = "http://localhost:3000"
     CLERK_WEBHOOK_SECRET: str
     APP_ENCRYPTION_KEY: str
     CARD_KEY_SECRET: str

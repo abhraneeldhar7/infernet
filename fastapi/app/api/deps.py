@@ -8,12 +8,12 @@ import logging
 import uuid
 from dataclasses import dataclass
 
-from fastapi import Depends, Header, HTTPException, status
+from fastapi import Depends, Header, HTTPException, Request, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.clerk import ClerkError, patch_user_metadata
 from app.core.database import get_db
-from app.core.security import AuthError, verify_session_token
+from app.core.security import get_verified_request
 from app.core.secrets import card_keys
 from app.services import card_service, provider_service, user_service, workspace_service
 logger = logging.getLogger(__name__)
@@ -41,16 +41,15 @@ def _unauthorized(detail: str) -> HTTPException:
 
 
 async def get_current_user(
-    authorization: str | None = Header(default=None),
+    request: Request,
     db: AsyncSession = Depends(get_db),
 ) -> CurrentUser:
     """verifies the clerk session token, then resolves the local user and workspace"""
-    try:
-        claims = verify_session_token(authorization)
-    except AuthError as exc:
-        raise _unauthorized("invalid or missing session token") from exc
+    verified = await get_verified_request(request)
+    if verified is None:
+        raise _unauthorized("invalid or missing session token")
 
-    clerk_user_id = str(claims["sub"])
+    clerk_user_id = verified.user_id
     user = await user_service.find_by_clerk_id(db, clerk_user_id)
     if user is None:
         raise _unauthorized("user not provisioned, sign in again")
@@ -59,7 +58,7 @@ async def get_current_user(
     if workspace is None:
         raise _unauthorized("workspace not provisioned, sign in again")
 
-    remember_workspace_claim(claims, clerk_user_id, workspace["workspace_id"])
+    remember_workspace_claim(verified.workspace_id, clerk_user_id, workspace["workspace_id"])
 
     return CurrentUser(
         user_id=user["user_id"],
@@ -68,11 +67,11 @@ async def get_current_user(
     )
 
 
-def remember_workspace_claim(claims: dict, clerk_user_id: str, workspace_id: uuid.UUID) -> None:
+def remember_workspace_claim(current_claim: str | None, clerk_user_id: str, workspace_id: uuid.UUID) -> None:
     """workspace_id belongs in the clerk session claims. the webhook and the
     first sign in both write it. if the incoming token predates that write, push
     it once more in the background so the next refreshed token carries it."""
-    if str(claims.get("workspace_id") or "") == str(workspace_id):
+    if str(current_claim or "") == str(workspace_id):
         return
     try:
         loop = asyncio.get_running_loop()

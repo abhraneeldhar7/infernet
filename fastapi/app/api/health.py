@@ -23,7 +23,7 @@ async def healthz() -> dict:
     return {
         "status": "ok" if database == "up" else "degraded",
         "database": database,
-        "clerk_jwks": settings.CLERK_JWKS_URL,
+        "clerk_configured": bool(settings.CLERK_SECRET_KEY and settings.CLERK_JWT_KEY),
         "webhook_configured": bool(settings.CLERK_WEBHOOK_SECRET),
     }
 
