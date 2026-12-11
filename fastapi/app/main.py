@@ -72,8 +72,3 @@ app.include_router(webhooks.router)
 @app.get("/ping")
 async def ping() -> dict:
     return {"ok": True}
-
-
-@app.get("/")
-async def root() -> dict:
-    return {"name": "infernet", "docs": "/docs", "gateway": "/v1"}

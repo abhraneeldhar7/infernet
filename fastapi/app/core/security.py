@@ -7,8 +7,6 @@ from app.core.config import get_settings
 
 clerk_client = Clerk(bearer_auth=get_settings().CLERK_SECRET_KEY)
 
-OWNER = "owner"
-
 
 @dataclass
 class Membership:
@@ -33,14 +31,6 @@ class VerifiedRequest:
 
     def workspace_ids(self) -> list[str]:
         return [entry.workspace_id for entry in self.membership]
-
-    def primary_workspace_id(self) -> str | None:
-        """the workspace to land on when the request names none: an owned one
-        first, then any other. the claim order is what clerk stored."""
-        for entry in self.membership:
-            if entry.role == OWNER:
-                return entry.workspace_id
-        return self.membership[0].workspace_id if self.membership else None
 
 
 def _auth_options() -> AuthenticateRequestOptions:

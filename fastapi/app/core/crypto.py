@@ -45,6 +45,3 @@ class CardKeyHasher:
 
     def hash(self, raw_key: str) -> str:
         return hmac.new(self._key, raw_key.encode(), sha256).hexdigest()
-
-    def matches(self, raw_key: str, stored_hash: str) -> bool:
-        return hmac.compare_digest(self.hash(raw_key), stored_hash)
