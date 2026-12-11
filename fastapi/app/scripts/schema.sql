@@ -53,7 +53,7 @@ CREATE TABLE IF NOT EXISTS cards (
     owner_id            uuid         NOT NULL REFERENCES users (user_id) ON DELETE CASCADE,
     provider_id         uuid         NOT NULL REFERENCES user_providers (provider_id) ON DELETE CASCADE,
     name                varchar(80)  NOT NULL,
-    model_id            varchar(200) REFERENCES models (model_id),
+    model_id            varchar(200),
     status              varchar(16)  NOT NULL,
     key_hash            varchar(128) NOT NULL UNIQUE,
     token_quota_daily   bigint,

@@ -102,7 +102,7 @@ class Card(SQLModel, table=True):
         sa_column=Column(UUID(as_uuid=True), ForeignKey("user_providers.provider_id", ondelete="CASCADE"), index=True)
     )
     name: str = Field(sa_column=Column(String(80)))
-    model_id: str | None = Field(default=None, sa_column=Column(String(200), ForeignKey("models.model_id")))
+    model_id: str | None = Field(default=None, sa_column=Column(String(200)))
     status: CardStatus = Field(default=CardStatus.ACTIVE, sa_column=Column(String(16)))
     key_hash: str = Field(sa_column=Column(String(128), unique=True))
     token_quota_daily: int | None = Field(default=None, sa_column=Column(BigInteger))
