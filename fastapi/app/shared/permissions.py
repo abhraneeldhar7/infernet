@@ -3,17 +3,57 @@ from typing import Literal, TypeAlias
 WorkspaceRole: TypeAlias = Literal["owner", "admin", "member"]
 
 Action: TypeAlias = Literal[
-    "view",
-    "create",
-    "edit",
-    "delete",
+    "view-card",
+    "create-card",
+    "edit-card",
+    "delete-card",
+    "view-provider",
+    "create-provider",
+    "edit-provider",
+    "delete-provider",
+    "view-workspace",
+    "edit-workspace",
+    "view-usage",
     "manage_members",
 ]
 
 ROLE_PERMISSIONS: dict[WorkspaceRole, set[Action]] = {
-    "owner": {"view", "create", "edit", "delete", "manage_members"},
-    "admin": {"view", "create", "edit", "delete", "manage_members"},
-    "member": {"view", "create"},
+    "owner": {
+        "view-card",
+        "create-card",
+        "edit-card",
+        "delete-card",
+        "view-provider",
+        "create-provider",
+        "edit-provider",
+        "delete-provider",
+        "view-workspace",
+        "edit-workspace",
+        "view-usage",
+        "manage_members",
+    },
+    "admin": {
+        "view-card",
+        "create-card",
+        "edit-card",
+        "delete-card",
+        "view-provider",
+        "create-provider",
+        "edit-provider",
+        "delete-provider",
+        "view-workspace",
+        "edit-workspace",
+        "view-usage",
+        "manage_members",
+    },
+    "member": {
+        "view-card",
+        "create-card",
+        "view-provider",
+        "create-provider",
+        "view-workspace",
+        "view-usage",
+    },
 }
 
 
