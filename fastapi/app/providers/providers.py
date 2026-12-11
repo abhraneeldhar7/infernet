@@ -132,15 +132,6 @@ PROVIDERS: dict[str, Provider] = {
             price_prefixes=("kimi",),
         ),
         Provider(
-            key="qwen",
-            label="Qwen (DashScope)",
-            base_url="https://dashscope-intl.aliyuncs.com/compatible-mode/v1",
-            docs="https://www.alibabacloud.com/help/en/model-studio/compatibility-of-openai-with-dashscope",
-            note="international endpoint, change to dashscope.aliyuncs.com for china",
-            default_model="qwen3.7-plus",
-            price_prefixes=("qwen",),
-        ),
-        Provider(
             key="vercel",
             label="Vercel AI Gateway",
             base_url="https://ai-gateway.vercel.sh/v1",
