@@ -1,9 +1,3 @@
-"""provider kinds and the adapter contract
-
-text to text only for now. the adapter protocol has two operations, list the
-models this key can use and forward a chat completion. every implementation
-talks openai wire format, so the gateway never learns which vendor it hit.
-"""
 import json
 from enum import StrEnum
 from typing import Any, Protocol

@@ -1,5 +1,3 @@
-"""the only adapter. every supported provider speaks openai wire format,
-so a new provider is a registry entry, never a class."""
 from collections.abc import AsyncIterator
 from typing import Any
 

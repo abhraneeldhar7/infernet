@@ -1,13 +1,3 @@
-"""token usage normalization, the only token parser in the codebase
-
-every provider we support answers in openai wire format, but the usage block
-is not identical across them. the ai gateways add cache fields, deepseek names
-the cache field differently, anthropic through its openai surface reports
-cache reads and writes under their own names.
-
-one function flattens all of it into five counters. nothing else in app/ may
-read a provider usage block directly.
-"""
 from typing import Any
 
 

@@ -1,10 +1,3 @@
-"""provider registry, one entry per openai compatible text to text endpoint
-
-a provider is data, not code. anything that speaks /v1/chat/completions and
-returns a usage block works by adding an entry here. models are discovered by
-listing /v1/models on the connected account, so swapping providers or models
-never touches the gateway.
-"""
 from dataclasses import dataclass
 
 from app.providers.base import ProviderKind
