@@ -27,8 +27,7 @@ export const ENDPOINTS = {
     update: (workspaceId: string) => build("/api/workspaces/:workspaceId", { workspaceId }),
   },
   provider: {
-    catalog: (workspaceId: string) =>
-      build("/api/workspaces/:workspaceId/providers/catalog", { workspaceId }),
+    catalog: () => build("/api/providers/catalog"),
     list: (workspaceId: string) => build("/api/workspaces/:workspaceId/providers", { workspaceId }),
     create: (workspaceId: string) => build("/api/workspaces/:workspaceId/providers", { workspaceId }),
     get: (workspaceId: string, providerId: string) =>
@@ -37,8 +36,6 @@ export const ENDPOINTS = {
       build("/api/workspaces/:workspaceId/providers/:providerId", { workspaceId, providerId }),
     remove: (workspaceId: string, providerId: string) =>
       build("/api/workspaces/:workspaceId/providers/:providerId", { workspaceId, providerId }),
-    refresh: (workspaceId: string, providerId: string) =>
-      build("/api/workspaces/:workspaceId/providers/:providerId/refresh", { workspaceId, providerId }),
     models: (workspaceId: string, providerId: string) =>
       build("/api/workspaces/:workspaceId/providers/:providerId/models", { workspaceId, providerId }),
   },

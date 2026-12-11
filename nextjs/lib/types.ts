@@ -28,7 +28,6 @@ export type Provider = {
 
 export type Model = {
   model_id: string;
-  user_provider_id: string;
   provider_key: string;
   display_name: string | null;
   context_window: number | null;
@@ -39,6 +38,14 @@ export type Model = {
   is_deprecated: boolean;
   indexed_at: string;
   created_at: string;
+};
+
+export type ProviderInfo = {
+  key: string;
+  label: string;
+  base_url: string;
+  docs: string;
+  note: string | null;
 };
 
 export type CardStatus = "active" | "paused";

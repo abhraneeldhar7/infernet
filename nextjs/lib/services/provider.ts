@@ -1,10 +1,10 @@
 import { apiRequest } from "@/lib/api";
 import { ENDPOINTS } from "@/lib/endpoints";
-import type { Provider } from "@/lib/types";
+import type { Provider, ProviderInfo } from "@/lib/types";
 
 export const providerService = {
-  catalog: (workspaceId: string): Promise<Record<string, string | null>[]> =>
-    apiRequest<Record<string, string | null>[]>(ENDPOINTS.provider.catalog(workspaceId)),
+  catalog: (): Promise<ProviderInfo[]> =>
+    apiRequest<ProviderInfo[]>(ENDPOINTS.provider.catalog()),
 
   list: (workspaceId: string): Promise<Provider[]> =>
     apiRequest<Provider[]>(ENDPOINTS.provider.list(workspaceId)),
@@ -20,9 +20,6 @@ export const providerService = {
 
   remove: (workspaceId: string, providerId: string): Promise<void> =>
     apiRequest<void>(ENDPOINTS.provider.remove(workspaceId, providerId), "DELETE"),
-
-  refresh: (workspaceId: string, providerId: string): Promise<string[]> =>
-    apiRequest<string[]>(ENDPOINTS.provider.refresh(workspaceId, providerId), "POST"),
 
   models: (workspaceId: string, providerId: string): Promise<string[]> =>
     apiRequest<string[]>(ENDPOINTS.provider.models(workspaceId, providerId)),
