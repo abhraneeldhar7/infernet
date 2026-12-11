@@ -1,0 +1,16 @@
+name: sync-prices
+
+on:
+  schedule:
+    - cron: "0 0 * * *"
+  workflow_dispatch:
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - name: trigger price sync
+        run: |
+          curl --fail --silent --show-error \
+            -X POST "${{ secrets.PRICE_SYNC_URL }}/webhooks/cron/sync-prices" \
+            -H "x-cron-secret: ${{ secrets.PRICE_SYNC_SECRET }}"
