@@ -18,7 +18,7 @@ async def list_providers(
     """no workspace_id lists the catalogue, one lists the keys that workspace holds"""
     if workspace_id is None:
         return provider_service.catalogue()
-    require_access(auth, str(workspace_id), "view")
+    require_access(auth, str(workspace_id), "view-provider")
     return await provider_service.list_for_workspace(db, workspace_id)
 
 
@@ -26,14 +26,14 @@ async def list_providers(
 async def create_provider(
     payload: UserProvider, auth: Auth, db: Session, workspace_id: uuid.UUID = Query()
 ) -> UserProvider:
-    require_access(auth, str(workspace_id), "create")
+    require_access(auth, str(workspace_id), "create-provider")
     return await provider_service.create(db, workspace_id, payload)
 
 
 @router.get("/{provider_id}")
 async def read_provider(provider_id: uuid.UUID, auth: Auth, db: Session) -> UserProvider:
     provider = await provider_service.require_owned(db, provider_id)
-    require_access(auth, str(provider.workspace_id), "view")
+    require_access(auth, str(provider.workspace_id), "view-provider")
     return provider
 
 
@@ -42,19 +42,19 @@ async def update_provider(
     provider_id: uuid.UUID, payload: UserProvider, auth: Auth, db: Session
 ) -> UserProvider:
     provider = await provider_service.require_owned(db, provider_id)
-    require_access(auth, str(provider.workspace_id), "edit")
+    require_access(auth, str(provider.workspace_id), "edit-provider")
     return await provider_service.update(db, provider, payload)
 
 
 @router.delete("/{provider_id}", status_code=status.HTTP_204_NO_CONTENT)
 async def delete_provider(provider_id: uuid.UUID, auth: Auth, db: Session) -> None:
     provider = await provider_service.require_owned(db, provider_id)
-    require_access(auth, str(provider.workspace_id), "delete")
+    require_access(auth, str(provider.workspace_id), "delete-provider")
     await provider_service.delete(db, provider_id)
 
 
 @router.get("/{provider_id}/models")
 async def list_provider_models(provider_id: uuid.UUID, auth: Auth, db: Session) -> list[str]:
     provider = await provider_service.require_owned(db, provider_id)
-    require_access(auth, str(provider.workspace_id), "view")
+    require_access(auth, str(provider.workspace_id), "view-provider")
     return [model.model_id for model in await model_service.list_for_provider(db, provider.provider_key)]

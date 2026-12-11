@@ -13,7 +13,7 @@ router = APIRouter(prefix="/cards", tags=["cards"])
 
 @router.get("")
 async def list_cards(workspace_id: uuid.UUID, auth: Auth, db: Session) -> list[Card]:
-    require_access(auth, str(workspace_id), "view")
+    require_access(auth, str(workspace_id), "view-card")
     return await card_service.list_for_workspace(db, workspace_id)
 
 
@@ -21,7 +21,7 @@ async def list_cards(workspace_id: uuid.UUID, auth: Auth, db: Session) -> list[C
 async def create_card(
     payload: Card, auth: Auth, db: Session, workspace_id: uuid.UUID = Query()
 ) -> dict:
-    require_access(auth, str(workspace_id), "create")
+    require_access(auth, str(workspace_id), "create-card")
     provider = await provider_service.require_owned(db, payload.provider_id)
     card, api_key = await card_service.create(db, workspace_id, payload, provider)
     return {"card": card, "api_key": api_key}
@@ -30,14 +30,14 @@ async def create_card(
 @router.get("/{card_id}")
 async def read_card(card_id: uuid.UUID, auth: Auth, db: Session) -> Card:
     card = await card_service.get(db, card_id)
-    require_access(auth, str(card.workspace_id), "view")
+    require_access(auth, str(card.workspace_id), "view-card")
     return card
 
 
 @router.patch("/{card_id}")
 async def update_card(card_id: uuid.UUID, payload: Card, auth: Auth, db: Session) -> Card:
     card = await card_service.get(db, card_id)
-    require_access(auth, str(card.workspace_id), "edit")
+    require_access(auth, str(card.workspace_id), "edit-card")
     provider = await provider_service.require_owned(db, card.provider_id)
     return await card_service.update(db, card, payload, provider)
 
@@ -45,5 +45,5 @@ async def update_card(card_id: uuid.UUID, payload: Card, auth: Auth, db: Session
 @router.delete("/{card_id}", status_code=status.HTTP_204_NO_CONTENT)
 async def delete_card(card_id: uuid.UUID, auth: Auth, db: Session) -> None:
     card = await card_service.get(db, card_id)
-    require_access(auth, str(card.workspace_id), "delete")
+    require_access(auth, str(card.workspace_id), "delete-card")
     await card_service.delete(db, card_id)

@@ -40,7 +40,7 @@ async def usage_summary(
     provider_id: uuid.UUID | None = None,
     range: RangeQuery = "today",
 ) -> UsageSummary:
-    require_access(auth, str(workspace_id), "view")
+    require_access(auth, str(workspace_id), "view-usage")
     summary = await usage_service.summary(db, workspace_id, range, card_id, provider_id)
     return UsageSummary(workspace_id=workspace_id, card_id=card_id, provider_id=provider_id, **summary)
 
@@ -55,5 +55,5 @@ async def usage_logs(
     range: RangeQuery = "today",
     limit: Annotated[int, Query(ge=1, le=200)] = 50,
 ) -> list[UsageLog]:
-    require_access(auth, str(workspace_id), "view")
+    require_access(auth, str(workspace_id), "view-usage")
     return await usage_service.logs(db, workspace_id, range, card_id, provider_id, limit)
