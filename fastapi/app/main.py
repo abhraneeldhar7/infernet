@@ -9,7 +9,7 @@ from app.api import gateway, router as api_router, webhooks
 from app.core.config import get_settings
 from app.core.crypto import UnreadableSecret
 from app.core.database import dispose_engine
-from app.providers.base import ProviderError
+from app.providers.openai_compatible import ProviderError
 from app.services.errors import AppError
 
 logging.basicConfig(level=logging.INFO)
