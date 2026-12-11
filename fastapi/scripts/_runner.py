@@ -1,8 +1,3 @@
-"""shared plumbing for the per provider index scripts
-
-every script only names its provider. scraping, storage and reporting live
-here once, the adapter itself lives in app/providers/openai_compatible.py.
-"""
 import asyncio
 import sys
 from pathlib import Path
@@ -18,8 +13,8 @@ async def run(provider_key: str) -> dict[str, Any]:
     from sqlalchemy import select
 
     from app.core.database import AsyncSessionLocal, dispose_engine
-    from app.models.tables import TABLES
-    from app.providers.registry import REGISTRY, get_provider
+    from app.entities import UserProvider
+    from app.providers.registry import get_provider
     from app.services import model_index_service
 
     info = get_provider(provider_key)
@@ -27,9 +22,8 @@ async def run(provider_key: str) -> dict[str, Any]:
     accounts = 0
 
     async with AsyncSessionLocal() as db:
-        provider_table = TABLES["user_providers"]
-        result = await db.execute(select(provider_table).where(provider_table.c.provider_key == provider_key))
-        rows = [dict(row) for row in result.mappings().all()]
+        result = await db.execute(select(UserProvider).where(UserProvider.provider_key == provider_key))
+        rows = list(result.scalars().all())
 
         if not rows:
             print(f"[skip] {info.label}: no connected account")
@@ -42,10 +36,10 @@ async def run(provider_key: str) -> dict[str, Any]:
                 model_ids = await model_index_service.index_provider(db, provider)
                 await db.commit()
                 indexed_total += len(model_ids)
-                print(f"[ok] {info.label} {provider['provider_id']}: {len(model_ids)} models")
+                print(f"[ok] {info.label} {provider.provider_id}: {len(model_ids)} models")
             except Exception as exc:  # noqa: BLE001, one bad key must not stop the rest
                 await db.rollback()
-                print(f"[fail] {info.label} {provider['provider_id']}: {exc}")
+                print(f"[fail] {info.label} {provider.provider_id}: {exc}")
 
     await dispose_engine()
     return {"provider": provider_key, "accounts": accounts, "models": indexed_total}

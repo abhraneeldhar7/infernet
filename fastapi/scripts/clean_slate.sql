@@ -10,6 +10,7 @@ DROP TABLE IF EXISTS model_prices;
 DROP TABLE IF EXISTS cards;
 DROP TABLE IF EXISTS models;
 DROP TABLE IF EXISTS user_providers;
+DROP TABLE IF EXISTS workspace_members;
 DROP TABLE IF EXISTS workspaces;
 DROP TABLE IF EXISTS users;
 

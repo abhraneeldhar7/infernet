@@ -1,14 +1,3 @@
-"""sync the rate card from litellm's public cost map
-
-    python scripts/sync_prices.py
-
-litellm publishes one json file of per token prices for several thousand
-models. it is fetched once and written into model_prices, which is what the
-gateway reads. nothing here runs on the request path.
-
-prices move on the scale of weeks, so a failed run costs one day of staleness
-and the next run fixes it. no retries, no sync log, no alerting.
-"""
 import sys
 from pathlib import Path
 

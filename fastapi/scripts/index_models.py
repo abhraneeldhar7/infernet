@@ -1,9 +1,3 @@
-"""index every provider in the registry
-
-run from fastapi/ with the venv active:
-    python scripts/index_models.py
-    python scripts/index_models.py openai anthropic
-"""
 import asyncio
 import sys
 
