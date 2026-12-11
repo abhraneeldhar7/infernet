@@ -10,16 +10,25 @@ from app.endpoints.v1 import gateway as v1_gateway
 from app.endpoints.webhooks import router as webhooks_router
 from app.core.config import get_settings
 from app.core.crypto import UnreadableSecret
-from app.core.database import dispose_engine
+from app.core.database import dispose_engine, engine
 from app.providers.openai_compatible import ProviderError
 from app.services.errors import AppError
+from sqlmodel import SQLModel
+
+import app.entities
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger("infernet")
 
 
+async def init_db() -> None:
+    async with engine.begin() as conn:
+        await conn.run_sync(SQLModel.metadata.create_all)
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    await init_db()
     logger.info("infernet api starting")
     await _sweep_stale_reservations()
     yield

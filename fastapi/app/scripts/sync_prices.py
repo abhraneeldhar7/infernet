@@ -1,4 +1,5 @@
 import httpx
+from pathlib import Path
 
 from app.core.database import AsyncSessionLocal, dispose_engine
 from app.providers.providers import provider_for_model
@@ -7,6 +8,7 @@ from app.services.pricing_service import pricing_service
 SOURCE_URL = "https://raw.githubusercontent.com/BerriAI/litellm/main/model_prices_and_context_window.json"
 CHAT_MODES = {"chat", "completion"}
 TIMEOUT = 120.0
+OUTPUT_DIR = Path(__file__).resolve().parent / "output"
 
 
 def _per_million(value) -> float:
@@ -49,8 +51,11 @@ def parse_entry(key: str, entry: dict) -> tuple[str, dict] | None:
     }
 
 
-async def sync_prices() -> dict[str, int]:
+async def sync_prices(local: bool = True) -> dict[str, int]:
     """fetch the litellm rate list and write one chunk per provider"""
+    if local:
+        return await _sync_prices_local()
+
     async with httpx.AsyncClient(timeout=TIMEOUT) as client:
         response = await client.get(SOURCE_URL)
         response.raise_for_status()
@@ -72,3 +77,35 @@ async def sync_prices() -> dict[str, int]:
 
     await dispose_engine()
     return written
+
+
+async def _sync_prices_local() -> dict[str, int]:
+    OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
+
+    async with httpx.AsyncClient(timeout=TIMEOUT) as client:
+        response = await client.get(SOURCE_URL)
+        response.raise_for_status()
+        raw = response.json()
+
+    grouped: dict[str, dict[str, dict]] = {}
+    for key, entry in raw.items():
+        parsed = parse_entry(key, entry)
+        if parsed is None:
+            continue
+        provider_key, row = parsed
+        grouped.setdefault(provider_key, {}).setdefault(row["model_id"], row)
+
+    lines = ["# Prices", ""]
+    total = 0
+    for provider_key, rows in grouped.items():
+        lines.append(f"- {provider_key}: {len(rows)} models")
+        total += len(rows)
+    lines.append("")
+    lines.append(f"Total: {total} model prices")
+
+    (OUTPUT_DIR / "prices.md").write_text("\n".join(lines))
+    print(f"wrote {OUTPUT_DIR / 'prices.md'}")
+    for provider_key, rows in grouped.items():
+        print(f"  {provider_key}: {len(rows)} models")
+
+    return {k: len(v) for k, v in grouped.items()}

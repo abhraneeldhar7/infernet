@@ -45,6 +45,7 @@ __pycache__/
 venv/
 scripts/*.out.json
 scripts/*.err.json
+fastapi/app/scripts/output/
 
 # misc
 *.local

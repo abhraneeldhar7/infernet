@@ -21,4 +21,4 @@ async def sync_prices_webhook(x_cron_secret: str | None = Header(default=None)) 
 async def _sync_prices() -> None:
     from app.scripts.sync_prices import sync_prices
 
-    await sync_prices()
+    await sync_prices(local=False)

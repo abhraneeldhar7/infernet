@@ -1,5 +1,6 @@
 import os
 from dataclasses import dataclass
+from pathlib import Path
 
 import httpx
 
@@ -8,6 +9,7 @@ from app.providers.providers import PROVIDERS, Provider, normalise
 from app.services.pricing_service import pricing_service
 
 TIMEOUT = 60.0
+OUTPUT_DIR = Path(__file__).resolve().parent / "output"
 
 
 @dataclass(frozen=True)
@@ -17,8 +19,11 @@ class Result:
     error: str | None = None
 
 
-async def sync_models() -> list[Result]:
+async def sync_models(local: bool = True) -> list[Result]:
     """one write per provider. running it again overwrites the same rows."""
+    if local:
+        return await _sync_models_local()
+
     results: list[Result] = []
     async with AsyncSessionLocal() as db, httpx.AsyncClient(timeout=TIMEOUT) as client:
         for provider in PROVIDERS.values():
@@ -34,6 +39,39 @@ async def sync_models() -> list[Result]:
             results.append(Result(provider.key, written))
 
     await dispose_engine()
+    return results
+
+
+async def _sync_models_local() -> list[Result]:
+    OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
+    results: list[Result] = []
+    async with httpx.AsyncClient(timeout=TIMEOUT) as client:
+        for provider in PROVIDERS.values():
+            try:
+                records = await _fetch(client, provider)
+                results.append(Result(provider.key, len(records), None))
+            except Exception as exc:  # noqa: BLE001, one provider down must not stop the rest
+                results.append(Result(provider.key, 0, str(exc)))
+
+    lines = ["# Models", ""]
+    total = 0
+    for key, count, error in results:
+        if error:
+            lines.append(f"- {key}: ERROR - {error}")
+        else:
+            lines.append(f"- {key}: {count} models")
+            total += count
+    lines.append("")
+    lines.append(f"Total: {total} models")
+
+    (OUTPUT_DIR / "models.md").write_text("\n".join(lines))
+    print(f"wrote {OUTPUT_DIR / 'models.md'}")
+    for key, count, error in results:
+        if error:
+            print(f"  {key}: ERROR - {error}")
+        else:
+            print(f"  {key}: {count} models")
+
     return results
 
 

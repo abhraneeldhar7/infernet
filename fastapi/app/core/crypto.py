@@ -10,8 +10,7 @@ class UnreadableSecret(Exception):
 
 
 class SecretCipher:
-    """fernet wrapper. accepts a comma separated key list so a key can be rotated:
-    the first key encrypts, every key decrypts."""
+    """for the user's personal providers api keys right?"""
 
     def __init__(self, raw: str) -> None:
         keys = [key.strip() for key in raw.split(",") if key.strip()]
@@ -30,10 +29,9 @@ class SecretCipher:
 
 
 class CardKeyHasher:
-    """keyed hmac of the full card key. deterministic, so lookup is one indexed read
-    and the stored hash is useless without CARD_KEY_SECRET."""
+    """for access card vitrual keys"""
 
-    PREFIX = "obk_"
+    PREFIX = "inf_"
 
     def __init__(self, secret: str) -> None:
         if not secret:
