@@ -1,9 +1,10 @@
 import uuid
-from datetime import datetime, timezone
+from datetime import datetime
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.clerk import ClerkError, patch_user_metadata
+from app.utils.helpers import utcnow
 from app.entities import Workspace, WorkspaceMember, WorkspaceMemberRole
 from app.repositories.base import user_repository, workspace_member_repository, workspace_repository
 from app.services.errors import NotFound
@@ -50,7 +51,7 @@ class WorkspaceService:
         return workspace
 
     async def update(self, db: AsyncSession, workspace: Workspace, changes: dict) -> Workspace:
-        return workspace_repository.update(workspace, {**changes, "updated_at": datetime.now(timezone.utc)})
+        return workspace_repository.update(workspace, {**changes, "updated_at": utcnow()})
 
     async def delete(self, db: AsyncSession, workspace_id: uuid.UUID) -> None:
         members = await workspace_member_repository.list(db, workspace_id=workspace_id)

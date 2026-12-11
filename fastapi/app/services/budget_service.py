@@ -1,11 +1,12 @@
 import logging
 import uuid
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timedelta
 
 from sqlalchemy import func, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.entities import Card
+from app.utils.helpers import utcnow
 from app.services import usage_service
 
 logger = logging.getLogger(__name__)
@@ -151,7 +152,7 @@ class BudgetService:
         a request that never reached settle would otherwise hold its estimate
         forever, so anything older than the ttl is dropped.
         """
-        cutoff = datetime.now(timezone.utc) - RESERVATION_TTL
+        cutoff = utcnow() - RESERVATION_TTL
         statement = (
             update(Card)
             .where(Card.reserved_tokens > 0, Card.reserved_at < cutoff)

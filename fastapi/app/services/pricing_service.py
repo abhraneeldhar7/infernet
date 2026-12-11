@@ -1,5 +1,5 @@
 import re
-from datetime import datetime, timezone
+from datetime import datetime
 from decimal import Decimal
 from typing import Any
 
@@ -8,6 +8,7 @@ from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.entities import Model, ModelPrice
+from app.utils.helpers import utcnow
 
 # a trailing date or version never changes the price. the bare digit forms are
 # anchored to 8 digits so a real version like "gpt-4" survives intact.
@@ -143,7 +144,7 @@ class PricingService:
         if not unique:
             return 0
 
-        now = datetime.now(timezone.utc)
+        now = utcnow()
         rows = [
             {
                 "provider_key": provider_key,
@@ -186,7 +187,7 @@ class PricingService:
         if not unique:
             return 0
 
-        now = datetime.now(timezone.utc)
+        now = utcnow()
         payloads = [
             {
                 "provider_key": provider_key,

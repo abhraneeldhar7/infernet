@@ -1,6 +1,6 @@
 import json
 import uuid
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timedelta
 from decimal import Decimal
 from typing import Any
 
@@ -8,6 +8,7 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.entities import CostSource, UsageLog, UsageStatus
+from app.utils.helpers import utcnow
 from app.repositories.base import usage_log_repository
 
 RANGES: dict[str, timedelta | None] = {
@@ -19,17 +20,17 @@ RANGES: dict[str, timedelta | None] = {
 
 
 def start_of_day(now: datetime | None = None) -> datetime:
-    now = now or datetime.now(timezone.utc)
+    now = now or utcnow()
     return now.replace(hour=0, minute=0, second=0, microsecond=0)
 
 
 def start_of_month(now: datetime | None = None) -> datetime:
-    now = now or datetime.now(timezone.utc)
+    now = now or utcnow()
     return now.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
 
 
 def range_start(name: str, now: datetime | None = None) -> datetime:
-    now = now or datetime.now(timezone.utc)
+    now = now or utcnow()
     window = RANGES.get(name)
     if name == "today" or window is None:
         return start_of_day(now)
@@ -108,7 +109,7 @@ class UsageService:
                 cost_source=cost_source,
                 latency_ms=latency_ms,
                 ttft_ms=ttft_ms,
-                created_at=created_at or datetime.now(timezone.utc),
+                created_at=created_at or utcnow(),
             ),
         )
 

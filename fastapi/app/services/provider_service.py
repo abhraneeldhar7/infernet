@@ -1,9 +1,10 @@
 import uuid
-from datetime import datetime, timezone
+from datetime import datetime
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.secrets import cipher
+from app.utils.helpers import utcnow
 from app.entities import UserProvider
 from app.providers.providers import PROVIDERS, get_provider
 from app.repositories.base import user_provider_repository
@@ -42,7 +43,7 @@ class ProviderService:
             {
                 "name": payload.name,
                 "encrypted_key": cipher().encrypt(payload.encrypted_key),
-                "updated_at": datetime.now(timezone.utc),
+                "updated_at": utcnow(),
             },
         )
 

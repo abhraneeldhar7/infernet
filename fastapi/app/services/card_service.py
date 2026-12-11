@@ -1,9 +1,10 @@
 import uuid
-from datetime import datetime, timezone
+from datetime import datetime
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.secrets import card_keys
+from app.utils.helpers import utcnow
 from app.entities import Card, CardStatus, UserProvider
 from app.repositories.base import card_repository
 from app.services.errors import AppError, InvalidProvider, NotFound
@@ -60,7 +61,7 @@ class CardService:
                 "max_output_tokens": payload.max_output_tokens,
                 "soft_threshold_pct": payload.soft_threshold_pct,
                 **await self._quotas(db, payload, provider),
-                "updated_at": datetime.now(timezone.utc),
+                "updated_at": utcnow(),
             },
         )
 

@@ -3,10 +3,11 @@ import logging
 import time
 import uuid
 from collections.abc import AsyncIterator
-from datetime import datetime, timezone
+from datetime import datetime
 from decimal import Decimal
 
 from app.core.secrets import cipher
+from app.utils.helpers import utcnow
 from app.entities import Card, CostSource, ModelPrice, UsageStatus, UserProvider
 from app.providers.openai_compatible import OpenAICompatibleAdapter, ProviderError, sse_error_frame
 from app.providers.providers import get_provider
@@ -65,7 +66,7 @@ async def complete(
 ) -> dict:
     """non streaming call. the caller has already reserved the estimate."""
     started = time.perf_counter()
-    started_at = datetime.now(timezone.utc)
+    started_at = utcnow()
     adapter = _adapter(provider)
     api_key = _api_key(provider)
 
@@ -104,7 +105,7 @@ async def stream(
     usage is recorded from a character estimate rather than as free.
     """
     started = time.perf_counter()
-    started_at = datetime.now(timezone.utc)
+    started_at = utcnow()
     adapter = _adapter(provider)
     api_key = _api_key(provider)
 
