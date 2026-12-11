@@ -4,7 +4,6 @@ from fastapi import APIRouter, status
 
 from app.api.deps import Auth, Session
 from app.entities import UserProvider
-from app.services import model_index_service
 from app.services.access_control import require_access
 from app.services.model_service import model_service
 from app.services.provider_service import provider_service
@@ -55,19 +54,10 @@ async def delete_provider(provider_id: uuid.UUID, workspace_id: uuid.UUID, auth:
     await provider_service.delete(db, provider_id)
 
 
-@router.post("/{provider_id}/refresh")
-async def refresh_provider_models(
-    provider_id: uuid.UUID, workspace_id: uuid.UUID, auth: Auth, db: Session
-) -> list[str]:
-    require_access(auth, str(workspace_id), "edit")
-    provider = await provider_service.require_owned(db, workspace_id, provider_id)
-    return await model_index_service.index_provider(db, provider)
-
-
 @router.get("/{provider_id}/models")
 async def list_provider_models(
     provider_id: uuid.UUID, workspace_id: uuid.UUID, auth: Auth, db: Session
 ) -> list[str]:
     require_access(auth, str(workspace_id), "view")
     provider = await provider_service.require_owned(db, workspace_id, provider_id)
-    return [model.model_id for model in await model_service.list_for_provider(db, provider.provider_id)]
+    return [model.model_id for model in await model_service.list_for_provider(db, provider.provider_key)]

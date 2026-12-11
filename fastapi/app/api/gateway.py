@@ -1,5 +1,3 @@
-
-
 from fastapi import APIRouter, Depends
 from fastapi.responses import JSONResponse, StreamingResponse
 from pydantic import BaseModel, ConfigDict
@@ -7,11 +5,11 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import GatewayCaller, get_gateway_caller
 from app.core.database import AsyncSessionLocal, get_db
-from app.providers.base import ProviderError
-from app.providers.registry import NoModelResolved, resolve_model
+from app.providers.openai_compatible import ProviderError
+from app.providers.providers import resolve_model
 from app.services import gateway_service
-from app.services.model_service import model_service
 from app.services.budget_service import budget_service
+from app.services.model_service import model_service
 from app.services.pricing_service import pricing_service
 from app.services.usage_service import usage_service
 
@@ -41,11 +39,15 @@ def _headers(request_id: str, limits: dict) -> dict[str, str]:
     return headers
 
 
+async def _catalogue(db: AsyncSession, provider_key: str) -> list[str]:
+    return [model.model_id for model in await model_service.list_for_provider(db, provider_key)]
+
+
 @router.get("/models")
 async def list_models(caller: GatewayCaller = Depends(get_gateway_caller)) -> dict:
     async with AsyncSessionLocal() as db:
-        rows = await model_service.list_for_provider(db, caller.card.provider_id)
-    data = [{"id": row.model_id, "object": "model", "created": 0, "owned_by": caller.provider.provider_key} for row in rows]
+        models = await _catalogue(db, caller.provider.provider_key)
+    data = [{"id": model_id, "object": "model", "created": 0, "owned_by": caller.provider.provider_key} for model_id in models]
     return {"object": "list", "data": data}
 
 
@@ -59,21 +61,16 @@ async def chat_completions(
     if not payload.get("messages"):
         return _error(400, "messages is required", "messages_required")
 
-    available = [row.model_id for row in await model_service.list_for_provider(db, caller.card.provider_id)]
-    try:
-        model_id = resolve_model(
-            caller.provider.provider_key,
-            payload.get("model"),
-            caller.card.model_id,
-            available,
-        )
-    except NoModelResolved as exc:
-        return _error(400, str(exc), "model_required")
+    provider_key = caller.provider.provider_key
+    models = await _catalogue(db, provider_key)
+    model_id = resolve_model(provider_key, payload.get("model"), caller.card.model_id, models)
+    if model_id is None:
+        return _error(400, f"this card pins no model and {provider_key} lists none, send a model", "model_required")
 
-    price = await pricing_service.resolve_price(db, model_id, caller.provider.provider_key)
+    price = await pricing_service.resolve_price(db, model_id, provider_key)
     request_id = gateway_service.new_request_id()
 
-    last_input = await usage_service.usage_service.last_input_tokens(db, caller.card.card_id)
+    last_input = await usage_service.last_input_tokens(db, caller.card.card_id)
     admission = await budget_service.reserve(db, caller.card, budget_service.estimate(caller.card, payload, last_input))
     await db.commit()
 

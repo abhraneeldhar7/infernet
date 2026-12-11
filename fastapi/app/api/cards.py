@@ -48,8 +48,8 @@ async def list_cards(workspace_id: uuid.UUID, auth: Auth, db: Session) -> list[C
 @router.post("", status_code=status.HTTP_201_CREATED)
 async def create_card(workspace_id: uuid.UUID, payload: Card, auth: Auth, db: Session) -> dict:
     require_access(auth, str(workspace_id), "create")
-    await provider_service.require_owned(db, workspace_id, payload.provider_id)
-    card, api_key = await card_service.create(db, workspace_id, payload)
+    provider = await provider_service.require_owned(db, workspace_id, payload.provider_id)
+    card, api_key = await card_service.create(db, workspace_id, payload, provider)
     return {"card": card.model_dump(), "api_key": api_key}
 
 
@@ -63,8 +63,8 @@ async def read_card(card_id: uuid.UUID, workspace_id: uuid.UUID, auth: Auth, db:
 async def update_card(card_id: uuid.UUID, workspace_id: uuid.UUID, payload: Card, auth: Auth, db: Session) -> Card:
     require_access(auth, str(workspace_id), "edit")
     card = await card_service.get_owned(db, workspace_id, card_id)
-    await provider_service.require_owned(db, workspace_id, card.provider_id)
-    return await card_service.update(db, card, payload)
+    provider = await provider_service.require_owned(db, workspace_id, card.provider_id)
+    return await card_service.update(db, card, payload, provider)
 
 
 @router.delete("/{card_id}", status_code=status.HTTP_204_NO_CONTENT)
