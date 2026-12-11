@@ -123,19 +123,45 @@ class UserProvider(BaseEntity):
 
 
 class Model(BaseEntity):
-    """scraped index of what each connected provider account offers"""
+    """scraped index of what each connected provider account offers.
+
+    only facts the provider itself reported live here. prices stay in
+    model_prices and are joined by match_key, so there is one copy of a rate.
+    context_window and max_output_tokens are copied because they are enforced
+    on the request path and the provider list is the most current source.
+    """
 
     table_name: ClassVar[str] = "models"
     columns: ClassVar[tuple[str, ...]] = (
         "model_id",
         "provider_key",
         "user_provider_id",
+        "display_name",
+        "context_window",
+        "max_output_tokens",
+        "output_modalities",
+        "supports_streaming",
+        "supports_tools",
+        "is_deprecated",
+        "indexed_at",
         "created_at",
     )
 
     model_id: str = Field(min_length=1, max_length=200)
     provider_key: str = Field(min_length=1, max_length=40)
     user_provider_id: uuid.UUID
+    # what the provider calls this model in its own dashboard. falls back to the id.
+    display_name: str | None = Field(default=None, max_length=200)
+    # input token limit. None means the provider did not say and no price row filled it in.
+    context_window: int | None = None
+    max_output_tokens: int | None = None
+    # "text", "image", "audio", "embedding". text only is the default we assume.
+    output_modalities: str = Field(default="text", max_length=80)
+    supports_streaming: bool = True
+    supports_tools: bool = False
+    is_deprecated: bool = False
+    # when this row was last confirmed by the provider, separate from when it was first seen
+    indexed_at: datetime = Field(default_factory=utcnow)
     created_at: datetime = Field(default_factory=utcnow)
 
 

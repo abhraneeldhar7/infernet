@@ -31,13 +31,37 @@ CREATE TABLE IF NOT EXISTS user_providers (
     updated_at    timestamptz NOT NULL DEFAULT now()
 );
 
+-- the model index. one row per model each connected provider account offers.
+-- only facts the provider reported. prices live in model_prices and are joined
+-- by match_key, so a rate is never stored twice.
 CREATE TABLE IF NOT EXISTS models (
-    model_id         text        NOT NULL,
-    provider_key     text        NOT NULL,
-    user_provider_id uuid        NOT NULL REFERENCES user_providers (provider_id) ON DELETE CASCADE,
-    created_at       timestamptz NOT NULL DEFAULT now(),
+    model_id           text        NOT NULL,
+    provider_key       text        NOT NULL,
+    user_provider_id   uuid        NOT NULL REFERENCES user_providers (provider_id) ON DELETE CASCADE,
+    display_name       text,
+    context_window     integer,
+    max_output_tokens  integer,
+    output_modalities  text        NOT NULL DEFAULT 'text',
+    supports_streaming boolean     NOT NULL DEFAULT true,
+    supports_tools     boolean     NOT NULL DEFAULT false,
+    is_deprecated      boolean     NOT NULL DEFAULT false,
+    indexed_at         timestamptz NOT NULL DEFAULT now(),
+    created_at         timestamptz NOT NULL DEFAULT now(),
     PRIMARY KEY (model_id, user_provider_id)
 );
+
+-- a models table created before the index carried provider facts keeps its old
+-- shape. these bring it forward and are no-ops on a fresh database.
+ALTER TABLE models ADD COLUMN IF NOT EXISTS display_name       text;
+ALTER TABLE models ADD COLUMN IF NOT EXISTS context_window     integer;
+ALTER TABLE models ADD COLUMN IF NOT EXISTS max_output_tokens  integer;
+ALTER TABLE models ADD COLUMN IF NOT EXISTS output_modalities  text    NOT NULL DEFAULT 'text';
+ALTER TABLE models ADD COLUMN IF NOT EXISTS supports_streaming boolean NOT NULL DEFAULT true;
+ALTER TABLE models ADD COLUMN IF NOT EXISTS supports_tools     boolean NOT NULL DEFAULT false;
+ALTER TABLE models ADD COLUMN IF NOT EXISTS is_deprecated      boolean NOT NULL DEFAULT false;
+ALTER TABLE models ADD COLUMN IF NOT EXISTS indexed_at         timestamptz NOT NULL DEFAULT now();
+
+CREATE INDEX IF NOT EXISTS ix_models_provider_key ON models (provider_key, model_id);
 
 -- model_id is optional. a request may name its own model, the card model wins
 -- when it has one, and the registry default is the last fallback.

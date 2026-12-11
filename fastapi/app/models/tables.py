@@ -80,7 +80,9 @@ TABLE_SPECS: tuple[dict[str, Any], ...] = (
         "primary_key": ("model_id", "user_provider_id"),
         "foreign_keys": {"user_provider_id": "user_providers.provider_id"},
         "unique": (),
-        "indexes": (("user_provider_id",),),
+        # provider scoped lookups filter on both, workspace listing joins then
+        # groups by provider, so one index on the pair serves both
+        "indexes": (("user_provider_id",), ("provider_key", "model_id")),
     },
     {
         "model": Card,
