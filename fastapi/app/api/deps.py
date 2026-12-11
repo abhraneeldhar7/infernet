@@ -46,8 +46,8 @@ async def get_gateway_caller(
     if card is None:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="unknown or paused api-key")
 
-    provider = await provider_service.get_owned(db, card.workspace_id, card.provider_id)
-    if provider is None:
+    provider = await provider_service.get(db, card.provider_id)
+    if provider is None or provider.workspace_id != card.workspace_id:
         raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail="card provider missing")
 
     return GatewayCaller(card=card, provider=provider)
