@@ -1,5 +1,4 @@
-from app.providers.base import ProviderError
-from app.providers.registry import UnknownProvider
+from app.providers.openai_compatible import ProviderError
 
 
 class AppError(Exception):
@@ -33,5 +32,4 @@ __all__ = [
     "NotFound",
     "ProviderCallFailed",
     "ProviderError",
-    "UnknownProvider",
 ]

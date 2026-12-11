@@ -5,7 +5,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.secrets import cipher
 from app.entities import UserProvider
-from app.providers.registry import REGISTRY, UnknownProvider, get_provider
+from app.providers.providers import PROVIDERS, get_provider
 from app.repositories.entities import user_provider_repository
 from app.services.errors import InvalidProvider, NotFound
 
@@ -27,10 +27,8 @@ class ProviderService:
         return provider
 
     async def create(self, db: AsyncSession, workspace_id: uuid.UUID, payload: UserProvider) -> UserProvider:
-        try:
-            get_provider(payload.provider_key)
-        except UnknownProvider:
-            raise InvalidProvider(f"unsupported provider {payload.provider_key}") from None
+        if get_provider(payload.provider_key) is None:
+            raise InvalidProvider(f"unsupported provider {payload.provider_key}")
         return await user_provider_repository.create(
             db,
             UserProvider(
@@ -60,7 +58,7 @@ class ProviderService:
     def available(self) -> list[dict]:
         return [
             {"key": info.key, "label": info.label, "base_url": info.base_url, "docs": info.docs, "note": info.note}
-            for info in REGISTRY.values()
+            for info in PROVIDERS.values()
         ]
 
 

@@ -4,9 +4,10 @@ from datetime import datetime, timezone
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.secrets import card_keys
-from app.entities import Card, CardStatus
-from app.repositories.entities import card_repository, model_repository, user_provider_repository
+from app.entities import Card, CardStatus, UserProvider
+from app.repositories.entities import card_repository
 from app.services.errors import AppError, InvalidProvider, NotFound
+from app.services.model_service import model_service
 from app.services.pricing_service import pricing_service
 
 
@@ -26,11 +27,11 @@ class CardService:
             return None
         return card
 
-    async def create(self, db: AsyncSession, workspace_id: uuid.UUID, payload: Card) -> tuple[Card, str]:
-        if payload.model_id and await model_repository.get(
-            db, model_id=payload.model_id, user_provider_id=payload.provider_id
-        ) is None:
-            raise InvalidProvider(f"model {payload.model_id} is not available on this provider")
+    async def create(
+        self, db: AsyncSession, workspace_id: uuid.UUID, payload: Card, provider: UserProvider
+    ) -> tuple[Card, str]:
+        if payload.model_id and await model_service.get(db, provider.provider_key, payload.model_id) is None:
+            raise InvalidProvider(f"model {payload.model_id} is not available on {provider.provider_key}")
 
         api_key = card_keys().generate()
         card = await card_repository.create(
@@ -42,14 +43,14 @@ class CardService:
                 name=payload.name,
                 model_id=payload.model_id,
                 key_hash=card_keys().hash(api_key),
-                **await self._quotas(db, payload),
+                **await self._quotas(db, payload, provider),
                 max_output_tokens=payload.max_output_tokens,
                 soft_threshold_pct=payload.soft_threshold_pct,
             ),
         )
         return card, api_key
 
-    async def update(self, db: AsyncSession, card: Card, payload: Card) -> Card:
+    async def update(self, db: AsyncSession, card: Card, payload: Card, provider: UserProvider) -> Card:
         return card_repository.update(
             card,
             {
@@ -58,12 +59,12 @@ class CardService:
                 "status": payload.status,
                 "max_output_tokens": payload.max_output_tokens,
                 "soft_threshold_pct": payload.soft_threshold_pct,
-                **await self._quotas(db, payload),
+                **await self._quotas(db, payload, provider),
                 "updated_at": datetime.now(timezone.utc),
             },
         )
 
-    async def _quotas(self, db: AsyncSession, payload: Card) -> dict[str, int | None]:
+    async def _quotas(self, db: AsyncSession, payload: Card, provider: UserProvider) -> dict[str, int | None]:
         if not payload.token_quota_daily and not payload.token_quota_monthly:
             return {"token_quota_daily": None, "token_quota_monthly": None}
 
@@ -71,15 +72,12 @@ class CardService:
         if budget:
             if not payload.model_id:
                 raise AppError("a usd budget needs a model on the card")
-            provider = await user_provider_repository.get(db, provider_id=payload.provider_id)
-            price = await pricing_service.resolve_price(
-                db, payload.model_id, provider.provider_key if provider else None
-            )
+            price = await pricing_service.resolve_price(db, payload.model_id, provider.provider_key)
             if price is None:
                 raise AppError(f"model {payload.model_id} has no price")
             return {
-                "token_quota_daily": pricing_service.tokens_for_budget(price, budget),
-                "token_quota_monthly": pricing_service.tokens_for_budget(price, budget),
+                "token_quota_daily": await pricing_service.tokens_for_budget(price, budget),
+                "token_quota_monthly": await pricing_service.tokens_for_budget(price, budget),
             }
 
         return {"token_quota_daily": payload.token_quota_daily, "token_quota_monthly": payload.token_quota_monthly}

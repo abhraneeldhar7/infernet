@@ -4,9 +4,10 @@ from decimal import Decimal
 from typing import Any
 
 from sqlalchemy import func, select
+from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.entities import ModelPrice
+from app.entities import Model, ModelPrice
 
 # a trailing date or version never changes the price. the bare digit forms are
 # anchored to 8 digits so a real version like "gpt-4" survives intact.
@@ -20,6 +21,7 @@ _VENDOR_DOT_PREFIXES = frozenset(
 
 _TOKENS_PER_MILLION = Decimal(1_000_000)
 _ZERO = Decimal("0")
+CHUNK = 500
 
 
 def match_key(model_id: str) -> str:
@@ -100,84 +102,96 @@ def cost_of(price: ModelPrice, tokens: dict[str, int]) -> Decimal:
     return (total / _TOKENS_PER_MILLION).quantize(Decimal("0.00000001"))
 
 
+def _chunks(items: list[dict]) -> list[list[dict]]:
+    return [items[start:start + CHUNK] for start in range(0, len(items), CHUNK)]
+
+
 class PricingService:
-    async def resolve_price(
-        self,
-        db: AsyncSession,
-        model_id: str,
-        provider_key: str | None = None,
-    ) -> ModelPrice | None:
-        """the price row for a model, or None when it is not priced.
+    async def resolve_price(self, db: AsyncSession, model_id: str, provider_key: str) -> ModelPrice | None:
+        """the price for a catalogue model, exact family first.
 
-        exact provider match wins, then any provider offering the same model,
-        because the same underlying model costs the same whoever resells it.
-        within a match set the shortest model id wins, so an undated
-        "gpt-4o" is preferred over a dated "gpt-4o-2024-08-06" when both
-        normalize to the same key.
+        every catalogue row is our own name for the model, so the exact model
+        is looked up first. only when the catalogue row is still unpriced does
+        the lookup fall back to another row that normalizes to the same key,
+        which is how a dated variant or a reseller label gets a price. the
+        catalogue row itself ignores cheapest-match sets on purpose, so a
+        model priced at zero never silently borrows another model's rate, it
+        is simply unpriced.
         """
+        row = await db.get(ModelPrice, (provider_key, model_id))
+        if row is not None and _priced(row):
+            return row
+
+        provider = await db.get(Model, (provider_key, model_id))
+        if provider is not None:
+            return None
+
         key = match_key(model_id)
-        order = func.length(ModelPrice.model_id).asc()
-
-        if provider_key:
-            statement = (
-                select(ModelPrice)
-                .where(ModelPrice.provider_key == provider_key, ModelPrice.match_key == key)
-                .order_by(order)
-                .limit(1)
-            )
-            row = (await db.execute(statement)).scalar_one_or_none()
-            if row is not None:
-                return row
-
-        statement = select(ModelPrice).where(ModelPrice.match_key == key).order_by(order).limit(1)
+        statement = (
+            select(ModelPrice)
+            .where(ModelPrice.match_key == key)
+            .order_by(func.length(ModelPrice.model_id).asc())
+            .limit(1)
+        )
         return (await db.execute(statement)).scalar_one_or_none()
 
-    async def save_price(self, db: AsyncSession, values: dict) -> ModelPrice:
-        """insert or update one price row, skipping manual overrides"""
-        price = await db.get(ModelPrice, (values["provider_key"], values["model_id"]))
-        if price is None:
-            price = ModelPrice(
-                provider_key=values["provider_key"],
-                model_id=values["model_id"],
-                match_key=match_key(values["model_id"]),
+    async def upsert_models(self, db: AsyncSession, provider_key: str, records: list[dict]) -> int:
+        """one write per provider, repeated runs overwrite instead of skipping"""
+        unique: dict[str, dict] = {}
+        for record in records:
+            unique.setdefault(record["model_id"], record)
+        if not unique:
+            return 0
+
+        now = datetime.now(timezone.utc)
+        rows = [
+            {
+                "provider_key": provider_key,
+                "model_id": model_id,
+                "display_name": record.get("display_name"),
+                "context_window": record.get("context_window"),
+                "max_output_tokens": record.get("max_output_tokens"),
+                "output_modalities": record.get("output_modalities") or "text",
+                "supports_streaming": bool(record.get("supports_streaming", True)),
+                "supports_tools": bool(record.get("supports_tools", False)),
+                "is_deprecated": bool(record.get("is_deprecated", False)),
+                "indexed_at": now,
+                "created_at": now,
+            }
+            for model_id, record in unique.items()
+        ]
+        for chunk in _chunks(rows):
+            statement = pg_insert(Model.__table__).values(chunk)
+            statement = statement.on_conflict_do_update(
+                index_elements=[Model.__table__.c.provider_key, Model.__table__.c.model_id],
+                set_={
+                    "display_name": statement.excluded.display_name,
+                    "context_window": statement.excluded.context_window,
+                    "max_output_tokens": statement.excluded.max_output_tokens,
+                    "output_modalities": statement.excluded.output_modalities,
+                    "supports_streaming": statement.excluded.supports_streaming,
+                    "supports_tools": statement.excluded.supports_tools,
+                    "is_deprecated": statement.excluded.is_deprecated,
+                    "indexed_at": statement.excluded.indexed_at,
+                },
             )
-            db.add(price)
-        elif price.source == "manual":
-            return price
+            await db.execute(statement)
+        return len(rows)
 
-        for name in (
-            "input_per_1m",
-            "output_per_1m",
-            "cached_input_per_1m",
-            "cache_write_per_1m",
-            "reasoning_per_1m",
-            "context_window",
-            "max_output_tokens",
-            "source",
-        ):
-            if name in values:
-                setattr(price, name, values[name])
-        price.last_synced_at = datetime.now(timezone.utc)
-        await db.flush()
-        return price
-
-    async def bulk_upsert(self, db: AsyncSession, rows: list[dict]) -> int:
-        """write many price rows in a few statements.
-
-        the sync pushes several thousand models over a remote connection, so
-        one statement per row would take minutes. this upserts in chunks and
-        leaves manual overrides alone.
-        """
-        table = ModelPrice.__table__
-        if not rows:
+    async def upsert_prices(self, db: AsyncSession, provider_key: str, rows: list[dict]) -> int:
+        """one write per provider, manual rows are never overwritten"""
+        unique: dict[str, dict] = {}
+        for row in rows:
+            unique.setdefault(row["model_id"], row)
+        if not unique:
             return 0
 
         now = datetime.now(timezone.utc)
         payloads = [
             {
-                "provider_key": row["provider_key"],
-                "model_id": row["model_id"],
-                "match_key": match_key(row["model_id"]),
+                "provider_key": provider_key,
+                "model_id": model_id,
+                "match_key": match_key(model_id),
                 "input_per_1m": row.get("input_per_1m", 0),
                 "output_per_1m": row.get("output_per_1m", 0),
                 "cached_input_per_1m": row.get("cached_input_per_1m", 0),
@@ -188,27 +202,12 @@ class PricingService:
                 "source": row.get("source", "litellm"),
                 "last_synced_at": now,
             }
-            for row in rows
+            for model_id, row in unique.items()
         ]
-
-        from sqlalchemy.dialects.postgresql import insert as pg_insert
-
-        # the same model reaches us several times (bare, dated, bedrock and
-        # reseller variants all share one provider_key + model_id). postgres
-        # will not update the same row twice in one statement, so keep the
-        # first and drop the rest before the row ever reaches the database.
-        unique: dict[tuple[str, str], dict] = {}
-        for payload in payloads:
-            unique.setdefault((payload["provider_key"], payload["model_id"]), payload)
-        payloads = list(unique.values())
-
-        written = 0
-        chunk_size = 500
-        for start in range(0, len(payloads), chunk_size):
-            chunk = payloads[start:start + chunk_size]
-            statement = pg_insert(table).values(chunk)
+        for chunk in _chunks(payloads):
+            statement = pg_insert(ModelPrice.__table__).values(chunk)
             statement = statement.on_conflict_do_update(
-                index_elements=[table.c.provider_key, table.c.model_id],
+                index_elements=[ModelPrice.__table__.c.provider_key, ModelPrice.__table__.c.model_id],
                 set_={
                     "match_key": statement.excluded.match_key,
                     "input_per_1m": statement.excluded.input_per_1m,
@@ -221,14 +220,12 @@ class PricingService:
                     "source": statement.excluded.source,
                     "last_synced_at": statement.excluded.last_synced_at,
                 },
-                # a hand written row must survive every sync
-                where=table.c.source != "manual",
+                where=ModelPrice.__table__.c.source != "manual",
             )
             await db.execute(statement)
-            written += len(chunk)
-        return written
+        return len(payloads)
 
-    def tokens_for_budget(self, price: ModelPrice, usd: float) -> int:
+    async def tokens_for_budget(self, price: ModelPrice, usd: float) -> int:
         """convert a usd amount into a token quota.
 
         a card counts its limit in tokens, so the usd a user types is turned
@@ -245,6 +242,12 @@ class PricingService:
         if per_token_blend <= 0:
             return 0
         return int(budget / per_token_blend)
+
+
+def _priced(row: ModelPrice) -> bool:
+    return any(
+        (row.input_per_1m, row.output_per_1m, row.cached_input_per_1m, row.cache_write_per_1m, row.reasoning_per_1m)
+    )
 
 
 pricing_service = PricingService()

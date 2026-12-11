@@ -8,10 +8,10 @@ from decimal import Decimal
 
 from app.core.secrets import cipher
 from app.entities import Card, CostSource, ModelPrice, UsageStatus, UserProvider
-from app.providers.base import ProviderError, sse_error_frame
-from app.providers.openai_compatible import OpenAICompatibleAdapter
-from app.providers.registry import get_provider
+from app.providers.openai_compatible import OpenAICompatibleAdapter, ProviderError, sse_error_frame
+from app.providers.providers import get_provider
 from app.providers.usage import estimate_tokens, has_usage, normalize_usage
+from app.services.errors import InvalidProvider
 from app.services.pricing_service import cost_of, public_price
 from app.services.usage_service import usage_service
 
@@ -32,7 +32,10 @@ def new_request_id() -> str:
 
 
 def _adapter(provider: UserProvider) -> OpenAICompatibleAdapter:
-    return OpenAICompatibleAdapter(get_provider(provider.provider_key).base_url)
+    info = get_provider(provider.provider_key)
+    if info is None:
+        raise InvalidProvider(f"unsupported provider {provider.provider_key}")
+    return OpenAICompatibleAdapter(info.base_url)
 
 
 def _api_key(provider: UserProvider) -> str:
