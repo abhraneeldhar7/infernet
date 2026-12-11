@@ -1,0 +1,59 @@
+import uuid
+from datetime import datetime
+from decimal import Decimal
+from typing import Annotated
+
+from fastapi import APIRouter, Query
+from pydantic import BaseModel
+
+from app.api.deps import Auth, Session
+from app.entities import UsageLog
+from app.services.access_control import require_access
+from app.services.usage_service import usage_service
+
+router = APIRouter(tags=["usage"])
+
+RangeQuery = Annotated[str, Query(pattern="^(1h|today|7d|30d)$")]
+
+
+class UsageSummary(BaseModel):
+    workspace_id: uuid.UUID
+    card_id: uuid.UUID | None
+    provider_id: uuid.UUID | None
+    range: str
+    since: datetime
+    cost_usd: Decimal
+    total_tokens: int
+    input_tokens: int
+    output_tokens: int
+    cached_input_tokens: int
+    reasoning_tokens: int
+    requests: int
+
+
+@router.get("/usage")
+async def usage_summary(
+    workspace_id: uuid.UUID,
+    auth: Auth,
+    db: Session,
+    card_id: uuid.UUID | None = None,
+    provider_id: uuid.UUID | None = None,
+    range: RangeQuery = "today",
+) -> UsageSummary:
+    require_access(auth, str(workspace_id), "view")
+    summary = await usage_service.summary(db, workspace_id, range, card_id, provider_id)
+    return UsageSummary(workspace_id=workspace_id, card_id=card_id, provider_id=provider_id, **summary)
+
+
+@router.get("/logs")
+async def usage_logs(
+    workspace_id: uuid.UUID,
+    auth: Auth,
+    db: Session,
+    card_id: uuid.UUID | None = None,
+    provider_id: uuid.UUID | None = None,
+    range: RangeQuery = "today",
+    limit: Annotated[int, Query(ge=1, le=200)] = 50,
+) -> list[UsageLog]:
+    require_access(auth, str(workspace_id), "view")
+    return await usage_service.logs(db, workspace_id, range, card_id, provider_id, limit)
