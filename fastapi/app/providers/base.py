@@ -26,8 +26,8 @@ class ProviderError(Exception):
 class ProviderAdapter(Protocol):
     base_url: str
 
-    async def list_models(self, api_key: str) -> list[str]:
-        """model ids this account can use"""
+    async def list_models(self, api_key: str) -> list[dict[str, Any]]:
+        """model records this account can use, as provider facts"""
 
     async def chat(self, api_key: str, body: dict[str, Any]) -> dict[str, Any]:
         """non streaming chat completion, openai response shape"""

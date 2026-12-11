@@ -21,13 +21,20 @@ class OpenAICompatibleAdapter:
             "Content-Type": "application/json",
         }
 
-    async def list_models(self, api_key: str) -> list[str]:
+    async def list_models(self, api_key: str) -> list[dict[str, Any]]:
+        """model records as the provider lists them, normalized to our shape.
+
+        the openai shape is {"data": [{"id", "owned_by", ...}]}. google adds
+        "supported_generation_methods" and "input_token_limit", which are worth
+        keeping because they are the only free source of a context window.
+        anything the provider does not send is left absent, never guessed.
+        """
         async with httpx.AsyncClient(timeout=30.0) as client:
             response = await client.get(f"{self.base_url}/models", headers=self._headers(api_key))
         if response.status_code >= 300:
             raise ProviderError(response.status_code, _message(response))
         payload = response.json()
-        return [item["id"] for item in payload.get("data", []) if item.get("id")]
+        return [_model_record(item) for item in payload.get("data", []) if item.get("id")]
 
     async def chat(self, api_key: str, body: dict[str, Any]) -> dict[str, Any]:
         async with httpx.AsyncClient(timeout=self.timeout) as client:
@@ -59,6 +66,39 @@ class OpenAICompatibleAdapter:
                     raise ProviderError(response.status_code, _message(response), _payload(response))
                 async for chunk in response.aiter_raw():
                     yield chunk
+
+
+def _model_record(item: dict[str, Any]) -> dict[str, Any]:
+    """one entry of a provider model list, reduced to the facts we store.
+
+    absence stays absence: a provider that does not report a context window
+    leaves it unset rather than claiming a default we cannot verify.
+    """
+    methods = item.get("supported_generation_methods")
+    modalities = item.get("output_modalities")
+    # openai style providers do not announce stream support, so it is assumed
+    # unless the list explicitly reports generation methods that exclude it
+    if isinstance(methods, list):
+        streaming = "streamGenerateContent" in methods
+    else:
+        streaming = True
+    return {
+        "model_id": str(item["id"]),
+        "display_name": item.get("name") or item.get("display_name") or None,
+        "context_window": _number(item.get("input_token_limit") or item.get("context_window")),
+        "max_output_tokens": _number(item.get("max_output_tokens") or item.get("output_token_limit")),
+        "output_modalities": ",".join(modalities) if isinstance(modalities, list) else (modalities or "text"),
+        "supports_streaming": bool(item.get("supports_streaming", streaming)),
+        "supports_tools": bool(item.get("supports_tools", False)),
+        "is_deprecated": bool(item.get("is_deprecated", False)),
+    }
+
+
+def _number(value: Any) -> int | None:
+    try:
+        return int(value) if value is not None else None
+    except (TypeError, ValueError):
+        return None
 
 
 def _payload(response: httpx.Response) -> dict | None:
