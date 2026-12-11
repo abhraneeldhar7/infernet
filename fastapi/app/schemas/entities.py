@@ -84,6 +84,14 @@ class ModelOut(BaseModel):
     model_id: str
     provider_key: str
     user_provider_id: uuid.UUID
+    display_name: str | None = None
+    context_window: int | None = None
+    max_output_tokens: int | None = None
+    output_modalities: str = "text"
+    supports_streaming: bool = True
+    supports_tools: bool = False
+    is_deprecated: bool = False
+    indexed_at: datetime
     created_at: datetime
 
 
