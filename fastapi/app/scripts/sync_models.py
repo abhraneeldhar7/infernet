@@ -3,13 +3,18 @@ from dataclasses import dataclass
 from pathlib import Path
 
 import httpx
+from dotenv import load_dotenv
 
 from app.core.database import AsyncSessionLocal, dispose_engine
 from app.providers.providers import PROVIDERS, Provider, normalise
 from app.services.pricing_service import pricing_service
+from utils.helpers import utcnow
 
 TIMEOUT = 60.0
 OUTPUT_DIR = Path(__file__).resolve().parent / "output"
+
+# load project .env so provider catalogue keys are available to os.environ
+load_dotenv(Path(__file__).resolve().parents[2] / ".env")
 
 
 @dataclass(frozen=True)
@@ -45,32 +50,56 @@ async def sync_models(local: bool = True) -> list[Result]:
 async def _sync_models_local() -> list[Result]:
     OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
     results: list[Result] = []
+    provider_records: dict[str, list[dict] | None] = {}
+    now = utcnow().isoformat()
     async with httpx.AsyncClient(timeout=TIMEOUT) as client:
         for provider in PROVIDERS.values():
             try:
                 records = await _fetch(client, provider)
+                records = [r for r in records if r.get("model_id")]
                 results.append(Result(provider.key, len(records), None))
+                provider_records[provider.key] = records
             except Exception as exc:  # noqa: BLE001, one provider down must not stop the rest
                 results.append(Result(provider.key, 0, str(exc)))
+                provider_records[provider.key] = None
 
     lines = ["# Models", ""]
     total = 0
-    for key, count, error in results:
-        if error:
-            lines.append(f"- {key}: ERROR - {error}")
+    for r in results:
+        if r.error:
+            lines.append(f"- {r.provider_key}: ERROR - {r.error}")
         else:
-            lines.append(f"- {key}: {count} models")
-            total += count
+            lines.append(f"- {r.provider_key}: {r.models} models")
+            total += r.models
     lines.append("")
     lines.append(f"Total: {total} models")
+    lines.append("")
+
+    for r in results:
+        records = provider_records.get(r.provider_key)
+        if records is None:
+            continue
+        lines.append(f"## {r.provider_key} ({len(records)} models)")
+        lines.append("")
+        lines.append(
+            "| provider_key | model_id | display_name | context_window | max_output_tokens | output_modalities | supports_streaming | supports_tools | is_deprecated | indexed_at | created_at |"
+        )
+        lines.append(
+            "|---|---|---|---|---|---|---|---|---|---|---|"
+        )
+        for rec in sorted(records, key=lambda x: str(x.get("model_id", ""))):
+            lines.append(
+                f"| {r.provider_key} | {rec.get('model_id', '-')} | {rec.get('display_name') or '-'} | {rec.get('context_window') or '-'} | {rec.get('max_output_tokens') or '-'} | {rec.get('output_modalities') or '-'} | {'yes' if rec.get('supports_streaming') else 'no'} | {'yes' if rec.get('supports_tools') else 'no'} | {'yes' if rec.get('is_deprecated') else 'no'} | {now} | {now} |"
+            )
+        lines.append("")
 
     (OUTPUT_DIR / "models.md").write_text("\n".join(lines))
     print(f"wrote {OUTPUT_DIR / 'models.md'}")
-    for key, count, error in results:
-        if error:
-            print(f"  {key}: ERROR - {error}")
+    for r in results:
+        if r.error:
+            print(f"  {r.provider_key}: ERROR - {r.error}")
         else:
-            print(f"  {key}: {count} models")
+            print(f"  {r.provider_key}: {r.models} models")
 
     return results
 

@@ -16,13 +16,14 @@ class ProviderService:
     async def get(self, db: AsyncSession, provider_id: uuid.UUID) -> UserProvider | None:
         return await user_provider_repository.get(db, provider_id=provider_id)
 
-    async def create(self, db: AsyncSession, workspace_id: uuid.UUID, payload: UserProvider) -> UserProvider:
+    async def create(self, db: AsyncSession, workspace_id: uuid.UUID, owner_id: uuid.UUID, payload: UserProvider) -> UserProvider:
         if get_provider(payload.provider_key) is None:
             raise InvalidProvider(f"unsupported provider {payload.provider_key}")
         return await user_provider_repository.create(
             db,
             UserProvider(
                 workspace_id=workspace_id,
+                owner_id=owner_id,
                 provider_key=payload.provider_key,
                 name=payload.name,
                 encrypted_key=cipher().encrypt(payload.encrypted_key),

@@ -29,7 +29,7 @@ async def create_provider(
     payload: UserProvider, auth: Auth, db: Session, workspace_id: uuid.UUID
 ) -> UserProvider:
     require_access(auth, str(workspace_id), "create-provider")
-    return await provider_service.create(db, workspace_id, payload)
+    return await provider_service.create(db, workspace_id, auth.user_id, payload)
 
 
 @router.get("/{provider_id}")

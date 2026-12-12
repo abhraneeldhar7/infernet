@@ -30,9 +30,6 @@ class Workspace(SQLModel, table=True):
     __tablename__ = "workspaces"
 
     workspace_id: uuid.UUID = Field(default_factory=uuid.uuid4, sa_column=Column(UUID(as_uuid=True), primary_key=True))
-    owner_id: uuid.UUID = Field(
-        sa_column=Column(UUID(as_uuid=True), ForeignKey("users.user_id", ondelete="CASCADE"), index=True)
-    )
     name: str = Field(sa_column=Column(String(80)))
     created_at: datetime = Field(default_factory=utcnow, sa_column=Column(DateTime(timezone=True)))
     updated_at: datetime = Field(default_factory=utcnow, sa_column=Column(DateTime(timezone=True)))
@@ -61,6 +58,9 @@ class UserProvider(SQLModel, table=True):
     provider_id: uuid.UUID = Field(default_factory=uuid.uuid4, sa_column=Column(UUID(as_uuid=True), primary_key=True))
     workspace_id: uuid.UUID = Field(
         sa_column=Column(UUID(as_uuid=True), ForeignKey("workspaces.workspace_id", ondelete="CASCADE"), index=True)
+    )
+    owner_id: uuid.UUID = Field(
+        sa_column=Column(UUID(as_uuid=True), ForeignKey("users.user_id", ondelete="CASCADE"), index=True)
     )
     provider_key: str = Field(sa_column=Column(String(40)))
     name: str | None = Field(default=None, sa_column=Column(String(80)))

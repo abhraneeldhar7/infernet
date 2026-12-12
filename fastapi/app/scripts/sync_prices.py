@@ -3,7 +3,8 @@ from pathlib import Path
 
 from app.core.database import AsyncSessionLocal, dispose_engine
 from app.providers.providers import provider_for_model
-from app.services.pricing_service import pricing_service
+from app.services.pricing_service import match_key, pricing_service
+from utils.helpers import utcnow
 
 SOURCE_URL = "https://raw.githubusercontent.com/BerriAI/litellm/main/model_prices_and_context_window.json"
 CHAT_MODES = {"chat", "completion"}
@@ -16,6 +17,12 @@ def _per_million(value) -> float:
         return float(value or 0) * 1_000_000
     except (TypeError, ValueError):
         return 0.0
+
+
+def _money(value) -> str:
+    if value is None or value == 0:
+        return "-"
+    return f"{value:.6f}"
 
 
 def parse_entry(key: str, entry: dict) -> tuple[str, dict] | None:
@@ -95,12 +102,25 @@ async def _sync_prices_local() -> dict[str, int]:
         provider_key, row = parsed
         grouped.setdefault(provider_key, {}).setdefault(row["model_id"], row)
 
+    now = utcnow().isoformat()
     lines = ["# Prices", ""]
     total = 0
     for provider_key, rows in grouped.items():
-        lines.append(f"- {provider_key}: {len(rows)} models")
-        total += len(rows)
-    lines.append("")
+        models = sorted(rows.values(), key=lambda r: r["model_id"])
+        total += len(models)
+        lines.append(f"## {provider_key} ({len(models)} models)")
+        lines.append("")
+        lines.append(
+            "| provider_key | model_id | match_key | input_per_1m | output_per_1m | cached_input_per_1m | cache_write_per_1m | reasoning_per_1m | context_window | max_output_tokens | source | last_synced_at |"
+        )
+        lines.append(
+            "|---|---|---|---|---|---|---|---|---|---|---|---|"
+        )
+        for r in models:
+            lines.append(
+                f"| {provider_key} | {r['model_id']} | {match_key(r['model_id'])} | {_money(r['input_per_1m'])} | {_money(r['output_per_1m'])} | {_money(r['cached_input_per_1m'])} | {_money(r['cache_write_per_1m'])} | {_money(r['reasoning_per_1m'])} | {r['context_window'] or '-'} | {r['max_output_tokens'] or '-'} | {r['source']} | {now} |"
+            )
+        lines.append("")
     lines.append(f"Total: {total} model prices")
 
     (OUTPUT_DIR / "prices.md").write_text("\n".join(lines))

@@ -44,7 +44,7 @@ class WorkspaceService:
         name: str = "Personal",
         role: WorkspaceMemberRole = WorkspaceMemberRole.OWNER,
     ) -> Workspace:
-        workspace = await workspace_repository.create(db, Workspace(name=name, owner_id=owner_id))
+        workspace = await workspace_repository.create(db, Workspace(name=name))
         await self.add_member(db, workspace.workspace_id, owner_id, role)
         return workspace
 

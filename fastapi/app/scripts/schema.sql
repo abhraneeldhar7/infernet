@@ -8,7 +8,6 @@ CREATE TABLE IF NOT EXISTS users (
 
 CREATE TABLE IF NOT EXISTS workspaces (
     workspace_id uuid        PRIMARY KEY,
-    owner_id     uuid        NOT NULL REFERENCES users (user_id) ON DELETE CASCADE,
     name         varchar(80) NOT NULL,
     created_at   timestamptz NOT NULL,
     updated_at   timestamptz NOT NULL
@@ -25,6 +24,7 @@ CREATE TABLE IF NOT EXISTS workspace_members (
 CREATE TABLE IF NOT EXISTS user_providers (
     provider_id   uuid        PRIMARY KEY,
     workspace_id  uuid        NOT NULL REFERENCES workspaces (workspace_id) ON DELETE CASCADE,
+    owner_id      uuid        NOT NULL REFERENCES users (user_id) ON DELETE CASCADE,
     provider_key  varchar(40) NOT NULL,
     name          varchar(80),
     encrypted_key text        NOT NULL,
