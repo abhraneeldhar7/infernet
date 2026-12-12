@@ -2,7 +2,7 @@ import json
 import logging
 import time
 from collections.abc import AsyncIterator
-from decimal import Decimal
+from decimal import Decimal, InvalidOperation
 
 from app.core.crypto import cipher
 from utils.helpers import utcnow
@@ -49,6 +49,20 @@ def _cost(price: ModelPrice | None, tokens: dict[str, int]) -> tuple[Decimal, Co
     return cost_of(price, tokens), CostSource.CALCULATED
 
 
+def _reported_cost(payload: dict) -> Decimal | None:
+    """usd a provider says it charged, only openrouter reports it"""
+    usage = payload.get("usage")
+    if not isinstance(usage, dict):
+        return None
+    value = usage.get("cost")
+    if value is None:
+        return None
+    try:
+        return Decimal(str(value))
+    except (InvalidOperation, ValueError):
+        return None
+
+
 async def complete(
     db,
     card: Card,
@@ -76,6 +90,7 @@ async def complete(
         raise
 
     await _record(db, card, provider, model_id, normalize_usage(result),
+                  reported_cost=_reported_cost(result),
                   status=UsageStatus.OK, http_status=200, finish_reason=_finish_reason(result),
                   latency_ms=_elapsed(started), created_at=started_at)
     return result
@@ -100,6 +115,7 @@ async def stream(
     api_key = _api_key(provider)
 
     tokens = dict(_EMPTY_USAGE)
+    reported_cost: Decimal | None = None
     text_parts: list[str] = []
     status = UsageStatus.OK
     error_code = None
@@ -110,13 +126,15 @@ async def stream(
         async for chunk in adapter.stream(api_key, _locked_body(body, model_id)):
             if not started_streaming:
                 started_streaming = True
-            found, text, reason = _inspect_frame(chunk)
+            found, text, reason, cost = _inspect_frame(chunk)
             if found:
                 tokens = found
             if text:
                 text_parts.append(text)
             if reason:
                 finish_reason = reason
+            if cost is not None:
+                reported_cost = cost
             yield chunk
     except ProviderError:
         status, error_code = UsageStatus.ERROR, "provider_error"
@@ -140,6 +158,7 @@ async def stream(
                 "total_tokens": prompt + completion,
             }
         await _record(db, card, provider, model_id, final,
+                      reported_cost=reported_cost,
                       status=status, http_status=200, error_code=error_code,
                       finish_reason=finish_reason, streamed=True,
                       latency_ms=_elapsed(started), created_at=started_at)
@@ -151,6 +170,7 @@ async def _record(
     provider: UserProvider,
     model_id: str,
     tokens: dict[str, int],
+    reported_cost: Decimal | None = None,
     **kwargs,
 ) -> None:
     """one ledger row. never raises: a failed insert must not break the call.
@@ -159,8 +179,11 @@ async def _record(
     leave the client without its answer.
     """
     try:
-        price = await pricing_service.resolve_price(db, model_id, provider.provider_key)
-        cost, source = _cost(price, tokens)
+        if reported_cost is not None:
+            cost, source = reported_cost, CostSource.REPORTED
+        else:
+            price = await pricing_service.resolve_price(db, model_id, provider.provider_key)
+            cost, source = _cost(price, tokens)
         await usage_service.record(
             db,
             workspace_id=card.workspace_id,
@@ -199,16 +222,17 @@ def _prompt_tokens(body: dict) -> int:
     return max(characters // 4, 1)
 
 
-def _inspect_frame(chunk: bytes) -> tuple[dict | None, str, str | None]:
-    """usage, text and finish reason out of one sse chunk, without buffering"""
+def _inspect_frame(chunk: bytes) -> tuple[dict | None, str, str | None, Decimal | None]:
+    """usage, text, finish reason and reported cost from one sse chunk, without buffering"""
     try:
         decoded = chunk.decode("utf-8", errors="ignore")
     except Exception:  # noqa: BLE001
-        return None, "", None
+        return None, "", None, None
 
     usage: dict | None = None
     text_parts: list[str] = []
     reason: str | None = None
+    cost: Decimal | None = None
 
     for line in decoded.splitlines():
         if not line.startswith("data: "):
@@ -225,6 +249,9 @@ def _inspect_frame(chunk: bytes) -> tuple[dict | None, str, str | None]:
 
         if has_usage(payload):
             usage = normalize_usage(payload)
+            found = _reported_cost(payload)
+            if found is not None:
+                cost = found
 
         choices = payload.get("choices")
         if isinstance(choices, list) and choices and isinstance(choices[0], dict):
@@ -235,4 +262,4 @@ def _inspect_frame(chunk: bytes) -> tuple[dict | None, str, str | None]:
             if isinstance(delta, dict) and delta.get("content"):
                 text_parts.append(str(delta["content"]))
 
-    return usage, "".join(text_parts), reason
+    return usage, "".join(text_parts), reason, cost

@@ -45,7 +45,7 @@ class ProviderService:
 
     def catalogue(self) -> list[dict]:
         return [
-            {"key": info.key, "label": info.label, "base_url": info.base_url, "docs": info.docs, "note": info.note}
+            {"key": info.key, "label": info.label, "base_url": info.base_url, "home_url": info.home_url}
             for info in PROVIDERS.values()
         ]
 

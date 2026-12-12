@@ -139,6 +139,7 @@ class UsageStatus(StrEnum):
 
 class CostSource(StrEnum):
     CALCULATED = "calculated"
+    REPORTED = "reported"
     UNPRICED = "unpriced"
 
 

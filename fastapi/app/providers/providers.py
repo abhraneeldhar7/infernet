@@ -7,8 +7,7 @@ class Provider:
     key: str
     label: str
     base_url: str
-    docs: str
-    note: str | None = None
+    home_url: str
     default_model: str | None = None
     # bare model ids map to this key when a price entry carries no vendor
     price_prefixes: tuple[str, ...] = ()
@@ -104,7 +103,7 @@ PROVIDERS: dict[str, Provider] = {
             key="openai",
             label="OpenAI",
             base_url="https://api.openai.com/v1",
-            docs="https://platform.openai.com/docs/api-reference",
+            home_url="https://platform.openai.com/home",
             default_model="gpt-4o-mini",
             price_prefixes=("gpt-", "o1", "o3", "o4", "text-embedding", "davinci"),
         ),
@@ -112,8 +111,7 @@ PROVIDERS: dict[str, Provider] = {
             key="anthropic",
             label="Anthropic",
             base_url="https://api.anthropic.com/v1",
-            docs="https://docs.anthropic.com/en/api/openai-sdk",
-            note="uses anthropic's openai compatible surface",
+            home_url="https://platform.claude.com/dashboard",
             default_model="claude-haiku-4-5",
             price_prefixes=("claude",),
         ),
@@ -121,8 +119,7 @@ PROVIDERS: dict[str, Provider] = {
             key="google",
             label="Google Gemini",
             base_url="https://generativelanguage.googleapis.com/v1beta/openai",
-            docs="https://ai.google.dev/gemini-api/docs/openai",
-            note="openai compatible surface, models are listed without the openai suffix",
+            home_url="https://aistudio.google.com/welcome",
             default_model="gemini-2.5-flash",
             price_prefixes=("gemini",),
         ),
@@ -130,7 +127,7 @@ PROVIDERS: dict[str, Provider] = {
             key="deepseek",
             label="DeepSeek",
             base_url="https://api.deepseek.com/v1",
-            docs="https://api-docs.deepseek.com",
+            home_url="https://platform.deepseek.com",
             default_model="deepseek-chat",
             price_prefixes=("deepseek",),
         ),
@@ -138,7 +135,7 @@ PROVIDERS: dict[str, Provider] = {
             key="openrouter",
             label="OpenRouter",
             base_url="https://openrouter.ai/api/v1",
-            docs="https://openrouter.ai/docs",
+            home_url="https://openrouter.ai",
             default_model="openai/gpt-4o-mini",
             models_url="https://openrouter.ai/api/v1/models",
         ),
@@ -146,7 +143,7 @@ PROVIDERS: dict[str, Provider] = {
             key="kimi",
             label="Kimi (Moonshot)",
             base_url="https://api.moonshot.ai/v1",
-            docs="https://platform.moonshot.ai/docs",
+            home_url="https://platform.kimi.ai/console",
             default_model="kimi-k2.6",
             price_prefixes=("kimi",),
         ),
@@ -154,7 +151,7 @@ PROVIDERS: dict[str, Provider] = {
             key="vercel",
             label="Vercel AI Gateway",
             base_url="https://ai-gateway.vercel.sh/v1",
-            docs="https://vercel.com/docs/ai-gateway/openai-compat",
+            home_url="https://vercel.com/ai-gateway",
             default_model="openai/gpt-4o-mini",
             models_url="https://ai-gateway.vercel.sh/v1/models",
         ),
@@ -162,8 +159,7 @@ PROVIDERS: dict[str, Provider] = {
             key="nvidia",
             label="NVIDIA",
             base_url="https://integrate.api.nvidia.com/v1",
-            docs="https://docs.nvidia.com/nim/large-language-models/reference/api-reference",
-            note="NVIDIA NIM inference microservices (OpenAI-compatible)",
+            home_url="https://build.nvidia.com/models",
             default_model="nemotron-3-super-120b-a12b",
             price_prefixes=("nemotron", "nvidia"),
         ),
