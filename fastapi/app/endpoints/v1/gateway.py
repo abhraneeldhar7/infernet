@@ -6,10 +6,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.endpoints.deps import GatewayCaller, get_gateway_caller
 from app.core.database import AsyncSessionLocal, get_db
 from app.providers.openai_compatible import ProviderError
-from app.providers.providers import resolve_model
 from app.services import gateway_service
 from app.services.model_service import model_service
-from app.services.pricing_service import pricing_service
 
 router = APIRouter(prefix="/v1", tags=["gateway"])
 
@@ -42,7 +40,7 @@ async def list_models(caller: GatewayCaller = Depends(get_gateway_caller)) -> di
 
 
 @router.post("/chat/completions")
-# openai-compatible chat completions with quota enforcement, usage tracking, and streaming
+# openai-compatible chat completions with usage tracking and streaming
 async def chat_completions(
     body: ChatBody,
     caller: GatewayCaller = Depends(get_gateway_caller),
@@ -52,25 +50,20 @@ async def chat_completions(
     if not payload.get("messages"):
         return _error(400, "messages is required", "messages_required")
 
-    provider_key = caller.provider.provider_key
-    models = await _catalogue(db, provider_key)
-    model_id = resolve_model(provider_key, payload.get("model"), caller.card.model_id, models)
+    requested = payload.get("model")
+    model_id = caller.card.model_id or (requested if requested and requested != "auto" else None)
     if model_id is None:
-        return _error(400, f"this card pins no model and {provider_key} lists none, send a model", "model_required")
-
-    price = await pricing_service.resolve_price(db, model_id, provider_key)
+        return _error(400, "this card pins no model, send a model", "model_required")
 
     if payload.get("stream"):
         return StreamingResponse(
-            gateway_service.stream(
-                db, caller.card, caller.provider, payload, model_id, price
-            ),
+            gateway_service.stream(db, caller.card, caller.provider, payload, model_id),
             media_type="text/event-stream",
             headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
         )
 
     try:
-        result = await gateway_service.complete(db, caller.card, caller.provider, payload, model_id, price)
+        result = await gateway_service.complete(db, caller.card, caller.provider, payload, model_id)
     except ProviderError as exc:
         return _error(exc.status, exc.message, "provider_error", "provider_error")
     except Exception:  # noqa: BLE001, never leak a traceback to an app

@@ -11,7 +11,7 @@ from app.providers.openai_compatible import OpenAICompatibleAdapter, ProviderErr
 from app.providers.providers import get_provider
 from app.providers.usage import estimate_tokens, has_usage, normalize_usage
 from app.services.errors import InvalidProvider
-from app.services.pricing_service import cost_of, public_price
+from app.services.pricing_service import cost_of, pricing_service
 from app.services.usage_service import usage_service
 
 logger = logging.getLogger(__name__)
@@ -55,9 +55,8 @@ async def complete(
     provider: UserProvider,
     body: dict,
     model_id: str,
-    price: ModelPrice | None,
 ) -> dict:
-    """non streaming call. the caller has already reserved the estimate."""
+    """non streaming call. usage and cost are settled after the provider answers."""
     started = time.perf_counter()
     started_at = utcnow()
     adapter = _adapter(provider)
@@ -66,17 +65,17 @@ async def complete(
     try:
         result = await adapter.chat(api_key, _locked_body(body, model_id))
     except ProviderError as exc:
-        await _record(db, card, provider, model_id, _EMPTY_USAGE, price,
+        await _record(db, card, provider, model_id, _EMPTY_USAGE,
                       status=UsageStatus.ERROR, http_status=exc.status, error_code="provider_error",
                       latency_ms=_elapsed(started), created_at=started_at)
         raise
     except Exception:
-        await _record(db, card, provider, model_id, _EMPTY_USAGE, price,
+        await _record(db, card, provider, model_id, _EMPTY_USAGE,
                       status=UsageStatus.ERROR, http_status=502, error_code="provider_unreachable",
                       latency_ms=_elapsed(started), created_at=started_at)
         raise
 
-    await _record(db, card, provider, model_id, normalize_usage(result), price,
+    await _record(db, card, provider, model_id, normalize_usage(result),
                   status=UsageStatus.OK, http_status=200, finish_reason=_finish_reason(result),
                   latency_ms=_elapsed(started), created_at=started_at)
     return result
@@ -88,7 +87,6 @@ async def stream(
     provider: UserProvider,
     body: dict,
     model_id: str,
-    price: ModelPrice | None,
 ) -> AsyncIterator[bytes]:
     """re-emits the provider stream unchanged and settles when it ends.
 
@@ -141,7 +139,7 @@ async def stream(
                 "output_tokens": completion,
                 "total_tokens": prompt + completion,
             }
-        await _record(db, card, provider, model_id, final, price,
+        await _record(db, card, provider, model_id, final,
                       status=status, http_status=200, error_code=error_code,
                       finish_reason=finish_reason, streamed=True,
                       latency_ms=_elapsed(started), created_at=started_at)
@@ -153,7 +151,6 @@ async def _record(
     provider: UserProvider,
     model_id: str,
     tokens: dict[str, int],
-    price: ModelPrice | None,
     **kwargs,
 ) -> None:
     """one ledger row. never raises: a failed insert must not break the call.
@@ -161,8 +158,9 @@ async def _record(
     settle is the last thing that happens, so a database fault here cannot
     leave the client without its answer.
     """
-    cost, source = _cost(price, tokens)
     try:
+        price = await pricing_service.resolve_price(db, model_id, provider.provider_key)
+        cost, source = _cost(price, tokens)
         await usage_service.record(
             db,
             workspace_id=card.workspace_id,

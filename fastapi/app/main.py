@@ -11,7 +11,7 @@ from app.endpoints.webhooks import router as webhooks_router
 from app.core.config import get_settings
 from app.core.crypto import UnreadableSecret
 from app.core.database import dispose_engine, engine
-from app.providers.openai_compatible import ProviderError
+from app.providers.openai_compatible import ProviderError, close_http
 from app.services.errors import AppError
 from sqlmodel import SQLModel
 
@@ -31,6 +31,7 @@ async def lifespan(app: FastAPI):
     await init_db()
     logger.info("infernet api starting")
     yield
+    await close_http()
     await dispose_engine()
     logger.info("infernet api stopped")
 

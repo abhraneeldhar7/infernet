@@ -175,22 +175,6 @@ def get_provider(key: str) -> Provider | None:
     return PROVIDERS.get(key)
 
 
-def resolve_model(provider_key: str, requested: str | None, card_model: str | None, models: list[str]) -> str | None:
-    """pick the model for one request: request, then card, then the provider default.
-
-    the default is only accepted when our catalogue lists it, so a stale entry
-    becomes a clear error here rather than a provider failure upstream.
-    """
-    if requested and requested != "auto":
-        return requested
-    if card_model:
-        return card_model
-    provider = PROVIDERS.get(provider_key)
-    if provider and provider.default_model and provider.default_model in models:
-        return provider.default_model
-    return None
-
-
 # litellm stores openai and anthropic entries bare, so the model id says which
 # family it belongs to. this is the mapping from a bare id to our provider key.
 def provider_for_model(model_id: str) -> str | None:

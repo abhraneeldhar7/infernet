@@ -4,6 +4,23 @@ from typing import Any
 
 import httpx
 
+_client: httpx.AsyncClient | None = None
+
+
+def http_client() -> httpx.AsyncClient:
+    """one pooled client for every provider, keeps connections warm"""
+    global _client
+    if _client is None or _client.is_closed:
+        _client = httpx.AsyncClient()
+    return _client
+
+
+async def close_http() -> None:
+    global _client
+    if _client is not None and not _client.is_closed:
+        await _client.aclose()
+    _client = None
+
 
 class ProviderError(Exception):
     """provider rejected the call. status and payload are passed back as is."""
@@ -29,12 +46,12 @@ class OpenAICompatibleAdapter:
         }
 
     async def chat(self, api_key: str, body: dict[str, Any]) -> dict[str, Any]:
-        async with httpx.AsyncClient(timeout=self.timeout) as client:
-            response = await client.post(
-                f"{self.base_url}/chat/completions",
-                headers=self._headers(api_key),
-                json={**body, "stream": False},
-            )
+        response = await http_client().post(
+            f"{self.base_url}/chat/completions",
+            headers=self._headers(api_key),
+            json={**body, "stream": False},
+            timeout=self.timeout,
+        )
         if response.status_code >= 300:
             raise ProviderError(response.status_code, _message(response), _payload(response))
         return response.json()
@@ -46,18 +63,18 @@ class OpenAICompatibleAdapter:
             "stream": True,
             "stream_options": {**(body.get("stream_options") or {}), "include_usage": True},
         }
-        async with httpx.AsyncClient(timeout=self.timeout) as client:
-            async with client.stream(
-                "POST",
-                f"{self.base_url}/chat/completions",
-                headers=self._headers(api_key),
-                json=payload,
-            ) as response:
-                if response.status_code >= 300:
-                    await response.aread()
-                    raise ProviderError(response.status_code, _message(response), _payload(response))
-                async for chunk in response.aiter_raw():
-                    yield chunk
+        async with http_client().stream(
+            "POST",
+            f"{self.base_url}/chat/completions",
+            headers=self._headers(api_key),
+            json=payload,
+            timeout=self.timeout,
+        ) as response:
+            if response.status_code >= 300:
+                await response.aread()
+                raise ProviderError(response.status_code, _message(response), _payload(response))
+            async for chunk in response.aiter_raw():
+                yield chunk
 
 
 def _payload(response: httpx.Response) -> dict | None:
