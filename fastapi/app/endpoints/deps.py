@@ -4,6 +4,7 @@ from typing import Annotated
 from fastapi import Depends, Header, HTTPException, Request, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.crypto import card_keys
 from app.core.database import get_db
 from app.core.security import VerifiedRequest, get_verified_request
 from app.core.schema import Card, UserProvider

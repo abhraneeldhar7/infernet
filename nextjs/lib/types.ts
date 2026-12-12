@@ -11,7 +11,6 @@ export type WorkspaceMemberRole = "owner" | "admin" | "member";
 export type Workspace = {
   workspace_id: string;
   name: string;
-  owner_id: string;
   created_at: string;
   updated_at: string;
 };
@@ -19,6 +18,7 @@ export type Workspace = {
 export type Provider = {
   provider_id: string;
   workspace_id: string;
+  owner_id: string;
   provider_key: string;
   name: string | null;
   encrypted_key: string;
@@ -44,17 +44,27 @@ export type Card = {
   name: string;
   model_id: string | null;
   status: CardStatus;
-  token_quota_daily: number | null;
-  token_quota_monthly: number | null;
-  max_output_tokens: number | null;
-  soft_threshold_pct: number;
-  reserved_tokens: number;
-  reserved_at: string | null;
+  key_hash: string;
+  token_limit: number | null;
+  token_limit_window: string | null;
   created_at: string;
   updated_at: string;
 };
 
+export type CreateCardResponse = {
+  card: Card;
+  api_key: string;
+};
+
+export type TokenLimitWindow = "day" | "month";
+
 export type UsageRange = "1h" | "today" | "7d" | "30d";
+
+export type CostSource = "calculated" | "unpriced";
+
+export type UsageStatus = "ok" | "error" | "aborted" | "limit_blocked";
+
+export type SystemLogEntity = "user" | "workspace" | "card" | "provider" | "model" | "price";
 
 export type UsageSummary = {
   workspace_id: string;
@@ -73,7 +83,6 @@ export type UsageSummary = {
 
 export type UsageLog = {
   usage_id: string;
-  request_id: string;
   workspace_id: string;
   card_id: string;
   provider_id: string;
@@ -89,11 +98,9 @@ export type UsageLog = {
   reasoning_tokens: number;
   cache_write_tokens: number;
   total_tokens: number;
-  price_snapshot: string | null;
   cost_usd: number;
   cost_source: string;
   latency_ms: number | null;
-  ttft_ms: number | null;
   created_at: string;
 };
 
@@ -104,6 +111,5 @@ export type SystemLog = {
   entity_type: string;
   entity_id: string;
   action: string;
-  changes: string | null;
   created_at: string;
 };
