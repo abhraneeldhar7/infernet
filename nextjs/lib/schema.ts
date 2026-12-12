@@ -40,8 +40,7 @@ export type ProviderInfo = {
   key: string;
   label: string;
   base_url: string;
-  docs: string;
-  note: string | null;
+  home_url: string;
 };
 
 export type CreateProviderInput = {
@@ -94,7 +93,7 @@ export type TokenLimitWindow = "day" | "month";
 
 export type UsageRange = "1h" | "today" | "7d" | "30d";
 
-export type CostSource = "calculated" | "unpriced";
+export type CostSource = "calculated" | "reported" | "unpriced";
 
 export type UsageStatus = "ok" | "error" | "aborted" | "limit_blocked";
 
