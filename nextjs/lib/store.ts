@@ -1,6 +1,6 @@
 import { create } from "zustand";
 
-import type { Workspace } from "@/lib/types";
+import type { Workspace } from "@/lib/schema";
 
 type WorkspaceState = {
   activeWorkspace: Workspace | null;

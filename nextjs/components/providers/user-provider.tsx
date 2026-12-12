@@ -5,7 +5,7 @@ import { createContext, useCallback, useContext, useEffect, useState } from "rea
 
 import { ENDPOINTS } from "@/lib/endpoints";
 import { userService } from "@/lib/services/user";
-import type { User } from "@/lib/types";
+import type { User } from "@/lib/schema";
 
 type UserContextValue = {
   user: User | null;

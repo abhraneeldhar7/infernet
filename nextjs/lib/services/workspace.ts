@@ -1,6 +1,6 @@
 import { apiRequest } from "@/lib/api";
 import { ENDPOINTS } from "@/lib/endpoints";
-import type { UpdateWorkspaceInput, Workspace } from "@/lib/types";
+import type { UpdateWorkspaceInput, Workspace } from "@/lib/schema";
 
 export const workspaceService = {
   list: (token: string): Promise<Workspace[]> =>

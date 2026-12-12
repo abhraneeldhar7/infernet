@@ -5,7 +5,7 @@ import type {
   Provider,
   ProviderInfo,
   UpdateProviderInput,
-} from "@/lib/types";
+} from "@/lib/schema";
 
 export const providerService = {
   catalogue: (token: string): Promise<ProviderInfo[]> =>

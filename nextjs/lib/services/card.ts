@@ -5,7 +5,7 @@ import type {
   CreateCardInput,
   CreateCardResponse,
   UpdateCardInput,
-} from "@/lib/types";
+} from "@/lib/schema";
 
 export const cardService = {
   list: (token: string, workspaceId: string): Promise<Card[]> =>

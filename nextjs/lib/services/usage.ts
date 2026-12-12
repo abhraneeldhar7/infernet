@@ -1,6 +1,6 @@
 import { apiRequest } from "@/lib/api";
 import { ENDPOINTS } from "@/lib/endpoints";
-import type { UsageLog, UsageRange, UsageSummary } from "@/lib/types";
+import type { UsageLog, UsageRange, UsageSummary } from "@/lib/schema";
 
 export type UsageFilters = {
   workspaceId: string;

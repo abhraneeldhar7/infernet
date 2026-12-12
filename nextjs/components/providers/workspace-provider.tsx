@@ -5,7 +5,7 @@ import { createContext, useCallback, useContext, useEffect, useState } from "rea
 
 import { workspaceService } from "@/lib/services/workspace";
 import { useWorkspaceStore } from "@/lib/store";
-import type { Workspace } from "@/lib/types";
+import type { Workspace } from "@/lib/schema";
 
 type WorkspaceContextValue = {
   activeWorkspace: Workspace | null;

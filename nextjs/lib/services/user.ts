@@ -1,6 +1,6 @@
 import { apiRequest } from "@/lib/api";
 import { ENDPOINTS } from "@/lib/endpoints";
-import type { UpdateUserInput, User } from "@/lib/types";
+import type { UpdateUserInput, User } from "@/lib/schema";
 
 export const userService = {
   me: (token: string): Promise<User> => apiRequest<User>(ENDPOINTS.user.me(), token),
