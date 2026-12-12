@@ -77,6 +77,10 @@ class WorkspaceService:
         await self.sync_claim(db, user_id)
         return member
 
+    async def remove_member(self, db: AsyncSession, workspace_id: uuid.UUID, user_id: uuid.UUID) -> None:
+        await workspace_member_repository.delete(db, workspace_id=workspace_id, user_id=user_id)
+        await self.sync_claim(db, user_id)
+
     async def sync_claim(self, db: AsyncSession, user_id: uuid.UUID) -> None:
         user = await user_repository.get(db, user_id=user_id)
         if user is None:
