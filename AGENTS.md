@@ -6,3 +6,4 @@
 6. Use agent harness memory for short term changes. Use git for long term history. Don't commit, push without permission, only use git to read. When allowed to commit, make sure to write conventional commit in proper stages.
 7. Output should be clean proper structured code, non-slop, not complicated.
 8. When asked, explanation should be in simple terms and full detail.
+9. Never run my locally saved scripts without permission.
