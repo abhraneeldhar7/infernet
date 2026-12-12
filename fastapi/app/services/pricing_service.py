@@ -81,11 +81,11 @@ class PricingService:
             {
                 "provider_key": provider_key,
                 "model_id": model_id,
-                "input_per_1m": row.get("input_per_1m", 0),
-                "output_per_1m": row.get("output_per_1m", 0),
-                "cached_input_per_1m": row.get("cached_input_per_1m", 0),
-                "cache_write_per_1m": row.get("cache_write_per_1m", 0),
-                "reasoning_per_1m": row.get("reasoning_per_1m"),
+                "input_per_1m": row["input_per_1m"],
+                "output_per_1m": row["output_per_1m"],
+                "cached_input_per_1m": row["cached_input_per_1m"],
+                "cache_write_per_1m": row["cache_write_per_1m"],
+                "reasoning_per_1m": row["reasoning_per_1m"],
                 "last_synced_at": now,
             }
             for model_id, row in unique.items()
