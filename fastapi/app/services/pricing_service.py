@@ -168,24 +168,6 @@ class PricingService:
             await db.execute(statement)
         return len(payloads)
 
-    async def tokens_for_budget(self, price: ModelPrice, usd: float) -> int:
-        """convert a usd amount into a token quota.
-
-        a card counts its limit in tokens, so the usd a user types is turned
-        into tokens once, here. the split assumes a request is mostly output
-        on the expensive side, so half the money is allotted to output.
-        """
-        input_rate = _decimal(price.input_per_1m)
-        output_rate = _decimal(price.output_per_1m)
-        if output_rate <= 0 and input_rate <= 0:
-            return 0
-
-        budget = Decimal(str(usd))
-        per_token_blend = (input_rate + output_rate) / Decimal(2) / _TOKENS_PER_MILLION
-        if per_token_blend <= 0:
-            return 0
-        return int(budget / per_token_blend)
-
 
 def _priced(row: ModelPrice) -> bool:
     return any(

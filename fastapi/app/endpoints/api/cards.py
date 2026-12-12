@@ -45,10 +45,7 @@ async def read_card(card_id: uuid.UUID, auth: Auth, db: Session) -> Card:
 async def update_card(card_id: uuid.UUID, payload: Card, auth: Auth, db: Session) -> Card:
     card = await card_service.get(db, card_id)
     require_access(auth, str(card.workspace_id), "edit-card")
-    provider = await provider_service.get(db, card.provider_id)
-    if provider is None:
-        raise NotFound("provider not found")
-    return await card_service.update(db, card, payload, provider)
+    return await card_service.update(db, card, payload)
 
 
 @router.delete("/{card_id}", status_code=status.HTTP_204_NO_CONTENT)
