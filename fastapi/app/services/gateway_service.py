@@ -1,7 +1,6 @@
 import json
 import logging
 import time
-import uuid
 from collections.abc import AsyncIterator
 from decimal import Decimal
 
@@ -25,10 +24,6 @@ _EMPTY_USAGE = {
     "cache_write_tokens": 0,
     "total_tokens": 0,
 }
-
-
-def new_request_id() -> str:
-    return f"req_{uuid.uuid4().hex[:24]}"
 
 
 def _adapter(provider: UserProvider) -> OpenAICompatibleAdapter:
@@ -60,7 +55,6 @@ async def complete(
     provider: UserProvider,
     body: dict,
     model_id: str,
-    request_id: str,
     price: ModelPrice | None,
 ) -> dict:
     """non streaming call. the caller has already reserved the estimate."""
@@ -72,17 +66,17 @@ async def complete(
     try:
         result = await adapter.chat(api_key, _locked_body(body, model_id))
     except ProviderError as exc:
-        await _record(db, card, provider, model_id, request_id, _EMPTY_USAGE, price,
+        await _record(db, card, provider, model_id, _EMPTY_USAGE, price,
                       status=UsageStatus.ERROR, http_status=exc.status, error_code="provider_error",
                       latency_ms=_elapsed(started), created_at=started_at)
         raise
     except Exception:
-        await _record(db, card, provider, model_id, request_id, _EMPTY_USAGE, price,
+        await _record(db, card, provider, model_id, _EMPTY_USAGE, price,
                       status=UsageStatus.ERROR, http_status=502, error_code="provider_unreachable",
                       latency_ms=_elapsed(started), created_at=started_at)
         raise
 
-    await _record(db, card, provider, model_id, request_id, normalize_usage(result), price,
+    await _record(db, card, provider, model_id, normalize_usage(result), price,
                   status=UsageStatus.OK, http_status=200, finish_reason=_finish_reason(result),
                   latency_ms=_elapsed(started), created_at=started_at)
     return result
@@ -94,7 +88,6 @@ async def stream(
     provider: UserProvider,
     body: dict,
     model_id: str,
-    request_id: str,
     price: ModelPrice | None,
 ) -> AsyncIterator[bytes]:
     """re-emits the provider stream unchanged and settles when it ends.
@@ -114,13 +107,11 @@ async def stream(
     error_code = None
     finish_reason = None
     started_streaming = False
-    ttft_ms: int | None = None
 
     try:
         async for chunk in adapter.stream(api_key, _locked_body(body, model_id)):
             if not started_streaming:
                 started_streaming = True
-                ttft_ms = _elapsed(started)
             found, text, reason = _inspect_frame(chunk)
             if found:
                 tokens = found
@@ -150,11 +141,10 @@ async def stream(
                 "output_tokens": completion,
                 "total_tokens": prompt + completion,
             }
-        await _record(db, card, provider, model_id, request_id, final, price,
+        await _record(db, card, provider, model_id, final, price,
                       status=status, http_status=200, error_code=error_code,
                       finish_reason=finish_reason, streamed=True,
-                      latency_ms=_elapsed(started), ttft_ms=ttft_ms,
-                      created_at=started_at)
+                      latency_ms=_elapsed(started), created_at=started_at)
 
 
 async def _record(
@@ -162,7 +152,6 @@ async def _record(
     card: Card,
     provider: UserProvider,
     model_id: str,
-    request_id: str,
     tokens: dict[str, int],
     price: ModelPrice | None,
     **kwargs,
@@ -176,29 +165,26 @@ async def _record(
     try:
         await usage_service.record(
             db,
-            request_id=request_id,
             workspace_id=card.workspace_id,
             card_id=card.card_id,
             provider_id=provider.provider_id,
             model_id=model_id,
             tokens=tokens,
             cost_usd=cost,
-            price_snapshot=public_price(price) if price else None,
             cost_source=source,
             **kwargs,
         )
         await db.commit()
     except Exception:  # noqa: BLE001, the answer already went out
         await db.rollback()
-        logger.exception("usage row failed for request %s", request_id)
+        logger.exception("usage row failed")
 
 
-async def blocked(db, card: Card, provider: UserProvider, model_id: str, request_id: str, reason: str) -> None:
+async def blocked(db, card: Card, provider: UserProvider, model_id: str, reason: str) -> None:
     """a request refused before the provider was called still gets a row"""
     try:
         await usage_service.record(
             db,
-            request_id=request_id,
             workspace_id=card.workspace_id,
             card_id=card.card_id,
             provider_id=provider.provider_id,
@@ -213,7 +199,7 @@ async def blocked(db, card: Card, provider: UserProvider, model_id: str, request
         await db.commit()
     except Exception:  # noqa: BLE001
         await db.rollback()
-        logger.exception("blocked row failed for request %s", request_id)
+        logger.exception("blocked row failed")
 
 
 def _elapsed(started: float) -> int:

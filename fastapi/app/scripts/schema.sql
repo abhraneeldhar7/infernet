@@ -52,7 +52,7 @@ CREATE TABLE IF NOT EXISTS cards (
     card_id             uuid         PRIMARY KEY,
     workspace_id        uuid         NOT NULL REFERENCES workspaces (workspace_id) ON DELETE CASCADE,
     owner_id            uuid         NOT NULL REFERENCES users (user_id) ON DELETE CASCADE,
-    provider_id         uuid         NOT NULL REFERENCES user_providers (provider_id) ON DELETE CASCADE,
+    provider_id         uuid         NOT NULL REFERENCES user_providers (provider_id),
     name                varchar(80)  NOT NULL,
     model_id            varchar(200),
     status              varchar(16)  NOT NULL,
@@ -77,7 +77,6 @@ CREATE TABLE IF NOT EXISTS model_prices (
 
 CREATE TABLE IF NOT EXISTS usage_logs (
     usage_id            uuid          PRIMARY KEY,
-    request_id          varchar(80)   NOT NULL UNIQUE,
     workspace_id        uuid          NOT NULL REFERENCES workspaces (workspace_id) ON DELETE CASCADE,
     card_id             uuid          NOT NULL REFERENCES cards (card_id) ON DELETE CASCADE,
     provider_id         uuid          NOT NULL REFERENCES user_providers (provider_id) ON DELETE CASCADE,
@@ -93,11 +92,9 @@ CREATE TABLE IF NOT EXISTS usage_logs (
     reasoning_tokens    bigint        NOT NULL,
     cache_write_tokens  bigint        NOT NULL,
     total_tokens        bigint        NOT NULL,
-    price_snapshot      text,
     cost_usd            numeric(18,8) NOT NULL,
     cost_source         varchar(16)   NOT NULL,
     latency_ms          integer,
-    ttft_ms             integer,
     created_at          timestamptz   NOT NULL
 );
 
@@ -108,6 +105,17 @@ CREATE TABLE IF NOT EXISTS system_logs (
     entity_type  varchar(40) NOT NULL,
     entity_id    uuid        NOT NULL,
     action       varchar(40) NOT NULL,
-    changes      text,
     created_at   timestamptz NOT NULL
 );
+
+CREATE INDEX IF NOT EXISTS idx_user_providers_workspace_id ON user_providers (workspace_id);
+CREATE INDEX IF NOT EXISTS idx_user_providers_owner_id ON user_providers (owner_id);
+CREATE INDEX IF NOT EXISTS idx_cards_workspace_id ON cards (workspace_id);
+CREATE INDEX IF NOT EXISTS idx_cards_provider_id ON cards (provider_id);
+CREATE INDEX IF NOT EXISTS idx_usage_logs_workspace_id ON usage_logs (workspace_id);
+CREATE INDEX IF NOT EXISTS idx_usage_logs_card_id ON usage_logs (card_id);
+CREATE INDEX IF NOT EXISTS idx_usage_logs_model_id ON usage_logs (model_id);
+CREATE INDEX IF NOT EXISTS idx_usage_logs_created_at ON usage_logs (created_at);
+CREATE INDEX IF NOT EXISTS idx_system_logs_workspace_id ON system_logs (workspace_id);
+CREATE INDEX IF NOT EXISTS idx_system_logs_entity_type ON system_logs (entity_type);
+CREATE INDEX IF NOT EXISTS idx_system_logs_entity_id ON system_logs (entity_id);

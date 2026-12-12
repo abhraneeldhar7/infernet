@@ -59,19 +59,18 @@ async def chat_completions(
         return _error(400, f"this card pins no model and {provider_key} lists none, send a model", "model_required")
 
     price = await pricing_service.resolve_price(db, model_id, provider_key)
-    request_id = gateway_service.new_request_id()
 
     if payload.get("stream"):
         return StreamingResponse(
             gateway_service.stream(
-                db, caller.card, caller.provider, payload, model_id, request_id, price
+                db, caller.card, caller.provider, payload, model_id, price
             ),
             media_type="text/event-stream",
             headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
         )
 
     try:
-        result = await gateway_service.complete(db, caller.card, caller.provider, payload, model_id, request_id, price)
+        result = await gateway_service.complete(db, caller.card, caller.provider, payload, model_id, price)
     except ProviderError as exc:
         return _error(exc.status, exc.message, "provider_error", "provider_error")
     except Exception:  # noqa: BLE001, never leak a traceback to an app

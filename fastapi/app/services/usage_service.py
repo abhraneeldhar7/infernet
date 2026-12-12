@@ -37,12 +37,6 @@ def range_start(name: str, now: datetime | None = None) -> datetime:
     return now - window
 
 
-def _json(value: Any) -> str | None:
-    if value is None:
-        return None
-    return value if isinstance(value, str) else json.dumps(value, default=str)
-
-
 def _money(value: Decimal | None) -> str:
     return str(value if value is not None else Decimal("0"))
 
@@ -67,14 +61,12 @@ class UsageService:
         self,
         db: AsyncSession,
         *,
-        request_id: str,
         workspace_id: uuid.UUID,
         card_id: uuid.UUID,
         provider_id: uuid.UUID,
         model_id: str,
         tokens: dict[str, int],
         cost_usd: Decimal,
-        price_snapshot: dict | None = None,
         cost_source: CostSource = CostSource.CALCULATED,
         status: UsageStatus = UsageStatus.OK,
         http_status: int | None = None,
@@ -82,13 +74,11 @@ class UsageService:
         finish_reason: str | None = None,
         streamed: bool = False,
         latency_ms: int | None = None,
-        ttft_ms: int | None = None,
         created_at: datetime | None = None,
     ) -> UsageLog:
         return await usage_log_repository.create(
             db,
             UsageLog(
-                request_id=request_id,
                 workspace_id=workspace_id,
                 card_id=card_id,
                 provider_id=provider_id,
@@ -104,11 +94,9 @@ class UsageService:
                 reasoning_tokens=tokens.get("reasoning_tokens", 0),
                 cache_write_tokens=tokens.get("cache_write_tokens", 0),
                 total_tokens=tokens.get("total_tokens", 0),
-                price_snapshot=_json(price_snapshot),
                 cost_usd=float(cost_usd),
                 cost_source=cost_source,
                 latency_ms=latency_ms,
-                ttft_ms=ttft_ms,
                 created_at=created_at or utcnow(),
             ),
         )

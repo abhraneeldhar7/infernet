@@ -105,7 +105,7 @@ class Card(SQLModel, table=True):
     )
     owner_id: uuid.UUID = Field(sa_column=Column(UUID(as_uuid=True), ForeignKey("users.user_id", ondelete="CASCADE")))
     provider_id: uuid.UUID = Field(
-        sa_column=Column(UUID(as_uuid=True), ForeignKey("user_providers.provider_id", ondelete="CASCADE"), index=True)
+        sa_column=Column(UUID(as_uuid=True), ForeignKey("user_providers.provider_id"), index=True)
     )
     name: str = Field(sa_column=Column(String(80)))
     model_id: str | None = Field(default=None, sa_column=Column(String(200)))
@@ -146,7 +146,6 @@ class UsageLog(SQLModel, table=True):
     __tablename__ = "usage_logs"
 
     usage_id: uuid.UUID = Field(default_factory=uuid.uuid4, sa_column=Column(UUID(as_uuid=True), primary_key=True))
-    request_id: str = Field(sa_column=Column(String(80), unique=True))
     workspace_id: uuid.UUID = Field(
         sa_column=Column(UUID(as_uuid=True), ForeignKey("workspaces.workspace_id", ondelete="CASCADE"), index=True)
     )
@@ -168,14 +167,21 @@ class UsageLog(SQLModel, table=True):
     reasoning_tokens: int = Field(default=0, sa_column=Column(BigInteger))
     cache_write_tokens: int = Field(default=0, sa_column=Column(BigInteger))
     total_tokens: int = Field(default=0, sa_column=Column(BigInteger))
-    price_snapshot: str | None = Field(default=None, sa_column=Column(Text))
     cost_usd: float = Field(default=0, sa_column=Column(Numeric(18, 8)))
     cost_source: CostSource = Field(default=CostSource.CALCULATED, sa_column=Column(String(16)))
     latency_ms: int | None = None
-    ttft_ms: int | None = None
     created_at: datetime = Field(
         default_factory=utcnow, sa_column=Column(DateTime(timezone=True), index=True, nullable=False)
     )
+
+
+class SystemLogEntity(StrEnum):
+    USER = "user"
+    WORKSPACE = "workspace"
+    CARD = "card"
+    PROVIDER = "provider"
+    MODEL = "model"
+    PRICE = "price"
 
 
 class SystemLog(SQLModel, table=True):
@@ -191,8 +197,7 @@ class SystemLog(SQLModel, table=True):
             UUID(as_uuid=True), ForeignKey("users.user_id", ondelete="SET NULL"), nullable=True
         ),
     )
-    entity_type: str = Field(sa_column=Column(String(40), index=True))
+    entity_type: SystemLogEntity = Field(sa_column=Column(String(40), index=True))
     entity_id: uuid.UUID = Field(sa_column=Column(UUID(as_uuid=True), index=True))
     action: str = Field(sa_column=Column(String(40)))
-    changes: str | None = Field(default=None, sa_column=Column(Text))
     created_at: datetime = Field(default_factory=utcnow, sa_column=Column(DateTime(timezone=True)))
