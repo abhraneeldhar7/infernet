@@ -4,7 +4,7 @@ import { clerkMiddleware, createRouteMatcher } from "@clerk/nextjs/server";
  * route protection. this is an optimistic check, fastapi verifies the token
  * again on every request. Next 16 names this file proxy.ts.
  */
-const isProtectedRoute = createRouteMatcher(["/workspace(.*)", "/settings(.*)"]);
+const isProtectedRoute = createRouteMatcher(["/dashboard(.*)"]);
 
 export default clerkMiddleware(async (auth, request) => {
   if (isProtectedRoute(request)) {

@@ -9,15 +9,15 @@ export default function SSOCallbackPage() {
 
   useEffect(() => {
     // clerk renders the handler itself, this only covers a stale navigation
-    const timeout = window.setTimeout(() => router.replace("/workspace"), 15000);
+    const timeout = window.setTimeout(() => router.replace("/dashboard"), 15000);
     return () => window.clearTimeout(timeout);
   }, [router]);
 
   return (
     <div className="flex min-h-[100svh] items-center justify-center">
       <AuthenticateWithRedirectCallback
-        signInForceRedirectUrl="/workspace"
-        signUpForceRedirectUrl="/workspace"
+        signInForceRedirectUrl="/dashboard"
+        signUpForceRedirectUrl="/dashboard"
       />
     </div>
   );

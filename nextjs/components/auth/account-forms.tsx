@@ -8,7 +8,7 @@ import { Input } from "@/components/ui/input";
 import { InputOTP, InputOTPGroup, InputOTPSlot } from "@/components/ui/input-otp";
 import { Field, FieldGroup, FieldLabel } from "@/components/ui/field";
 
-const AFTER_AUTH = "/workspace";
+const AFTER_AUTH = "/dashboard";
 
 function clerkMessage(err: unknown): string | null {
   const errors = (err as { errors?: Array<{ message?: string }> })?.errors;

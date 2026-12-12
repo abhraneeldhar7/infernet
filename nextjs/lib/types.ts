@@ -6,6 +6,12 @@ export type User = {
   created_at: string;
 };
 
+export type UpdateUserInput = {
+  clerk_user_id: string;
+  email: string;
+  name?: string | null;
+};
+
 export type WorkspaceMemberRole = "owner" | "admin" | "member";
 
 export type Workspace = {
@@ -13,6 +19,10 @@ export type Workspace = {
   name: string;
   created_at: string;
   updated_at: string;
+};
+
+export type UpdateWorkspaceInput = {
+  name: string;
 };
 
 export type Provider = {
@@ -34,6 +44,16 @@ export type ProviderInfo = {
   note: string | null;
 };
 
+export type CreateProviderInput = {
+  workspace_id: string;
+  owner_id: string;
+  provider_key: string;
+  encrypted_key: string;
+  name?: string | null;
+};
+
+export type UpdateProviderInput = CreateProviderInput;
+
 export type CardStatus = "active" | "paused";
 
 export type Card = {
@@ -46,7 +66,7 @@ export type Card = {
   status: CardStatus;
   key_hash: string;
   token_limit: number | null;
-  token_limit_window: string | null;
+  token_limit_window: TokenLimitWindow | null;
   created_at: string;
   updated_at: string;
 };
@@ -55,6 +75,20 @@ export type CreateCardResponse = {
   card: Card;
   api_key: string;
 };
+
+export type CreateCardInput = {
+  workspace_id: string;
+  owner_id: string;
+  provider_id: string;
+  name: string;
+  key_hash: string;
+  model_id?: string | null;
+  status?: CardStatus;
+  token_limit?: number | null;
+  token_limit_window?: TokenLimitWindow | null;
+};
+
+export type UpdateCardInput = CreateCardInput;
 
 export type TokenLimitWindow = "day" | "month";
 
@@ -70,7 +104,7 @@ export type UsageSummary = {
   workspace_id: string;
   card_id: string | null;
   provider_id: string | null;
-  range: string;
+  range: UsageRange;
   since: string;
   cost_usd: string;
   total_tokens: number;
@@ -87,7 +121,7 @@ export type UsageLog = {
   card_id: string;
   provider_id: string;
   model_id: string;
-  status: string;
+  status: UsageStatus;
   http_status: number | null;
   error_code: string | null;
   finish_reason: string | null;
@@ -99,7 +133,7 @@ export type UsageLog = {
   cache_write_tokens: number;
   total_tokens: number;
   cost_usd: number;
-  cost_source: string;
+  cost_source: CostSource;
   latency_ms: number | null;
   created_at: string;
 };
@@ -108,7 +142,7 @@ export type SystemLog = {
   log_id: string;
   workspace_id: string;
   actor_id: string | null;
-  entity_type: string;
+  entity_type: SystemLogEntity;
   entity_id: string;
   action: string;
   created_at: string;

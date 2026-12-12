@@ -1,12 +1,12 @@
 import { apiRequest } from "@/lib/api";
 import { ENDPOINTS } from "@/lib/endpoints";
-import type { UsageLog, UsageSummary } from "@/lib/types";
+import type { UsageLog, UsageRange, UsageSummary } from "@/lib/types";
 
 export type UsageFilters = {
   workspaceId: string;
   cardId?: string;
   providerId?: string;
-  range?: string;
+  range?: UsageRange;
 };
 
 function params(filters: UsageFilters): Record<string, string> {

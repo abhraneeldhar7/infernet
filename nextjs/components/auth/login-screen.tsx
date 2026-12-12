@@ -50,7 +50,7 @@ export function LoginScreen() {
       await clerk.client.signIn.authenticateWithRedirect({
         strategy,
         redirectUrl: "/sso",
-        redirectUrlComplete: "/workspace",
+        redirectUrlComplete: "/dashboard",
       });
     } catch (err) {
       toast.error(firstClerkError(err) ?? "Failed to start sign in");

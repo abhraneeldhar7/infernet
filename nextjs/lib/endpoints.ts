@@ -27,20 +27,22 @@ export const ENDPOINTS = {
   ping: () => build("/ping"),
   user: {
     me: () => build("/api/users/me"),
+    update: () => build("/api/users/me"),
   },
   workspace: {
     list: () => build("/api/workspaces/list-available"),
     get: (workspaceId: string) => build("/api/workspaces/:workspaceId", { workspaceId }),
+    update: (workspaceId: string) => build("/api/workspaces/:workspaceId", { workspaceId }),
   },
   provider: {
-    list: (workspaceId?: string) => build("/api/providers", { workspaceId }),
-    create: (workspaceId: string) => build("/api/providers", { workspaceId }),
+    list: (workspaceId?: string) => build("/api/providers/", { workspace_id: workspaceId }),
+    create: (workspaceId: string) => build("/api/providers", { workspace_id: workspaceId }),
     get: (providerId: string) => build("/api/providers/:providerId", { providerId }),
     models: (providerId: string) => build("/api/providers/:providerId/models", { providerId }),
   },
   card: {
-    list: (workspaceId: string) => build("/api/cards", { workspaceId }),
-    create: (workspaceId: string) => build("/api/cards", { workspaceId }),
+    list: (workspaceId: string) => build("/api/cards", { workspace_id: workspaceId }),
+    create: (workspaceId: string) => build("/api/cards", { workspace_id: workspaceId }),
     get: (cardId: string) => build("/api/cards/:cardId", { cardId }),
   },
   usage: {

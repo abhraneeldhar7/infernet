@@ -1,4 +1,4 @@
-import { apiRequest } from "@/lib/api";
+import { apiKeyRequest } from "@/lib/api";
 import { ENDPOINTS } from "@/lib/endpoints";
 
 export type GatewayModel = {
@@ -8,10 +8,16 @@ export type GatewayModel = {
   owned_by: string;
 };
 
-export const gatewayService = {
-  models: (apiKey: string): Promise<GatewayModel[]> =>
-    apiRequest<GatewayModel[]>(ENDPOINTS.gateway.models(), apiKey),
+export type GatewayModelsResponse = {
+  object: string;
+  data: GatewayModel[];
+};
 
+export const gatewayService = {
+  models: (apiKey: string): Promise<GatewayModelsResponse> =>
+    apiKeyRequest<GatewayModelsResponse>(ENDPOINTS.gateway.models(), apiKey),
+
+  // non streaming calls only, stream true returns server sent events
   chat: (apiKey: string, body: Record<string, unknown>): Promise<unknown> =>
-    apiRequest<unknown>(ENDPOINTS.gateway.chatCompletions(), apiKey, "POST", body),
+    apiKeyRequest<unknown>(ENDPOINTS.gateway.chatCompletions(), apiKey, "POST", body),
 };
