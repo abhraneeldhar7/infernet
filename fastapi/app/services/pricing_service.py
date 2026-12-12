@@ -7,7 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.schema import ModelPrice
 from utils.helpers import chunks, utcnow
 
-_TOKENS_PER_MILLION = Decimal(1_000_000)
+_TOKENS_PER_MILLION = Decimal(1000000)
 _ZERO = Decimal("0")
 
 

@@ -14,7 +14,7 @@ OUTPUT_DIR = Path(__file__).resolve().parent / "output"
 
 def _per_million(value) -> float:
     try:
-        return float(value or 0) * 1_000_000
+        return float(value or 0) * 1000000
     except (TypeError, ValueError):
         return 0.0
 

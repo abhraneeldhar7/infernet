@@ -1,4 +1,3 @@
-import json
 import uuid
 from datetime import datetime, timedelta
 from decimal import Decimal
@@ -100,39 +99,7 @@ class UsageService:
             ),
         )
 
-    async def summary(
-        self,
-        db: AsyncSession,
-        workspace_id: uuid.UUID,
-        range_name: str,
-        card_id: uuid.UUID | None = None,
-        provider_id: uuid.UUID | None = None,
-    ) -> dict:
-        since = range_start(range_name)
-        statement = (
-            select(
-                func.coalesce(func.sum(UsageLog.cost_usd), 0),
-                func.coalesce(func.sum(UsageLog.total_tokens), 0),
-                func.coalesce(func.sum(UsageLog.input_tokens), 0),
-                func.coalesce(func.sum(UsageLog.output_tokens), 0),
-                func.coalesce(func.sum(UsageLog.cached_input_tokens), 0),
-                func.coalesce(func.sum(UsageLog.reasoning_tokens), 0),
-                func.count(),
-            )
-            .where(*_filters(workspace_id, since, card_id, provider_id))
-        )
-        row = (await db.execute(statement)).one()
-        return {
-            "range": range_name,
-            "since": since,
-            "cost_usd": _money(row[0]),
-            "total_tokens": int(row[1] or 0),
-            "input_tokens": int(row[2] or 0),
-            "output_tokens": int(row[3] or 0),
-            "cached_input_tokens": int(row[4] or 0),
-            "reasoning_tokens": int(row[5] or 0),
-            "requests": int(row[6] or 0),
-        }
+    # a summary function/summary endpoint that powers the dashboard
 
     async def logs(
         self,
