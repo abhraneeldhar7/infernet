@@ -122,7 +122,5 @@ async def _sync_prices_local() -> dict[str, int]:
 
     (OUTPUT_DIR / "prices.md").write_text("\n".join(lines))
     print(f"wrote {OUTPUT_DIR / 'prices.md'}")
-    for provider_key, rows in grouped.items():
-        print(f"  {provider_key}: {len(rows)} models")
 
     return {k: len(v) for k, v in grouped.items()}

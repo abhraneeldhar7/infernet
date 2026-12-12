@@ -1,8 +1,11 @@
 import hmac
+from functools import lru_cache
 from hashlib import sha256
 from secrets import token_hex
 
 from cryptography.fernet import Fernet, InvalidToken, MultiFernet
+
+from app.core.config import get_settings
 
 
 class UnreadableSecret(Exception):
@@ -43,3 +46,13 @@ class CardKeyHasher:
 
     def hash(self, raw_key: str) -> str:
         return hmac.new(self._key, raw_key.encode(), sha256).hexdigest()
+
+
+@lru_cache
+def cipher() -> SecretCipher:
+    return SecretCipher(get_settings().APP_ENCRYPTION_KEY)
+
+
+@lru_cache
+def card_keys() -> CardKeyHasher:
+    return CardKeyHasher(get_settings().CARD_KEY_SECRET)

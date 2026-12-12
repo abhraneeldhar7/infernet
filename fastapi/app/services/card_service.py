@@ -1,7 +1,7 @@
 import uuid
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.secrets import card_keys
+from app.core.crypto import card_keys
 from utils.helpers import utcnow
 from app.core.schema import Card, CardStatus, UserProvider
 from app.repositories.base import card_repository

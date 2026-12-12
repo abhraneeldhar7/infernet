@@ -80,6 +80,8 @@ async def _sync_models_local() -> list[Result]:
                 for rec in records:
                     if not rec.get("context_window") or not rec.get("max_output_tokens"):
                         lit = litellm_lookup.get(rec["model_id"], {})
+                        if not lit:
+                            lit = litellm_lookup.get(rec["model_id"].rsplit("/", 1)[-1], {})
                         if not rec.get("context_window") and lit.get("context_window"):
                             rec["context_window"] = lit["context_window"]
                         if not rec.get("max_output_tokens") and lit.get("max_output_tokens"):
@@ -122,11 +124,6 @@ async def _sync_models_local() -> list[Result]:
 
     (OUTPUT_DIR / "models.md").write_text("\n".join(lines))
     print(f"wrote {OUTPUT_DIR / 'models.md'}")
-    for r in results:
-        if r.error:
-            print(f"  {r.provider_key}: ERROR - {r.error}")
-        else:
-            print(f"  {r.provider_key}: {r.models} models")
 
     return results
 

@@ -4,7 +4,7 @@ import time
 from collections.abc import AsyncIterator
 from decimal import Decimal
 
-from app.core.secrets import cipher
+from app.core.crypto import cipher
 from utils.helpers import utcnow
 from app.core.schema import Card, CostSource, ModelPrice, UsageStatus, UserProvider
 from app.providers.openai_compatible import OpenAICompatibleAdapter, ProviderError, sse_error_frame

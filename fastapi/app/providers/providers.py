@@ -158,6 +158,15 @@ PROVIDERS: dict[str, Provider] = {
             default_model="openai/gpt-4o-mini",
             models_url="https://ai-gateway.vercel.sh/v1/models",
         ),
+        Provider(
+            key="nvidia",
+            label="NVIDIA",
+            base_url="https://integrate.api.nvidia.com/v1",
+            docs="https://docs.nvidia.com/nim/large-language-models/reference/api-reference",
+            note="NVIDIA NIM inference microservices (OpenAI-compatible)",
+            default_model="nemotron-3-super-120b-a12b",
+            price_prefixes=("nemotron", "nvidia"),
+        ),
     )
 }
 
