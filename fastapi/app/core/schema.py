@@ -91,6 +91,11 @@ class CardStatus(StrEnum):
     PAUSED = "paused"
 
 
+class TokenLimitWindow(StrEnum):
+    DAY = "day"
+    MONTH = "month"
+
+
 class Card(SQLModel, table=True):
     __tablename__ = "cards"
 
@@ -106,12 +111,8 @@ class Card(SQLModel, table=True):
     model_id: str | None = Field(default=None, sa_column=Column(String(200)))
     status: CardStatus = Field(default=CardStatus.ACTIVE, sa_column=Column(String(16)))
     key_hash: str = Field(sa_column=Column(String(128), unique=True))
-    token_quota_daily: int | None = Field(default=None, sa_column=Column(BigInteger))
-    token_quota_monthly: int | None = Field(default=None, sa_column=Column(BigInteger))
-    max_output_tokens: int | None = Field(default=None, sa_column=Column(BigInteger))
-    soft_threshold_pct: int = Field(default=80)
-    reserved_tokens: int = Field(default=0, sa_column=Column(BigInteger))
-    reserved_at: datetime | None = Field(default=None, sa_column=Column(DateTime(timezone=True)))
+    token_limit: int | None = Field(default=None, sa_column=Column(BigInteger))
+    token_limit_window: TokenLimitWindow | None = Field(default=None, sa_column=Column(String(16)))
     created_at: datetime = Field(default_factory=utcnow, sa_column=Column(DateTime(timezone=True)))
     updated_at: datetime = Field(default_factory=utcnow, sa_column=Column(DateTime(timezone=True)))
 
@@ -121,15 +122,11 @@ class ModelPrice(SQLModel, table=True):
 
     provider_key: str = Field(sa_column=Column(String(40), primary_key=True))
     model_id: str = Field(sa_column=Column(String(200), primary_key=True))
-    match_key: str = Field(sa_column=Column(String(200), index=True))
     input_per_1m: float = Field(default=0, sa_column=Column(Numeric(18, 8)))
     output_per_1m: float = Field(default=0, sa_column=Column(Numeric(18, 8)))
     cached_input_per_1m: float = Field(default=0, sa_column=Column(Numeric(18, 8)))
     cache_write_per_1m: float = Field(default=0, sa_column=Column(Numeric(18, 8)))
     reasoning_per_1m: float | None = Field(default=None, sa_column=Column(Numeric(18, 8)))
-    context_window: int | None = Field(default=None, sa_column=Column(BigInteger))
-    max_output_tokens: int | None = Field(default=None, sa_column=Column(BigInteger))
-    source: str = Field(default="litellm", sa_column=Column(String(40)))
     last_synced_at: datetime = Field(default_factory=utcnow, sa_column=Column(DateTime(timezone=True)))
 
 

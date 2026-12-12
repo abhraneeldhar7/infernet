@@ -3,7 +3,7 @@ from pathlib import Path
 
 from app.core.database import AsyncSessionLocal, dispose_engine
 from app.providers.providers import provider_for_model
-from app.services.pricing_service import match_key, pricing_service
+from app.services.pricing_service import pricing_service
 from utils.helpers import utcnow
 
 SOURCE_URL = "https://raw.githubusercontent.com/BerriAI/litellm/main/model_prices_and_context_window.json"
@@ -52,9 +52,6 @@ def parse_entry(key: str, entry: dict) -> tuple[str, dict] | None:
             if entry.get("output_cost_per_reasoning_token")
             else None
         ),
-        "context_window": entry.get("max_input_tokens"),
-        "max_output_tokens": entry.get("max_output_tokens"),
-        "source": "litellm",
     }
 
 
@@ -111,14 +108,14 @@ async def _sync_prices_local() -> dict[str, int]:
         lines.append(f"## {provider_key} ({len(models)} models)")
         lines.append("")
         lines.append(
-            "| provider_key | model_id | match_key | input_per_1m | output_per_1m | cached_input_per_1m | cache_write_per_1m | reasoning_per_1m | context_window | max_output_tokens | source | last_synced_at |"
+            "| provider_key | model_id | input_per_1m | output_per_1m | cached_input_per_1m | cache_write_per_1m | reasoning_per_1m | last_synced_at |"
         )
         lines.append(
-            "|---|---|---|---|---|---|---|---|---|---|---|---|"
+            "|---|---|---|---|---|---|---|---|"
         )
         for r in models:
             lines.append(
-                f"| {provider_key} | {r['model_id']} | {match_key(r['model_id'])} | {_money(r['input_per_1m'])} | {_money(r['output_per_1m'])} | {_money(r['cached_input_per_1m'])} | {_money(r['cache_write_per_1m'])} | {_money(r['reasoning_per_1m'])} | {r['context_window'] or '-'} | {r['max_output_tokens'] or '-'} | {r['source']} | {now} |"
+                f"| {provider_key} | {r['model_id']} | {_money(r['input_per_1m'])} | {_money(r['output_per_1m'])} | {_money(r['cached_input_per_1m'])} | {_money(r['cache_write_per_1m'])} | {_money(r['reasoning_per_1m'])} | {now} |"
             )
         lines.append("")
     lines.append(f"Total: {total} model prices")

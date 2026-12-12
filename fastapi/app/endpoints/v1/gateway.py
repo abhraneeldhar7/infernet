@@ -8,10 +8,8 @@ from app.core.database import AsyncSessionLocal, get_db
 from app.providers.openai_compatible import ProviderError
 from app.providers.providers import resolve_model
 from app.services import gateway_service
-from app.services.budget_service import budget_service
 from app.services.model_service import model_service
 from app.services.pricing_service import pricing_service
-from app.services.usage_service import usage_service
 
 router = APIRouter(prefix="/v1", tags=["gateway"])
 
@@ -63,26 +61,11 @@ async def chat_completions(
     price = await pricing_service.resolve_price(db, model_id, provider_key)
     request_id = gateway_service.new_request_id()
 
-    last_input = await usage_service.last_input_tokens(db, caller.card.card_id)
-    admission = await budget_service.reserve(db, caller.card, budget_service.estimate(caller.card, payload, last_input))
-    await db.commit()
-
-    if not admission.allowed:
-        await gateway_service.blocked(db, caller.card, caller.provider, model_id, request_id, admission.reason or "limit")
-        return JSONResponse(
-            status_code=402,
-            content={
-                "error": {
-                    "message": "this card has used its token quota",
-                    "type": "insufficient_quota",
-                    "code": "token_quota_exceeded",
-                }
-            },
-        )
-
     if payload.get("stream"):
         return StreamingResponse(
-            _stream_with_release(caller, payload, model_id, request_id, price, admission.reserved_tokens),
+            gateway_service.stream(
+                db, caller.card, caller.provider, payload, model_id, request_id, price
+            ),
             media_type="text/event-stream",
             headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
         )
@@ -93,30 +76,5 @@ async def chat_completions(
         return _error(exc.status, exc.message, "provider_error", "provider_error")
     except Exception:  # noqa: BLE001, never leak a traceback to an app
         return _error(502, "provider unreachable", "provider_unreachable", "provider_error")
-    finally:
-        await budget_service.release(db, caller.card.card_id, admission.reserved_tokens)
-        await db.commit()
 
     return JSONResponse(content=result)
-
-
-async def _stream_with_release(
-    caller: GatewayCaller,
-    payload: dict,
-    model_id: str,
-    request_id: str,
-    price,
-    reserved_tokens: int,
-):
-    async with AsyncSessionLocal() as stream_db:
-        try:
-            async for chunk in gateway_service.stream(
-                stream_db, caller.card, caller.provider, payload, model_id, request_id, price
-            ):
-                yield chunk
-        finally:
-            try:
-                await budget_service.release(stream_db, caller.card.card_id, reserved_tokens)
-                await stream_db.commit()
-            except Exception:  # noqa: BLE001, the sweep is the backstop
-                await stream_db.rollback()

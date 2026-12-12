@@ -151,13 +151,14 @@ async def _fetch(client: httpx.AsyncClient, provider: Provider) -> list[dict]:
 
     if provider.key == "anthropic":
         # anthropic does not expose a public /v1/models catalog in openai format;
-        # trying anyway, errors are caught gracefully upstream
+        # transform its response into the normalised shape. context limits are
+        # filled later from litellm enrichment.
         response = await client.get(
             "https://api.anthropic.com/v1/models",
             headers={"Authorization": f"Bearer {key}", "anthropic-version": "2023-06-01"},
         )
         response.raise_for_status()
-        return provider.list_models(response.json())
+        return [normalise(record) for record in response.json().get("data", []) if record.get("id")]
 
     response = await client.get(f"{provider.base_url.rstrip('/')}/models", headers=provider.headers(key))
     response.raise_for_status()

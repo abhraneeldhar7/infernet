@@ -117,13 +117,16 @@ class UsageService:
         self,
         db: AsyncSession,
         card_id: uuid.UUID,
-        since: datetime,
+        since: datetime | None = None,
     ) -> dict[str, Decimal | int]:
+        conditions = [UsageLog.card_id == card_id]
+        if since is not None:
+            conditions.append(UsageLog.created_at >= since)
         statement = select(
             func.coalesce(func.sum(UsageLog.cost_usd), 0),
             func.coalesce(func.sum(UsageLog.total_tokens), 0),
             func.count(),
-        ).where(UsageLog.card_id == card_id, UsageLog.created_at >= since)
+        ).where(*conditions)
         row = (await db.execute(statement)).one()
         return {
             "cost_usd": Decimal(str(row[0] or 0)),

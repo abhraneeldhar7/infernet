@@ -30,22 +30,9 @@ async def init_db() -> None:
 async def lifespan(app: FastAPI):
     await init_db()
     logger.info("infernet api starting")
-    await _sweep_stale_reservations()
     yield
     await dispose_engine()
     logger.info("infernet api stopped")
-
-
-async def _sweep_stale_reservations() -> None:
-    from app.core.database import AsyncSessionLocal
-    from app.services.budget_service import budget_service
-
-    try:
-        async with AsyncSessionLocal() as db:
-            await budget_service.sweep(db)
-            await db.commit()
-    except Exception:  # noqa: BLE001, a cold start must not fail on this
-        logger.exception("reservation sweep failed on startup")
 
 
 app = FastAPI(title="infernet", version="0.1.0", lifespan=lifespan)

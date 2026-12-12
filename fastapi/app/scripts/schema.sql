@@ -57,12 +57,8 @@ CREATE TABLE IF NOT EXISTS cards (
     model_id            varchar(200),
     status              varchar(16)  NOT NULL,
     key_hash            varchar(128) NOT NULL UNIQUE,
-    token_quota_daily   bigint,
-    token_quota_monthly bigint,
-    max_output_tokens   bigint,
-    soft_threshold_pct  integer      NOT NULL,
-    reserved_tokens     bigint       NOT NULL,
-    reserved_at         timestamptz,
+    token_limit         bigint,
+    token_limit_window  varchar(16),
     created_at          timestamptz  NOT NULL,
     updated_at          timestamptz  NOT NULL
 );
@@ -70,15 +66,11 @@ CREATE TABLE IF NOT EXISTS cards (
 CREATE TABLE IF NOT EXISTS model_prices (
     provider_key        varchar(40)   NOT NULL,
     model_id            varchar(200)  NOT NULL,
-    match_key           varchar(200)  NOT NULL,
     input_per_1m        numeric(18,8) NOT NULL,
     output_per_1m       numeric(18,8) NOT NULL,
     cached_input_per_1m numeric(18,8) NOT NULL,
     cache_write_per_1m  numeric(18,8) NOT NULL,
     reasoning_per_1m    numeric(18,8),
-    context_window      bigint,
-    max_output_tokens   bigint,
-    source              varchar(40)   NOT NULL,
     last_synced_at      timestamptz   NOT NULL,
     PRIMARY KEY (provider_key, model_id)
 );

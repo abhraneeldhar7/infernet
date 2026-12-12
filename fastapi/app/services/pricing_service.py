@@ -1,48 +1,15 @@
-import re
 from decimal import Decimal
 from typing import Any
 
-from sqlalchemy import func, select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.schema import Model, ModelPrice
 from utils.helpers import utcnow
 
-# a trailing date or version never changes the price. the bare digit forms are
-# anchored to 8 digits so a real version like "gpt-4" survives intact.
-_DATE_SUFFIX = re.compile(r"-(?:\d{4}-\d{2}-\d{2}|\d{8}|v\d+)$")
-_VARIANT_SUFFIX = re.compile(r":(?:free|beta|extended|latest|preview|\d+)$")
-# bedrock prefixes a region and a vendor: "us.anthropic.claude-...", "anthropic.claude-..."
-_BEDROCK_PREFIX = re.compile(r"^(?:us|eu|apac|global|us-gov)\.", re.IGNORECASE)
-_VENDOR_DOT_PREFIXES = frozenset(
-    {"anthropic", "openai", "google", "meta", "mistral", "cohere", "amazon", "deepseek", "qwen", "moonshot"}
-)
-
 _TOKENS_PER_MILLION = Decimal(1_000_000)
 _ZERO = Decimal("0")
 CHUNK = 500
-
-
-def match_key(model_id: str) -> str:
-    """the normalized lookup form stored beside every price row.
-
-    litellm stores some models bare ("gpt-4o"), others prefixed
-    ("deepseek/deepseek-chat", "moonshot/kimi-k2.6") and bedrock style with a
-    dot vendor ("anthropic.claude-3-5-sonnet-v1:0"). the vendor prefix and the
-    version suffix are dropped so all three land on the same key.
-    """
-    key = model_id.strip().lower()
-    if "/" in key:
-        key = key.rsplit("/", 1)[-1]
-    key = _BEDROCK_PREFIX.sub("", key)
-    if "." in key:
-        head, _, rest = key.partition(".")
-        if head in _VENDOR_DOT_PREFIXES and rest:
-            key = rest
-    key = _VARIANT_SUFFIX.sub("", key)
-    key = _DATE_SUFFIX.sub("", key)
-    return key
 
 
 def public_price(row: ModelPrice) -> dict:
@@ -108,32 +75,15 @@ def _chunks(items: list[dict]) -> list[list[dict]]:
 
 class PricingService:
     async def resolve_price(self, db: AsyncSession, model_id: str, provider_key: str) -> ModelPrice | None:
-        """the price for a catalogue model, exact family first.
+        """the price for a catalogue model.
 
-        every catalogue row is our own name for the model, so the exact model
-        is looked up first. only when the catalogue row is still unpriced does
-        the lookup fall back to another row that normalizes to the same key,
-        which is how a dated variant or a reseller label gets a price. the
-        catalogue row itself ignores cheapest-match sets on purpose, so a
-        model priced at zero never silently borrows another model's rate, it
-        is simply unpriced.
+        the price row is looked up by its primary key (provider_key, model_id).
+        if the row exists but carries no rates, the model is unpriced.
         """
         row = await db.get(ModelPrice, (provider_key, model_id))
         if row is not None and _priced(row):
             return row
-
-        provider = await db.get(Model, (provider_key, model_id))
-        if provider is not None:
-            return None
-
-        key = match_key(model_id)
-        statement = (
-            select(ModelPrice)
-            .where(ModelPrice.match_key == key)
-            .order_by(func.length(ModelPrice.model_id).asc())
-            .limit(1)
-        )
-        return (await db.execute(statement)).scalar_one_or_none()
+        return None
 
     async def upsert_models(self, db: AsyncSession, provider_key: str, records: list[dict]) -> int:
         """one write per provider, repeated runs overwrite instead of skipping"""
@@ -181,7 +131,7 @@ class PricingService:
         return len(rows)
 
     async def upsert_prices(self, db: AsyncSession, provider_key: str, rows: list[dict]) -> int:
-        """one write per provider, manual rows are never overwritten"""
+        """one write per provider, repeated runs overwrite instead of skipping"""
         unique: dict[str, dict] = {}
         for row in rows:
             unique.setdefault(row["model_id"], row)
@@ -193,15 +143,11 @@ class PricingService:
             {
                 "provider_key": provider_key,
                 "model_id": model_id,
-                "match_key": match_key(model_id),
                 "input_per_1m": row.get("input_per_1m", 0),
                 "output_per_1m": row.get("output_per_1m", 0),
                 "cached_input_per_1m": row.get("cached_input_per_1m", 0),
                 "cache_write_per_1m": row.get("cache_write_per_1m", 0),
                 "reasoning_per_1m": row.get("reasoning_per_1m"),
-                "context_window": row.get("context_window"),
-                "max_output_tokens": row.get("max_output_tokens"),
-                "source": row.get("source", "litellm"),
                 "last_synced_at": now,
             }
             for model_id, row in unique.items()
@@ -211,18 +157,13 @@ class PricingService:
             statement = statement.on_conflict_do_update(
                 index_elements=[ModelPrice.__table__.c.provider_key, ModelPrice.__table__.c.model_id],
                 set_={
-                    "match_key": statement.excluded.match_key,
                     "input_per_1m": statement.excluded.input_per_1m,
                     "output_per_1m": statement.excluded.output_per_1m,
                     "cached_input_per_1m": statement.excluded.cached_input_per_1m,
                     "cache_write_per_1m": statement.excluded.cache_write_per_1m,
                     "reasoning_per_1m": statement.excluded.reasoning_per_1m,
-                    "context_window": statement.excluded.context_window,
-                    "max_output_tokens": statement.excluded.max_output_tokens,
-                    "source": statement.excluded.source,
                     "last_synced_at": statement.excluded.last_synced_at,
                 },
-                where=ModelPrice.__table__.c.source != "manual",
             )
             await db.execute(statement)
         return len(payloads)

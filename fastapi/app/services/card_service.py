@@ -43,8 +43,6 @@ class CardService:
                 model_id=payload.model_id,
                 key_hash=card_keys().hash(api_key),
                 **await self._quotas(db, payload, provider),
-                max_output_tokens=payload.max_output_tokens,
-                soft_threshold_pct=payload.soft_threshold_pct,
             ),
         )
         return card, api_key
@@ -56,16 +54,14 @@ class CardService:
                 "name": payload.name,
                 "model_id": payload.model_id,
                 "status": payload.status,
-                "max_output_tokens": payload.max_output_tokens,
-                "soft_threshold_pct": payload.soft_threshold_pct,
                 **await self._quotas(db, payload, provider),
                 "updated_at": utcnow(),
             },
         )
 
     async def _quotas(self, db: AsyncSession, payload: Card, provider: UserProvider) -> dict[str, int | None]:
-        if not payload.token_quota_daily and not payload.token_quota_monthly:
-            return {"token_quota_daily": None, "token_quota_monthly": None}
+        if not payload.token_limit:
+            return {"token_limit": None, "token_limit_window": None}
 
         budget = getattr(payload, "budget_usd", None)
         if budget:
@@ -75,11 +71,14 @@ class CardService:
             if price is None:
                 raise AppError(f"model {payload.model_id} has no price")
             return {
-                "token_quota_daily": await pricing_service.tokens_for_budget(price, budget),
-                "token_quota_monthly": await pricing_service.tokens_for_budget(price, budget),
+                "token_limit": await pricing_service.tokens_for_budget(price, budget),
+                "token_limit_window": payload.token_limit_window,
             }
 
-        return {"token_quota_daily": payload.token_quota_daily, "token_quota_monthly": payload.token_quota_monthly}
+        return {
+            "token_limit": payload.token_limit,
+            "token_limit_window": payload.token_limit_window,
+        }
 
     async def delete(self, db: AsyncSession, card_id: uuid.UUID) -> None:
         await card_repository.delete(db, card_id=card_id)
