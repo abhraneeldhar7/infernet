@@ -2,7 +2,6 @@ import json
 import uuid
 from datetime import datetime, timedelta
 from decimal import Decimal
-from typing import Any
 
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -101,27 +100,6 @@ class UsageService:
             ),
         )
 
-    async def spent(
-        self,
-        db: AsyncSession,
-        card_id: uuid.UUID,
-        since: datetime | None = None,
-    ) -> dict[str, Decimal | int]:
-        conditions = [UsageLog.card_id == card_id]
-        if since is not None:
-            conditions.append(UsageLog.created_at >= since)
-        statement = select(
-            func.coalesce(func.sum(UsageLog.cost_usd), 0),
-            func.coalesce(func.sum(UsageLog.total_tokens), 0),
-            func.count(),
-        ).where(*conditions)
-        row = (await db.execute(statement)).one()
-        return {
-            "cost_usd": Decimal(str(row[0] or 0)),
-            "tokens": int(row[1] or 0),
-            "requests": int(row[2] or 0),
-        }
-
     async def summary(
         self,
         db: AsyncSession,
@@ -173,16 +151,6 @@ class UsageService:
             .limit(max(1, min(limit, 200)))
         )
         return list((await db.execute(statement)).scalars().all())
-
-    async def last_input_tokens(self, db: AsyncSession, card_id: uuid.UUID) -> int | None:
-        statement = (
-            select(UsageLog.input_tokens)
-            .where(UsageLog.card_id == card_id, UsageLog.input_tokens > 0)
-            .order_by(UsageLog.created_at.desc())
-            .limit(1)
-        )
-        value = (await db.execute(statement)).scalar()
-        return int(value) if value else None
 
 
 usage_service = UsageService()

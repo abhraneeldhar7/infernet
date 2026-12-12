@@ -178,28 +178,6 @@ async def _record(
         logger.exception("usage row failed")
 
 
-async def blocked(db, card: Card, provider: UserProvider, model_id: str, reason: str) -> None:
-    """a request refused before the provider was called still gets a row"""
-    try:
-        await usage_service.record(
-            db,
-            workspace_id=card.workspace_id,
-            card_id=card.card_id,
-            provider_id=provider.provider_id,
-            model_id=model_id,
-            tokens=_EMPTY_USAGE,
-            cost_usd=Decimal("0"),
-            cost_source=CostSource.UNPRICED,
-            status=UsageStatus.LIMIT_BLOCKED,
-            http_status=402,
-            error_code=reason,
-        )
-        await db.commit()
-    except Exception:  # noqa: BLE001
-        await db.rollback()
-        logger.exception("blocked row failed")
-
-
 def _elapsed(started: float) -> int:
     return int((time.perf_counter() - started) * 1000)
 
