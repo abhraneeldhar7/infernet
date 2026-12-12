@@ -6,12 +6,13 @@ import httpx
 from dotenv import load_dotenv
 
 from app.core.database import AsyncSessionLocal, dispose_engine
-from app.providers.providers import PROVIDERS, Provider, normalise
+from app.providers.providers import PROVIDERS, Provider, normalise, provider_for_model
 from app.services.pricing_service import pricing_service
 from utils.helpers import utcnow
 
 TIMEOUT = 60.0
 OUTPUT_DIR = Path(__file__).resolve().parent / "output"
+LITELLM_URL = "https://raw.githubusercontent.com/BerriAI/litellm/main/model_prices_and_context_window.json"
 
 # load project .env so provider catalogue keys are available to os.environ
 load_dotenv(Path(__file__).resolve().parents[2] / ".env")
@@ -52,11 +53,37 @@ async def _sync_models_local() -> list[Result]:
     results: list[Result] = []
     provider_records: dict[str, list[dict] | None] = {}
     now = utcnow().isoformat()
-    async with httpx.AsyncClient(timeout=TIMEOUT) as client:
+
+    # load litellm json once to enrich missing context limits from provider catalogs
+    litellm_lookup: dict[str, dict] = {}
+    async with httpx.AsyncClient(timeout=120.0) as client:
+        try:
+            resp = await client.get(LITELLM_URL)
+            resp.raise_for_status()
+            raw = resp.json()
+            for key, entry in raw.items():
+                if not isinstance(entry, dict):
+                    continue
+                model_id = key.rsplit("/", 1)[-1]
+                litellm_lookup[model_id] = {
+                    "context_window": entry.get("max_input_tokens"),
+                    "max_output_tokens": entry.get("max_output_tokens"),
+                }
+        except Exception:  # noqa: BLE001 - litellm is optional enrichment
+            pass
+
         for provider in PROVIDERS.values():
             try:
                 records = await _fetch(client, provider)
                 records = [r for r in records if r.get("model_id")]
+                # enrich missing context limits from litellm (provider catalog is source of truth for model list)
+                for rec in records:
+                    if not rec.get("context_window") or not rec.get("max_output_tokens"):
+                        lit = litellm_lookup.get(rec["model_id"], {})
+                        if not rec.get("context_window") and lit.get("context_window"):
+                            rec["context_window"] = lit["context_window"]
+                        if not rec.get("max_output_tokens") and lit.get("max_output_tokens"):
+                            rec["max_output_tokens"] = lit["max_output_tokens"]
                 results.append(Result(provider.key, len(records), None))
                 provider_records[provider.key] = records
             except Exception as exc:  # noqa: BLE001, one provider down must not stop the rest
@@ -82,14 +109,14 @@ async def _sync_models_local() -> list[Result]:
         lines.append(f"## {r.provider_key} ({len(records)} models)")
         lines.append("")
         lines.append(
-            "| provider_key | model_id | display_name | context_window | max_output_tokens | output_modalities | supports_streaming | supports_tools | is_deprecated | indexed_at | created_at |"
+            "| provider_key | model_id | display_name | input_modalities | output_modalities | context_window | max_output_tokens | supports_streaming | supports_tools | is_deprecated | indexed_at | created_at |"
         )
         lines.append(
-            "|---|---|---|---|---|---|---|---|---|---|---|"
+            "|---|---|---|---|---|---|---|---|---|---|---|---|"
         )
         for rec in sorted(records, key=lambda x: str(x.get("model_id", ""))):
             lines.append(
-                f"| {r.provider_key} | {rec.get('model_id', '-')} | {rec.get('display_name') or '-'} | {rec.get('context_window') or '-'} | {rec.get('max_output_tokens') or '-'} | {rec.get('output_modalities') or '-'} | {'yes' if rec.get('supports_streaming') else 'no'} | {'yes' if rec.get('supports_tools') else 'no'} | {'yes' if rec.get('is_deprecated') else 'no'} | {now} | {now} |"
+                f"| {r.provider_key} | {rec.get('model_id', '-')} | {rec.get('display_name') or '-'} | {','.join(rec.get('input_modalities') or ['text'])} | {','.join(rec.get('output_modalities') or ['text'])} | {rec.get('context_window') or '-'} | {rec.get('max_output_tokens') or '-'} | {'yes' if rec.get('supports_streaming') else 'no'} | {'yes' if rec.get('supports_tools') else 'no'} | {'yes' if rec.get('is_deprecated') else 'no'} | {now} | {now} |"
             )
         lines.append("")
 
@@ -121,6 +148,16 @@ async def _fetch(client: httpx.AsyncClient, provider: Provider) -> list[dict]:
         )
         response.raise_for_status()
         return [normalise(_google(record)) for record in response.json().get("models", []) if record.get("name")]
+
+    if provider.key == "anthropic":
+        # anthropic does not expose a public /v1/models catalog in openai format;
+        # trying anyway, errors are caught gracefully upstream
+        response = await client.get(
+            "https://api.anthropic.com/v1/models",
+            headers={"Authorization": f"Bearer {key}", "anthropic-version": "2023-06-01"},
+        )
+        response.raise_for_status()
+        return provider.list_models(response.json())
 
     response = await client.get(f"{provider.base_url.rstrip('/')}/models", headers=provider.headers(key))
     response.raise_for_status()

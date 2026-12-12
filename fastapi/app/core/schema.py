@@ -3,7 +3,7 @@ from datetime import datetime
 from enum import StrEnum
 
 from pydantic import EmailStr
-from sqlalchemy import BigInteger, Column, DateTime, ForeignKey, Numeric, String, Text
+from sqlalchemy import ARRAY, BigInteger, Column, DateTime, ForeignKey, Numeric, String, Text
 from sqlalchemy.dialects.postgresql import UUID
 from sqlmodel import Field, SQLModel
 
@@ -77,7 +77,8 @@ class Model(SQLModel, table=True):
     display_name: str | None = Field(default=None, sa_column=Column(String(200)))
     context_window: int | None = Field(default=None, sa_column=Column(BigInteger))
     max_output_tokens: int | None = Field(default=None, sa_column=Column(BigInteger))
-    output_modalities: str = Field(default="text", sa_column=Column(String(80)))
+    output_modalities: list[str] = Field(default=["text"], sa_column=Column(ARRAY(String(20)), default=["text"], nullable=False))
+    input_modalities: list[str] = Field(default=["text"], sa_column=Column(ARRAY(String(20)), default=["text"], nullable=False))
     supports_streaming: bool = Field(default=True)
     supports_tools: bool = Field(default=False)
     is_deprecated: bool = Field(default=False)

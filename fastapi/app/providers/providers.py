@@ -36,12 +36,13 @@ def normalise(item: dict[str, Any]) -> dict[str, Any]:
     top = item.get("top_provider") if isinstance(item.get("top_provider"), dict) else {}
     topology = item.get("topology") if isinstance(item.get("topology"), dict) else {}
     features = item.get("parameters") or item.get("supported_parameters") or []
-    modalities = item.get("output_modalities") or architecture.get("output_modalities") or item.get("modalities")
+    output_mods = item.get("output_modalities") or architecture.get("output_modalities") or item.get("modalities")
+    input_mods = item.get("input_modalities") or architecture.get("input_modalities") or ["text"]
     streaming = "streamGenerateContent" in methods if isinstance(methods, list) else True
     tools = item.get("supports_tools") or item.get("tools") or ("tools" in features)
     return {
         "model_id": str(item["id"]),
-        "display_name": item.get("name") or item.get("display_name") or None,
+        "display_name": _display_name(item),
         "context_window": _number(
             item.get("context_window")
             or item.get("context_length")
@@ -56,11 +57,22 @@ def normalise(item: dict[str, Any]) -> dict[str, Any]:
             or top.get("max_completion_tokens")
             or topology.get("max_completion_tokens")
         ),
-        "output_modalities": _modalities(modalities, architecture),
+        "output_modalities": _modalities_list(output_mods, architecture),
+        "input_modalities": _modalities_list(input_mods, architecture),
         "supports_streaming": bool(item.get("supports_streaming", streaming)),
         "supports_tools": bool(tools),
         "is_deprecated": bool(item.get("is_deprecated", False)),
     }
+
+
+def _display_name(item: dict[str, Any]) -> str:
+    """build a readable display name from the model id if the provider didn't send one"""
+    name = item.get("name") or item.get("display_name")
+    if name:
+        return str(name)
+    model_id = str(item.get("id", ""))
+    base = model_id.rsplit("/", 1)[-1]
+    return base.replace("_", " ").replace("-", " ").title()
 
 
 def _number(value: Any) -> int | None:
@@ -70,12 +82,19 @@ def _number(value: Any) -> int | None:
         return None
 
 
-def _modalities(value: Any, architecture: dict) -> str:
+def _modalities_list(value: Any, architecture: dict) -> list[str]:
     if isinstance(value, dict):
         value = value.get("output")
     if isinstance(value, list):
-        return ",".join(str(item) for item in value) or "text"
-    return architecture.get("output_modalities") and ",".join(architecture["output_modalities"]) or (value or "text")
+        return [str(item) for item in value] or ["text"]
+    arch_mods = architecture.get("output_modalities") or architecture.get("input_modalities")
+    if isinstance(arch_mods, list):
+        return [str(item) for item in arch_mods]
+    if isinstance(arch_mods, str):
+        return [arch_mods]
+    if isinstance(value, str):
+        return [value]
+    return ["text"]
 
 
 PROVIDERS: dict[str, Provider] = {
