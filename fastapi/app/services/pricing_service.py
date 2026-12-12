@@ -4,24 +4,11 @@ from typing import Any
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.schema import Model, ModelPrice
-from utils.helpers import utcnow
+from app.core.schema import ModelPrice
+from utils.helpers import chunks, utcnow
 
 _TOKENS_PER_MILLION = Decimal(1_000_000)
 _ZERO = Decimal("0")
-CHUNK = 500
-
-
-def public_price(row: ModelPrice) -> dict:
-    """the shape handed to the caller and frozen into a usage log"""
-    return {
-        "model_id": row.model_id,
-        "input_per_1m": str(row.input_per_1m),
-        "output_per_1m": str(row.output_per_1m),
-        "cached_input_per_1m": str(row.cached_input_per_1m),
-        "cache_write_per_1m": str(row.cache_write_per_1m),
-        "reasoning_per_1m": str(row.reasoning_per_1m) if row.reasoning_per_1m is not None else None,
-    }
 
 
 def _decimal(value: Any) -> Decimal:
@@ -69,10 +56,6 @@ def cost_of(price: ModelPrice, tokens: dict[str, int]) -> Decimal:
     return (total / _TOKENS_PER_MILLION).quantize(Decimal("0.00000001"))
 
 
-def _chunks(items: list[dict]) -> list[list[dict]]:
-    return [items[start:start + CHUNK] for start in range(0, len(items), CHUNK)]
-
-
 class PricingService:
     async def resolve_price(self, db: AsyncSession, model_id: str, provider_key: str) -> ModelPrice | None:
         """the price for a catalogue model.
@@ -84,51 +67,6 @@ class PricingService:
         if row is not None and _priced(row):
             return row
         return None
-
-    async def upsert_models(self, db: AsyncSession, provider_key: str, records: list[dict]) -> int:
-        """one write per provider, repeated runs overwrite instead of skipping"""
-        unique: dict[str, dict] = {}
-        for record in records:
-            unique.setdefault(record["model_id"], record)
-        if not unique:
-            return 0
-
-        now = utcnow()
-        rows = [
-            {
-                "provider_key": provider_key,
-                "model_id": model_id,
-                "display_name": record.get("display_name"),
-                "context_window": record.get("context_window"),
-                "max_output_tokens": record.get("max_output_tokens"),
-                "output_modalities": record.get("output_modalities") or ["text"],
-                "input_modalities": record.get("input_modalities") or ["text"],
-                "supports_streaming": bool(record.get("supports_streaming", True)),
-                "supports_tools": bool(record.get("supports_tools", False)),
-                "is_deprecated": bool(record.get("is_deprecated", False)),
-                "indexed_at": now,
-                "created_at": now,
-            }
-            for model_id, record in unique.items()
-        ]
-        for chunk in _chunks(rows):
-            statement = pg_insert(Model.__table__).values(chunk)
-            statement = statement.on_conflict_do_update(
-                index_elements=[Model.__table__.c.provider_key, Model.__table__.c.model_id],
-                set_={
-                    "display_name": statement.excluded.display_name,
-                    "context_window": statement.excluded.context_window,
-                    "max_output_tokens": statement.excluded.max_output_tokens,
-                    "output_modalities": statement.excluded.output_modalities,
-                    "input_modalities": statement.excluded.input_modalities,
-                    "supports_streaming": statement.excluded.supports_streaming,
-                    "supports_tools": statement.excluded.supports_tools,
-                    "is_deprecated": statement.excluded.is_deprecated,
-                    "indexed_at": statement.excluded.indexed_at,
-                },
-            )
-            await db.execute(statement)
-        return len(rows)
 
     async def upsert_prices(self, db: AsyncSession, provider_key: str, rows: list[dict]) -> int:
         """one write per provider, repeated runs overwrite instead of skipping"""
@@ -152,7 +90,7 @@ class PricingService:
             }
             for model_id, row in unique.items()
         ]
-        for chunk in _chunks(payloads):
+        for chunk in chunks(payloads):
             statement = pg_insert(ModelPrice.__table__).values(chunk)
             statement = statement.on_conflict_do_update(
                 index_elements=[ModelPrice.__table__.c.provider_key, ModelPrice.__table__.c.model_id],

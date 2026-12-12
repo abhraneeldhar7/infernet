@@ -7,7 +7,7 @@ from dotenv import load_dotenv
 
 from app.core.database import AsyncSessionLocal, dispose_engine
 from app.providers.providers import PROVIDERS, Provider, normalise, provider_for_model
-from app.services.pricing_service import pricing_service
+from app.services.model_service import model_service
 from utils.helpers import utcnow
 
 TIMEOUT = 60.0
@@ -40,7 +40,7 @@ async def sync_models(local: bool = True) -> list[Result]:
                 results.append(Result(provider.key, 0, str(exc)))
                 continue
 
-            written = await pricing_service.upsert_models(db, provider.key, records)
+            written = await model_service.upsert_models(db, provider.key, records)
             await db.commit()
             results.append(Result(provider.key, written))
 

@@ -1,27 +1,67 @@
-import uuid
-
 from sqlalchemy import select
+from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.schema import Model, UserProvider
+from app.core.schema import Model
+from utils.helpers import chunks, utcnow
 
 
 class ModelService:
     async def list_for_provider(self, db: AsyncSession, provider_key: str) -> list[Model]:
-        return await _models(db, Model.provider_key == provider_key)
-
-    async def list_for_workspace(self, db: AsyncSession, workspace_id: uuid.UUID) -> list[Model]:
-        """catalogue models of every provider this workspace holds a key for"""
-        provider_keys = select(UserProvider.provider_key).where(UserProvider.workspace_id == workspace_id)
-        return await _models(db, Model.provider_key.in_(provider_keys))
+        statement = (
+            select(Model)
+            .where(Model.provider_key == provider_key)
+            .order_by(Model.provider_key, Model.model_id)
+        )
+        return list((await db.execute(statement)).scalars().all())
 
     async def get(self, db: AsyncSession, provider_key: str, model_id: str) -> Model | None:
         return await db.get(Model, (provider_key, model_id))
 
+    async def upsert_models(self, db: AsyncSession, provider_key: str, records: list[dict]) -> int:
+        """one write per provider, repeated runs overwrite instead of skipping"""
+        unique: dict[str, dict] = {}
+        for record in records:
+            unique.setdefault(record["model_id"], record)
+        if not unique:
+            return 0
 
-async def _models(db: AsyncSession, condition) -> list[Model]:
-    statement = select(Model).where(condition).order_by(Model.provider_key, Model.model_id)
-    return list((await db.execute(statement)).scalars().all())
+        now = utcnow()
+        rows = [
+            {
+                "provider_key": provider_key,
+                "model_id": model_id,
+                "display_name": record.get("display_name"),
+                "context_window": record.get("context_window"),
+                "max_output_tokens": record.get("max_output_tokens"),
+                "output_modalities": record.get("output_modalities") or ["text"],
+                "input_modalities": record.get("input_modalities") or ["text"],
+                "supports_streaming": bool(record.get("supports_streaming", True)),
+                "supports_tools": bool(record.get("supports_tools", False)),
+                "is_deprecated": bool(record.get("is_deprecated", False)),
+                "indexed_at": now,
+                "created_at": now,
+            }
+            for model_id, record in unique.items()
+        ]
+        for chunk in chunks(rows):
+            statement = pg_insert(Model.__table__).values(chunk)
+            statement = statement.on_conflict_do_update(
+                index_elements=[Model.__table__.c.provider_key, Model.__table__.c.model_id],
+                set_={
+                    "display_name": statement.excluded.display_name,
+                    "context_window": statement.excluded.context_window,
+                    "max_output_tokens": statement.excluded.max_output_tokens,
+                    "output_modalities": statement.excluded.output_modalities,
+                    "input_modalities": statement.excluded.input_modalities,
+                    "supports_streaming": statement.excluded.supports_streaming,
+                    "supports_tools": statement.excluded.supports_tools,
+                    "is_deprecated": statement.excluded.is_deprecated,
+                    "indexed_at": statement.excluded.indexed_at,
+                },
+            )
+            await db.execute(statement)
+        return len(rows)
 
 
 model_service = ModelService()
