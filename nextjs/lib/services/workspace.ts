@@ -1,17 +1,34 @@
 import { apiRequest } from "@/lib/api";
 import { ENDPOINTS } from "@/lib/endpoints";
-import type { UpdateWorkspaceInput, Workspace, WorkspaceActiveResponse } from "@/lib/schema";
+
+export type WorkspaceMemberRole = "owner" | "admin" | "member";
+
+export type Workspace = {
+  workspace_id: string;
+  name: string;
+  created_at: string;
+  updated_at: string;
+};
+
+export type UpdateWorkspaceInput = {
+  name: string;
+};
+
+export type WorkspaceActiveResponse = {
+  active: Workspace | null;
+  workspaces: Workspace[];
+};
 
 export const workspaceService = {
-  list: (token: string): Promise<Workspace[]> =>
-    apiRequest<Workspace[]>(ENDPOINTS.workspace.list(), token),
+  list: (): Promise<Workspace[]> =>
+    apiRequest<Workspace[]>(ENDPOINTS.workspace.list()),
 
-  active: (token: string, workspaceId?: string | null): Promise<WorkspaceActiveResponse> =>
-    apiRequest<WorkspaceActiveResponse>(ENDPOINTS.workspace.active(workspaceId ?? undefined), token),
+  active: (workspaceId?: string | null): Promise<WorkspaceActiveResponse> =>
+    apiRequest<WorkspaceActiveResponse>(ENDPOINTS.workspace.active(workspaceId ?? undefined)),
 
-  get: (token: string, workspaceId: string): Promise<Workspace> =>
-    apiRequest<Workspace>(ENDPOINTS.workspace.get(workspaceId), token),
+  get: (workspaceId: string): Promise<Workspace> =>
+    apiRequest<Workspace>(ENDPOINTS.workspace.get(workspaceId)),
 
-  update: (token: string, workspaceId: string, input: UpdateWorkspaceInput): Promise<Workspace> =>
-    apiRequest<Workspace>(ENDPOINTS.workspace.update(workspaceId), token, "PATCH", input),
+  update: (workspaceId: string, input: UpdateWorkspaceInput): Promise<Workspace> =>
+    apiRequest<Workspace>(ENDPOINTS.workspace.update(workspaceId), "PATCH", input),
 };
