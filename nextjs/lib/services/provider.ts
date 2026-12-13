@@ -1,31 +1,54 @@
 import { apiRequest } from "@/lib/api";
 import { ENDPOINTS } from "@/lib/endpoints";
-import type {
-  CreateProviderInput,
-  Provider,
-  ProviderInfo,
-  UpdateProviderInput,
-} from "@/lib/schema";
+
+export type Provider = {
+  provider_id: string;
+  workspace_id: string;
+  owner_id: string;
+  provider_key: string;
+  name: string | null;
+  encrypted_key: string;
+  created_at: string;
+  updated_at: string;
+};
+
+export type ProviderInfo = {
+  key: string;
+  label: string;
+  base_url: string;
+  home_url: string;
+};
+
+export type CreateProviderInput = {
+  provider_key: string;
+  encrypted_key: string;
+  name?: string | null;
+};
+
+export type UpdateProviderInput = {
+  name?: string | null;
+  encrypted_key?: string;
+};
 
 export const providerService = {
-  catalogue: (token: string): Promise<ProviderInfo[]> =>
-    apiRequest<ProviderInfo[]>(ENDPOINTS.provider.list(), token),
+  catalogue: (): Promise<ProviderInfo[]> =>
+    apiRequest<ProviderInfo[]>(ENDPOINTS.provider.list()),
 
-  list: (token: string, workspaceId: string): Promise<Provider[]> =>
-    apiRequest<Provider[]>(ENDPOINTS.provider.list(workspaceId), token),
+  list: (workspaceId: string): Promise<Provider[]> =>
+    apiRequest<Provider[]>(ENDPOINTS.provider.list(workspaceId)),
 
-  create: (token: string, workspaceId: string, input: CreateProviderInput): Promise<Provider> =>
-    apiRequest<Provider>(ENDPOINTS.provider.create(workspaceId), token, "POST", input),
+  create: (workspaceId: string, input: CreateProviderInput): Promise<Provider> =>
+    apiRequest<Provider>(ENDPOINTS.provider.create(workspaceId), "POST", input),
 
-  get: (token: string, providerId: string): Promise<Provider> =>
-    apiRequest<Provider>(ENDPOINTS.provider.get(providerId), token),
+  get: (providerId: string): Promise<Provider> =>
+    apiRequest<Provider>(ENDPOINTS.provider.get(providerId)),
 
-  update: (token: string, providerId: string, input: UpdateProviderInput): Promise<Provider> =>
-    apiRequest<Provider>(ENDPOINTS.provider.get(providerId), token, "PATCH", input),
+  update: (providerId: string, input: UpdateProviderInput): Promise<Provider> =>
+    apiRequest<Provider>(ENDPOINTS.provider.get(providerId), "PATCH", input),
 
-  remove: (token: string, providerId: string): Promise<void> =>
-    apiRequest<void>(ENDPOINTS.provider.get(providerId), token, "DELETE"),
+  remove: (providerId: string): Promise<void> =>
+    apiRequest<void>(ENDPOINTS.provider.get(providerId), "DELETE"),
 
-  models: (token: string, providerId: string): Promise<string[]> =>
-    apiRequest<string[]>(ENDPOINTS.provider.models(providerId), token),
+  models: (providerId: string): Promise<string[]> =>
+    apiRequest<string[]>(ENDPOINTS.provider.models(providerId)),
 };

@@ -1,25 +1,61 @@
 import { apiRequest } from "@/lib/api";
 import { ENDPOINTS } from "@/lib/endpoints";
-import type {
-  Card,
-  CreateCardInput,
-  CreateCardResponse,
-  UpdateCardInput,
-} from "@/lib/schema";
+
+export type CardStatus = "active" | "paused";
+
+export type TokenLimitWindow = "day" | "month";
+
+export type Card = {
+  card_id: string;
+  workspace_id: string;
+  owner_id: string;
+  provider_id: string;
+  name: string;
+  model_id: string | null;
+  status: CardStatus;
+  key_hash: string;
+  token_limit: number | null;
+  token_limit_window: TokenLimitWindow | null;
+  created_at: string;
+  updated_at: string;
+};
+
+export type CreateCardResponse = {
+  card: Card;
+  api_key: string;
+};
+
+export type CreateCardInput = {
+  owner_id: string;
+  provider_id: string;
+  name: string;
+  model_id?: string | null;
+  status?: CardStatus;
+  token_limit?: number | null;
+  token_limit_window?: TokenLimitWindow | null;
+};
+
+export type UpdateCardInput = {
+  name?: string;
+  model_id?: string | null;
+  status?: CardStatus;
+  token_limit?: number | null;
+  token_limit_window?: TokenLimitWindow | null;
+};
 
 export const cardService = {
-  list: (token: string, workspaceId: string): Promise<Card[]> =>
-    apiRequest<Card[]>(ENDPOINTS.card.list(workspaceId), token),
+  list: (workspaceId: string): Promise<Card[]> =>
+    apiRequest<Card[]>(ENDPOINTS.card.list(workspaceId)),
 
-  create: (token: string, workspaceId: string, input: CreateCardInput): Promise<CreateCardResponse> =>
-    apiRequest<CreateCardResponse>(ENDPOINTS.card.create(workspaceId), token, "POST", input),
+  create: (workspaceId: string, input: CreateCardInput): Promise<CreateCardResponse> =>
+    apiRequest<CreateCardResponse>(ENDPOINTS.card.create(workspaceId), "POST", input),
 
-  get: (token: string, cardId: string): Promise<Card> =>
-    apiRequest<Card>(ENDPOINTS.card.get(cardId), token),
+  get: (cardId: string): Promise<Card> =>
+    apiRequest<Card>(ENDPOINTS.card.get(cardId)),
 
-  update: (token: string, cardId: string, input: UpdateCardInput): Promise<Card> =>
-    apiRequest<Card>(ENDPOINTS.card.get(cardId), token, "PATCH", input),
+  update: (cardId: string, input: UpdateCardInput): Promise<Card> =>
+    apiRequest<Card>(ENDPOINTS.card.get(cardId), "PATCH", input),
 
-  remove: (token: string, cardId: string): Promise<void> =>
-    apiRequest<void>(ENDPOINTS.card.get(cardId), token, "DELETE"),
+  remove: (cardId: string): Promise<void> =>
+    apiRequest<void>(ENDPOINTS.card.get(cardId), "DELETE"),
 };
