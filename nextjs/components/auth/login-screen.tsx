@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useSearchParams } from "next/navigation";
 import { toast } from "sonner";
 import { useClerk } from "@clerk/nextjs";
 import { AppMark } from "@/components/shared/app-mark";
@@ -13,6 +14,7 @@ import {
   firstClerkError,
 } from "@/components/auth/account-forms";
 import { Button } from "@/components/ui/button";
+import { normalizeRedirect } from "@/lib/redirect";
 
 type Mode = "signup" | "signin";
 type Screen = "signup" | "signin" | "verify";
@@ -25,6 +27,8 @@ const OAUTH_BUTTONS: { strategy: OAuthStrategy; label: string; icon: () => React
 
 export function LoginScreen() {
   const clerk = useClerk();
+  const searchParams = useSearchParams();
+  const redirectUrl = normalizeRedirect(searchParams.get("redirect_url"));
   const [mode, setMode] = useState<Mode>("signup");
   const [screen, setScreen] = useState<Screen>("signup");
   const [pendingOAuth, setPendingOAuth] = useState<OAuthStrategy | null>(null);
@@ -50,7 +54,7 @@ export function LoginScreen() {
       await clerk.client.signIn.authenticateWithRedirect({
         strategy,
         redirectUrl: "/sso",
-        redirectUrlComplete: "/dashboard",
+        redirectUrlComplete: redirectUrl,
       });
     } catch (err) {
       toast.error(firstClerkError(err) ?? "Failed to start sign in");
@@ -69,6 +73,7 @@ export function LoginScreen() {
           <VerifyForm
             email={email}
             mode={mode}
+            redirectUrl={redirectUrl}
             globalLoading={isAnyLoading}
             loading={mode === "signup" ? signUpLoading : signInLoading}
             setLoading={mode === "signup" ? setSignUpLoading : setSignInLoading}
@@ -78,6 +83,7 @@ export function LoginScreen() {
           <div className="flex w-full flex-col gap-4">
             {mode === "signin" ? (
               <SignInForm
+                redirectUrl={redirectUrl}
                 globalLoading={isAnyLoading}
                 loading={signInLoading}
                 setLoading={setSignInLoading}

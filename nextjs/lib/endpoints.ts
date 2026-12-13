@@ -28,9 +28,11 @@ export const ENDPOINTS = {
   user: {
     me: () => build("/api/users/me"),
     update: () => build("/api/users/me"),
+    completeOnboarding: () => build("/api/users/me/onboarding"),
   },
   workspace: {
     list: () => build("/api/workspaces/list-available"),
+    active: (workspaceId?: string) => build("/api/workspaces/active", { workspace_id: workspaceId }),
     get: (workspaceId: string) => build("/api/workspaces/:workspaceId", { workspaceId }),
     update: (workspaceId: string) => build("/api/workspaces/:workspaceId", { workspaceId }),
   },

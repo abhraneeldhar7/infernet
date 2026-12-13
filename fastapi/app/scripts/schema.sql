@@ -1,9 +1,8 @@
 CREATE TABLE IF NOT EXISTS users (
-    user_id       uuid        PRIMARY KEY,
-    clerk_user_id varchar(255) NOT NULL UNIQUE,
-    email         varchar(320) NOT NULL,
-    name          varchar(160),
-    created_at    timestamptz NOT NULL
+    user_id  varchar(255) PRIMARY KEY,
+    email    varchar(320) NOT NULL,
+    name     varchar(160),
+    created_at timestamptz NOT NULL
 );
 
 CREATE TABLE IF NOT EXISTS workspaces (
@@ -15,7 +14,7 @@ CREATE TABLE IF NOT EXISTS workspaces (
 
 CREATE TABLE IF NOT EXISTS workspace_members (
     workspace_id uuid        NOT NULL REFERENCES workspaces (workspace_id) ON DELETE CASCADE,
-    user_id      uuid        NOT NULL REFERENCES users (user_id) ON DELETE CASCADE,
+    user_id      varchar(255) NOT NULL REFERENCES users (user_id) ON DELETE CASCADE,
     role         varchar(16) NOT NULL,
     created_at   timestamptz NOT NULL,
     PRIMARY KEY (workspace_id, user_id)
@@ -24,7 +23,7 @@ CREATE TABLE IF NOT EXISTS workspace_members (
 CREATE TABLE IF NOT EXISTS user_providers (
     provider_id   uuid        PRIMARY KEY,
     workspace_id  uuid        NOT NULL REFERENCES workspaces (workspace_id) ON DELETE CASCADE,
-    owner_id      uuid        NOT NULL REFERENCES users (user_id) ON DELETE CASCADE,
+    owner_id     varchar(255) NOT NULL REFERENCES users (user_id) ON DELETE CASCADE,
     provider_key  varchar(40) NOT NULL,
     name          varchar(80),
     encrypted_key text        NOT NULL,
@@ -51,7 +50,7 @@ CREATE TABLE IF NOT EXISTS models (
 CREATE TABLE IF NOT EXISTS cards (
     card_id             uuid         PRIMARY KEY,
     workspace_id        uuid         NOT NULL REFERENCES workspaces (workspace_id) ON DELETE CASCADE,
-    owner_id            uuid         NOT NULL REFERENCES users (user_id) ON DELETE CASCADE,
+    owner_id            varchar(255) NOT NULL REFERENCES users (user_id) ON DELETE CASCADE,
     provider_id         uuid         NOT NULL REFERENCES user_providers (provider_id),
     name                varchar(80)  NOT NULL,
     model_id            varchar(200),
@@ -101,7 +100,7 @@ CREATE TABLE IF NOT EXISTS usage_logs (
 CREATE TABLE IF NOT EXISTS system_logs (
     log_id       uuid        PRIMARY KEY,
     workspace_id uuid        NOT NULL REFERENCES workspaces (workspace_id) ON DELETE CASCADE,
-    actor_id     uuid        REFERENCES users (user_id) ON DELETE SET NULL,
+    actor_id     varchar(255) REFERENCES users (user_id) ON DELETE SET NULL,
     entity_type  varchar(40) NOT NULL,
     entity_id    uuid        NOT NULL,
     action       varchar(40) NOT NULL,

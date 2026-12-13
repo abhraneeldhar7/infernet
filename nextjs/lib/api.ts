@@ -1,3 +1,5 @@
+import { getToken } from "@clerk/nextjs";
+
 export class ApiError extends Error {
   status: number;
 
@@ -66,15 +68,11 @@ async function send<T>(
 
 export async function apiRequest<T>(
   url: string,
-  token: string,
   method: Method = "GET",
   body?: unknown,
 ): Promise<T> {
-  if (!token) {
-    throw new ApiError(401, "not signed in");
-  }
-
-  return send<T>(url, { Authorization: `Bearer ${token}` }, method, body);
+  const token = await getToken();
+  return send<T>(url, token ? { Authorization: `Bearer ${token}` } : {}, method, body);
 }
 
 export async function apiKeyRequest<T>(

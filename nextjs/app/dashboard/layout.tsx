@@ -7,8 +7,8 @@ import { UserProvider, useUser } from "@/components/providers/user-provider";
 import { WorkspaceProvider, useWorkspaces } from "@/components/providers/workspace-provider";
 
 function DashboardGate({ children }: { children: React.ReactNode }) {
-    const { loading: userLoading, error: userError } = useUser();
-    const { loading: workspaceLoading, error: workspaceError } = useWorkspaces();
+    const { loading: userLoading } = useUser();
+    const { activeWorkspace, loading: workspaceLoading } = useWorkspaces();
 
     if (userLoading || workspaceLoading) {
         return (
@@ -18,10 +18,10 @@ function DashboardGate({ children }: { children: React.ReactNode }) {
         );
     }
 
-    if (userError || workspaceError) {
+    if (!activeWorkspace) {
         return (
             <div className="flex flex-1 items-center justify-center text-sm text-muted-foreground">
-                {userError ?? workspaceError}
+                No workspace found yet.
             </div>
         );
     }

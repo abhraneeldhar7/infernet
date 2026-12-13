@@ -22,6 +22,7 @@ class VerifiedRequest:
     """the claims of a signed in clerk session, after clerk verified them"""
 
     user_id: str
+    is_onboarding_complete: bool = False
     membership: list[Membership] = field(default_factory=list)
 
     def role_in(self, workspace_id: str) -> str | None:
@@ -71,6 +72,7 @@ async def get_verified_request(request: Request) -> VerifiedRequest | None:
 
     return VerifiedRequest(
         user_id=str(user_id),
+        is_onboarding_complete=payload.get("isOnboardingComplete") is True,
         membership=_parse_membership(payload.get("membership")),
     )
 

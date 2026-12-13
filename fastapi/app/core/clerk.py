@@ -36,12 +36,35 @@ def verify_webhook(payload: bytes, headers: dict[str, str]) -> dict:
     return json.loads(payload)
 
 
-async def patch_user_metadata(clerk_user_id: str, public_metadata: dict) -> None:
-    """replace the user's public metadata, which is what session claims read from"""
+def _deep_merge(base: dict, overlay: dict) -> dict:
+    # base: {"membership": [{"workspaceId": "1", "role": "owner"}]}
+    # overlay: {"isOnboardingComplete": True}
+    # -> {"membership": [{"workspaceId": "1", "role": "owner"}], "isOnboardingComplete": True}
+    #
+    # base: {"a": {"x": 1}}
+    # overlay: {"a": {"y": 2}}
+    # -> {"a": {"x": 1, "y": 2}}
+    #
+    # base: {"a": 1}
+    # overlay: {"a": 2}
+    # -> {"a": 2}
+    """recursively merge overlay into base, returning a new dict"""
+    result = dict(base)
+    for key, value in overlay.items():
+        if key in result and isinstance(result[key], dict) and isinstance(value, dict):
+            result[key] = _deep_merge(result[key], value)
+        else:
+            result[key] = value
+    return result
+
+
+async def patch_user_metadata(user_id: str, public_metadata: dict) -> None:
     try:
-        clerk_client.users.update_user_metadata(
-            user_id=clerk_user_id,
-            public_metadata=public_metadata,
+        existing = await clerk_client.users.get_async(user_id=user_id)
+        merged = _deep_merge(existing.public_metadata or {}, public_metadata)
+        await clerk_client.users.update_metadata_async(
+            user_id=user_id,
+            public_metadata=merged,
         )
     except Exception as exc:
         raise ClerkError(f"clerk metadata update failed: {exc}") from exc

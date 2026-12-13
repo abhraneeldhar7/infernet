@@ -10,8 +10,8 @@ providers to support:
     deepseek
     openrouter
     kimi
-    quen
     google ai provider
+    nvidia
 
 ---
 

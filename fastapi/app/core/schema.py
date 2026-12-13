@@ -13,8 +13,7 @@ from utils.helpers import utcnow
 class User(SQLModel, table=True):
     __tablename__ = "users"
 
-    user_id: uuid.UUID = Field(default_factory=uuid.uuid4, sa_column=Column(UUID(as_uuid=True), primary_key=True))
-    clerk_user_id: str = Field(sa_column=Column(String(255), unique=True))
+    user_id: str = Field(sa_column=Column(String(255), primary_key=True))
     email: EmailStr = Field(sa_column=Column(String(320)))
     name: str | None = Field(default=None, sa_column=Column(String(160)))
     created_at: datetime = Field(default_factory=utcnow, sa_column=Column(DateTime(timezone=True)))
@@ -43,9 +42,9 @@ class WorkspaceMember(SQLModel, table=True):
             UUID(as_uuid=True), ForeignKey("workspaces.workspace_id", ondelete="CASCADE"), primary_key=True
         ),
     )
-    user_id: uuid.UUID = Field(
+    user_id: str = Field(
         sa_column=Column(
-            UUID(as_uuid=True), ForeignKey("users.user_id", ondelete="CASCADE"), index=True, primary_key=True
+            String(255), ForeignKey("users.user_id", ondelete="CASCADE"), index=True, primary_key=True
         ),
     )
     role: WorkspaceMemberRole = Field(default=WorkspaceMemberRole.MEMBER, sa_column=Column(String(16)))
@@ -59,9 +58,7 @@ class UserProvider(SQLModel, table=True):
     workspace_id: uuid.UUID = Field(
         sa_column=Column(UUID(as_uuid=True), ForeignKey("workspaces.workspace_id", ondelete="CASCADE"), index=True)
     )
-    owner_id: uuid.UUID = Field(
-        sa_column=Column(UUID(as_uuid=True), ForeignKey("users.user_id", ondelete="CASCADE"), index=True)
-    )
+    owner_id: str = Field(sa_column=Column(String(255), ForeignKey("users.user_id", ondelete="CASCADE"), index=True))
     provider_key: str = Field(sa_column=Column(String(40)))
     name: str | None = Field(default=None, sa_column=Column(String(80)))
     encrypted_key: str = Field(sa_column=Column(Text))
@@ -103,7 +100,7 @@ class Card(SQLModel, table=True):
     workspace_id: uuid.UUID = Field(
         sa_column=Column(UUID(as_uuid=True), ForeignKey("workspaces.workspace_id", ondelete="CASCADE"), index=True)
     )
-    owner_id: uuid.UUID = Field(sa_column=Column(UUID(as_uuid=True), ForeignKey("users.user_id", ondelete="CASCADE")))
+    owner_id: str = Field(sa_column=Column(String(255), ForeignKey("users.user_id", ondelete="CASCADE")))
     provider_id: uuid.UUID = Field(
         sa_column=Column(UUID(as_uuid=True), ForeignKey("user_providers.provider_id"), index=True)
     )
@@ -192,10 +189,10 @@ class SystemLog(SQLModel, table=True):
     workspace_id: uuid.UUID = Field(
         sa_column=Column(UUID(as_uuid=True), ForeignKey("workspaces.workspace_id", ondelete="CASCADE"), index=True)
     )
-    actor_id: uuid.UUID | None = Field(
+    actor_id: str | None = Field(
         default=None,
         sa_column=Column(
-            UUID(as_uuid=True), ForeignKey("users.user_id", ondelete="SET NULL"), nullable=True
+            String(255), ForeignKey("users.user_id", ondelete="SET NULL"), nullable=True
         ),
     )
     entity_type: SystemLogEntity = Field(sa_column=Column(String(40), index=True))

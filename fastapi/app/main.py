@@ -67,7 +67,10 @@ app.include_router(api_router.router)
 app.include_router(v1_gateway.router)
 app.include_router(webhooks_router.router)
 
-
+@app.get("/health")
+def health():
+    return {"msg": "We cooking 🔥"}
+    
 @app.get("/ping")
-async def ping() -> dict:
+def ping() -> dict:
     return {"ok": True}

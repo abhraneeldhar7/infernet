@@ -6,6 +6,13 @@ from app.endpoints.deps import Auth, Session
 from app.core.schema import Workspace
 from app.services.access_control import require_access
 from app.services.workspace_service import workspace_service
+from sqlmodel import Field, SQLModel
+
+
+class WorkspaceActive(SQLModel):
+    active: Workspace | None = None
+    workspaces: list[Workspace] = Field(default_factory=list)
+
 
 router = APIRouter(prefix="/workspaces", tags=["workspaces"])
 
@@ -14,6 +21,14 @@ router = APIRouter(prefix="/workspaces", tags=["workspaces"])
 # list workspaces the caller has access to
 async def list_available(auth: Auth, db: Session) -> list[Workspace]:
     return await workspace_service.list_by_ids(db, auth.workspace_ids())
+
+
+@router.get("/active")
+# resolve the active workspace, falling back to the first available one
+async def read_active(auth: Auth, db: Session, workspace_id: str | None = None) -> WorkspaceActive:
+    workspaces = await workspace_service.list_by_ids(db, auth.workspace_ids())
+    active = next((item for item in workspaces if str(item.workspace_id) == workspace_id), None)
+    return WorkspaceActive(active=active or (workspaces[0] if workspaces else None), workspaces=workspaces)
 
 
 @router.get("/{workspace_id}")

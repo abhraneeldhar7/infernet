@@ -8,8 +8,6 @@ import { Input } from "@/components/ui/input";
 import { InputOTP, InputOTPGroup, InputOTPSlot } from "@/components/ui/input-otp";
 import { Field, FieldGroup, FieldLabel } from "@/components/ui/field";
 
-const AFTER_AUTH = "/dashboard";
-
 function clerkMessage(err: unknown): string | null {
   const errors = (err as { errors?: Array<{ message?: string }> })?.errors;
   return errors?.[0]?.message ?? null;
@@ -142,6 +140,7 @@ export function SignUpForm({
 }
 
 type SignInFormProps = {
+  redirectUrl: string;
   globalLoading: boolean;
   loading: boolean;
   setLoading: (v: boolean) => void;
@@ -150,6 +149,7 @@ type SignInFormProps = {
 };
 
 export function SignInForm({
+  redirectUrl,
   globalLoading,
   loading,
   setLoading,
@@ -182,7 +182,7 @@ export function SignInForm({
       });
 
       if (result.status === "complete" && result.createdSessionId) {
-        await clerk.setActive({ session: result.createdSessionId, redirectUrl: AFTER_AUTH });
+        await clerk.setActive({ session: result.createdSessionId, redirectUrl });
         return;
       }
 
@@ -240,13 +240,14 @@ export function SignInForm({
 type VerifyFormProps = {
   email: string;
   mode: "signup" | "signin";
+  redirectUrl: string;
   globalLoading: boolean;
   loading: boolean;
   setLoading: (v: boolean) => void;
   onBack: () => void;
 };
 
-export function VerifyForm({ email, mode, globalLoading, loading, setLoading, onBack }: VerifyFormProps) {
+export function VerifyForm({ email, mode, redirectUrl, globalLoading, loading, setLoading, onBack }: VerifyFormProps) {
   const clerk = useClerk();
   const [code, setCode] = useState("");
   const [resending, setResending] = useState(false);
@@ -263,7 +264,7 @@ export function VerifyForm({ email, mode, globalLoading, loading, setLoading, on
           toast.error("Verification failed. Try again.");
           return;
         }
-        await clerk.setActive({ session: result.createdSessionId, redirectUrl: AFTER_AUTH });
+        await clerk.setActive({ session: result.createdSessionId, redirectUrl });
         return;
       }
 
@@ -272,7 +273,7 @@ export function VerifyForm({ email, mode, globalLoading, loading, setLoading, on
         toast.error("Invalid code");
         return;
       }
-      await clerk.setActive({ session: result.createdSessionId, redirectUrl: AFTER_AUTH });
+      await clerk.setActive({ session: result.createdSessionId, redirectUrl });
     } catch (err) {
       toast.error(clerkMessage(err) ?? "Invalid code");
     } finally {

@@ -1,75 +1,53 @@
 "use client";
 
-import { useAuth, useClerk } from "@clerk/nextjs";
-import { createContext, useCallback, useContext, useEffect, useState } from "react";
+import { useClerk } from "@clerk/nextjs";
+import { createContext, useContext, useEffect, useState } from "react";
 
-import { ENDPOINTS } from "@/lib/endpoints";
 import { userService } from "@/lib/services/user";
-import type { User } from "@/lib/schema";
+import type { User, Membership } from "@/lib/services/user";
 
 type UserContextValue = {
   user: User | null;
+  membership: Membership[];
   loading: boolean;
-  error: string | null;
-  reload: () => Promise<void>;
   logout: () => Promise<void>;
 };
 
 const UserContext = createContext<UserContextValue | null>(null);
 
 export function UserProvider({ children }: { children: React.ReactNode }) {
-  const { getToken } = useAuth();
   const { signOut } = useClerk();
   const [user, setUser] = useState<User | null>(null);
+  const [membership, setMembership] = useState<Membership[]>([]);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
 
-  const reload = useCallback(async () => {
-    const token = await getToken();
-    if (!token) {
-      setError("not signed in");
-      setLoading(false);
+  const init = async () => {
+    if (!loading) {
       return;
     }
-    setLoading(true);
-    setError(null);
     try {
-      setUser(await userService.me(token));
-    } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "failed to load user");
+      const result = await userService.me();
+      setUser(result.user);
+      setMembership(result.membership);
+    } catch {
+      // keep the current user when the load fails
     } finally {
       setLoading(false);
     }
-  }, [getToken]);
-
-  const logout = useCallback(async () => {
-    await signOut({ redirectUrl: "/login" });
-  }, [signOut]);
+  };
 
   useEffect(() => {
-    let cancelled = false;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- init runs once on mount
+    void init();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- run once on mount
+  }, []);
 
-    getToken()
-      .then((token) => (token ? userService.me(token) : Promise.reject(new Error("not signed in"))))
-      .then((result) => {
-        if (!cancelled) setUser(result);
-      })
-      .catch((caught: unknown) => {
-        if (!cancelled) {
-          setError(caught instanceof Error ? caught.message : "failed to load user");
-        }
-      })
-      .finally(() => {
-        if (!cancelled) setLoading(false);
-      });
-
-    return () => {
-      cancelled = true;
-    };
-  }, [getToken]);
+  const logout = async () => {
+    await signOut({ redirectUrl: "/login" });
+  };
 
   return (
-    <UserContext.Provider value={{ user, loading, error, reload, logout }}>
+    <UserContext.Provider value={{ user, membership, loading, logout }}>
       {children}
     </UserContext.Provider>
   );

@@ -1,14 +1,67 @@
-import { clerkMiddleware, createRouteMatcher } from "@clerk/nextjs/server";
+import { clerkMiddleware } from "@clerk/nextjs/server";
+import { NextResponse, type NextRequest } from "next/server";
 
-/**
- * route protection. this is an optimistic check, fastapi verifies the token
- * again on every request. Next 16 names this file proxy.ts.
- */
-const isProtectedRoute = createRouteMatcher(["/dashboard(.*)"]);
+import { APP_HOME_ROUTE, normalizeRedirect } from "@/lib/redirect";
+
+const loginPath = "/login";
+const ssoPath = "/sso";
+const onboardingPath = "/welcome";
+const protectedPath = "/dashboard";
+
+const authPaths = new Set([loginPath, ssoPath]);
+
+function isProtectedPath(pathname: string) {
+  return pathname === protectedPath || pathname.startsWith(`${protectedPath}/`);
+}
+
+function redirectTo(path: string, request: NextRequest, redirectUrl?: string) {
+  const url = request.nextUrl.clone();
+  url.pathname = path;
+  url.search = "";
+
+  if (redirectUrl) {
+    url.searchParams.set("redirect_url", normalizeRedirect(redirectUrl));
+  }
+
+  return NextResponse.redirect(url);
+}
 
 export default clerkMiddleware(async (auth, request) => {
-  if (isProtectedRoute(request)) {
-    await auth.protect();
+  const { isAuthenticated, sessionClaims } = await auth();
+  const { pathname, search } = request.nextUrl;
+
+  const isAuthRoute = authPaths.has(pathname);
+  const isOnboardingRoute = pathname === onboardingPath;
+  const isOnboardingComplete = sessionClaims?.isOnboardingComplete === true;
+
+  if (isAuthRoute) {
+    if (isAuthenticated) {
+      return redirectTo(APP_HOME_ROUTE, request);
+    }
+    return;
+  }
+
+  if (isOnboardingRoute) {
+    if (!isAuthenticated) {
+      return redirectTo(loginPath, request);
+    }
+    if (isOnboardingComplete) {
+      return redirectTo(APP_HOME_ROUTE, request);
+    }
+    return;
+  }
+
+  // everything not auth, onboarding or protected is public
+  if (!isProtectedPath(pathname)) {
+    return;
+  }
+
+  if (!isAuthenticated) {
+    return redirectTo(loginPath, request, `${pathname}${search}`);
+  }
+
+  if (!isOnboardingComplete) {
+    return redirectTo(onboardingPath, request, `${pathname}${search}`);
   }
 });
 

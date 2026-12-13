@@ -7,4 +7,7 @@ export const userService = {
 
   update: (token: string, input: UpdateUserInput): Promise<User> =>
     apiRequest<User>(ENDPOINTS.user.update(), token, "PATCH", input),
+
+  completeOnboarding: (token: string): Promise<void> =>
+    apiRequest<void>(ENDPOINTS.user.completeOnboarding(), token, "POST"),
 };

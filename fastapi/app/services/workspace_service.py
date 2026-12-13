@@ -19,7 +19,7 @@ class WorkspaceService:
             raise NotFound("workspace not found")
         return workspace
 
-    async def list_for_user(self, db: AsyncSession, user_id: uuid.UUID) -> list[Workspace]:
+    async def list_for_user(self, db: AsyncSession, user_id: str) -> list[Workspace]:
         memberships = await workspace_member_repository.list(db, user_id=user_id)
         workspaces = []
         for membership in memberships:
@@ -40,7 +40,7 @@ class WorkspaceService:
     async def create(
         self,
         db: AsyncSession,
-        owner_id: uuid.UUID,
+        owner_id: str,
         name: str = "Personal",
         role: WorkspaceMemberRole = WorkspaceMemberRole.OWNER,
     ) -> Workspace:
@@ -63,7 +63,7 @@ class WorkspaceService:
         self,
         db: AsyncSession,
         workspace_id: uuid.UUID,
-        user_id: uuid.UUID,
+        user_id: str,
         role: WorkspaceMemberRole = WorkspaceMemberRole.MEMBER,
     ) -> WorkspaceMember:
         member = await workspace_member_repository.get(db, workspace_id=workspace_id, user_id=user_id)
@@ -77,17 +77,17 @@ class WorkspaceService:
         await self.sync_claim(db, user_id)
         return member
 
-    async def remove_member(self, db: AsyncSession, workspace_id: uuid.UUID, user_id: uuid.UUID) -> None:
+    async def remove_member(self, db: AsyncSession, workspace_id: uuid.UUID, user_id: str) -> None:
         await workspace_member_repository.delete(db, workspace_id=workspace_id, user_id=user_id)
         await self.sync_claim(db, user_id)
 
-    async def sync_claim(self, db: AsyncSession, user_id: uuid.UUID) -> None:
+    async def sync_claim(self, db: AsyncSession, user_id: str) -> None:
         user = await user_repository.get(db, user_id=user_id)
         if user is None:
             return
         members = await workspace_member_repository.list(db, user_id=user_id)
         try:
-            await patch_user_metadata(user.clerk_user_id, {"membership": membership_claim(members)})
+            await patch_user_metadata(user.user_id, {"membership": membership_claim(members)})
         except ClerkError:
             pass
 
