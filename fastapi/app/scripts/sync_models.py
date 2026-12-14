@@ -1,18 +1,21 @@
 import os
+from contextlib import AsyncExitStack
 from dataclasses import dataclass
 from pathlib import Path
 
 import httpx
 from dotenv import load_dotenv
+from sqlalchemy import update
 
 from app.core.database import AsyncSessionLocal, dispose_engine
-from app.providers.providers import PROVIDERS, Provider, normalise, provider_for_model
+from app.core.schema import Model
+from app.providers.providers import PROVIDERS, Provider, normalise
+from app.scripts.litellm_source import fetch_litellm, limit_lookup
 from app.services.model_service import model_service
 from utils.helpers import utcnow
 
 TIMEOUT = 60.0
 OUTPUT_DIR = Path(__file__).resolve().parent / "output"
-LITELLM_URL = "https://raw.githubusercontent.com/BerriAI/litellm/main/model_prices_and_context_window.json"
 
 # load project .env so provider catalogue keys are available to os.environ
 load_dotenv(Path(__file__).resolve().parents[2] / ".env")
@@ -27,105 +30,95 @@ class Result:
 
 async def sync_models(local: bool = True) -> list[Result]:
     """one write per provider. running it again overwrites the same rows."""
-    if local:
-        return await _sync_models_local()
-
-    results: list[Result] = []
-    async with AsyncSessionLocal() as db, httpx.AsyncClient(timeout=TIMEOUT) as client:
-        for provider in PROVIDERS.values():
-            try:
-                records = await _fetch(client, provider)
-            except Exception as exc:  # noqa: BLE001, one provider down must not stop the rest
-                await db.rollback()
-                results.append(Result(provider.key, 0, str(exc)))
-                continue
-
-            written = await model_service.upsert_models(db, provider.key, records)
-            await db.commit()
-            results.append(Result(provider.key, written))
-
-    await dispose_engine()
-    return results
-
-
-async def _sync_models_local() -> list[Result]:
-    OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
     results: list[Result] = []
     provider_records: dict[str, list[dict] | None] = {}
-    now = utcnow().isoformat()
 
-    # load litellm json once to enrich missing context limits from provider catalogs
-    litellm_lookup: dict[str, dict] = {}
-    async with httpx.AsyncClient(timeout=120.0) as client:
-        try:
-            resp = await client.get(LITELLM_URL)
-            resp.raise_for_status()
-            raw = resp.json()
-            for key, entry in raw.items():
-                if not isinstance(entry, dict):
-                    continue
-                model_id = key.rsplit("/", 1)[-1]
-                litellm_lookup[model_id] = {
-                    "context_window": entry.get("max_input_tokens"),
-                    "max_output_tokens": entry.get("max_output_tokens"),
-                }
-        except Exception:  # noqa: BLE001 - litellm is optional enrichment
-            pass
+    async with AsyncExitStack() as stack:
+        client = await stack.enter_async_context(httpx.AsyncClient(timeout=TIMEOUT))
+        db = None if local else await stack.enter_async_context(AsyncSessionLocal())
+        limits = await _load_limits(client)
 
         for provider in PROVIDERS.values():
             try:
-                records = await _fetch(client, provider)
-                records = [r for r in records if r.get("model_id")]
-                # enrich missing context limits from litellm (provider catalog is source of truth for model list)
-                for rec in records:
-                    if not rec.get("context_window") or not rec.get("max_output_tokens"):
-                        lit = litellm_lookup.get(rec["model_id"], {})
-                        if not lit:
-                            lit = litellm_lookup.get(rec["model_id"].rsplit("/", 1)[-1], {})
-                        if not rec.get("context_window") and lit.get("context_window"):
-                            rec["context_window"] = lit["context_window"]
-                        if not rec.get("max_output_tokens") and lit.get("max_output_tokens"):
-                            rec["max_output_tokens"] = lit["max_output_tokens"]
-                results.append(Result(provider.key, len(records), None))
-                provider_records[provider.key] = records
+                records = await _records(client, provider)
+                _fill_limits(records, provider.key, limits)
+                if db is None:
+                    provider_records[provider.key] = records
+                    results.append(Result(provider.key, len(records)))
+                else:
+                    written = await model_service.upsert_models(db, provider.key, records)
+                    await _deprecate_missing(db, provider.key, records)
+                    await db.commit()
+                    results.append(Result(provider.key, written))
             except Exception as exc:  # noqa: BLE001, one provider down must not stop the rest
-                results.append(Result(provider.key, 0, str(exc)))
+                if db is not None:
+                    await db.rollback()
                 provider_records[provider.key] = None
+                results.append(Result(provider.key, 0, str(exc)))
 
-    lines = ["# Models", ""]
-    total = 0
-    for r in results:
-        if r.error:
-            lines.append(f"- {r.provider_key}: ERROR - {r.error}")
-        else:
-            lines.append(f"- {r.provider_key}: {r.models} models")
-            total += r.models
-    lines.append("")
-    lines.append(f"Total: {total} models")
-    lines.append("")
-
-    for r in results:
-        records = provider_records.get(r.provider_key)
-        if records is None:
-            continue
-        lines.append(f"## {r.provider_key} ({len(records)} models)")
-        lines.append("")
-        lines.append(
-            "| provider_key | model_id | display_name | input_modalities | output_modalities | context_window | max_output_tokens | supports_streaming | supports_tools | is_deprecated | indexed_at | created_at |"
-        )
-        lines.append(
-            "|---|---|---|---|---|---|---|---|---|---|---|---|"
-        )
-        for rec in sorted(records, key=lambda x: str(x.get("model_id", ""))):
-            lines.append(
-                f"| {r.provider_key} | {rec.get('model_id', '-')} | {rec.get('display_name') or '-'} | {','.join(rec.get('input_modalities') or ['text'])} | {','.join(rec.get('output_modalities') or ['text'])} | {rec.get('context_window') or '-'} | {rec.get('max_output_tokens') or '-'} | {'yes' if rec.get('supports_streaming') else 'no'} | {'yes' if rec.get('supports_tools') else 'no'} | {'yes' if rec.get('is_deprecated') else 'no'} | {now} | {now} |"
-            )
-        lines.append("")
-
-    (OUTPUT_DIR / "models.md").write_text("\n".join(lines))
-    print(f"wrote {OUTPUT_DIR / 'models.md'}")
-
+    if local:
+        _write_report(results, provider_records)
+    else:
+        await dispose_engine()
     return results
+
+
+async def _deprecate_missing(db, provider_key: str, records: list[dict]) -> None:
+    returned = {record["model_id"] for record in records}
+    existing = await model_service.list_for_provider(db, provider_key)
+    missing = [model.model_id for model in existing if model.model_id not in returned]
+    if missing:
+        await db.execute(
+            update(Model)
+            .where(Model.provider_key == provider_key, Model.model_id.in_(missing))
+            .values(is_deprecated=True)
+        )
+
+
+async def _load_limits(client: httpx.AsyncClient) -> dict[tuple[str, str], tuple[int | None, int | None]]:
+    try:
+        return limit_lookup(await fetch_litellm(client))
+    except Exception:  # noqa: BLE001, litellm limits are optional enrichment
+        return {}
+
+
+def _fill_limits(
+    records: list[dict],
+    provider_key: str,
+    limits: dict[tuple[str, str], tuple[int | None, int | None]],
+) -> None:
+    for record in records:
+        context, output = limits.get((provider_key, record["model_id"]), (None, None))
+        if not record.get("context_window") and context:
+            record["context_window"] = context
+        if not record.get("max_output_tokens") and output:
+            record["max_output_tokens"] = output
+
+
+async def _records(client: httpx.AsyncClient, provider: Provider) -> list[dict]:
+    records = [record for record in await _fetch(client, provider) if record.get("model_id")]
+    if not records:
+        raise RuntimeError("no models returned")
+    for record in records:
+        record["model_type"] = _model_type(record)
+    return records
+
+
+def _model_type(record: dict) -> str:
+    output = {str(value).lower() for value in record.get("output_modalities") or []}
+    for kind in ("video", "image", "audio"):
+        if kind in output:
+            return kind
+    text = f"{record.get('model_id', '')} {record.get('display_name') or ''}".lower()
+    if "embedding" in text:
+        return "embedding"
+    if any(word in text for word in ("tts", "whisper", "transcribe", "audio", "speech", "lyria")):
+        return "audio"
+    if any(word in text for word in ("image", "dall-e", "nano-banana")):
+        return "image"
+    if any(word in text for word in ("video", "veo", "sora")):
+        return "video"
+    return "chat"
 
 
 async def _fetch(client: httpx.AsyncClient, provider: Provider) -> list[dict]:
@@ -147,9 +140,6 @@ async def _fetch(client: httpx.AsyncClient, provider: Provider) -> list[dict]:
         return [normalise(_google(record)) for record in response.json().get("models", []) if record.get("name")]
 
     if provider.key == "anthropic":
-        # anthropic does not expose a public /v1/models catalog in openai format;
-        # transform its response into the normalised shape. context limits are
-        # filled later from litellm enrichment.
         response = await client.get(
             "https://api.anthropic.com/v1/models",
             headers={"Authorization": f"Bearer {key}", "anthropic-version": "2023-06-01"},
@@ -173,3 +163,36 @@ def _google(record: dict) -> dict:
         "supported_generation_methods": methods,
         "supports_tools": "generateContent" in methods,
     }
+
+
+def _write_report(results: list[Result], provider_records: dict[str, list[dict] | None]) -> None:
+    OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
+    now = utcnow().isoformat()
+    lines = ["# Models", ""]
+    total = 0
+    for result in results:
+        if result.error:
+            lines.append(f"- {result.provider_key}: ERROR - {result.error}")
+        else:
+            lines.append(f"- {result.provider_key}: {result.models} models")
+            total += result.models
+    lines.extend(["", f"Total: {total} models", ""])
+
+    for result in results:
+        records = provider_records.get(result.provider_key)
+        if records is None:
+            continue
+        lines.append(f"## {result.provider_key} ({len(records)} models)")
+        lines.append("")
+        lines.append(
+            "| provider_key | model_id | display_name | model_type | input_modalities | output_modalities | context_window | max_output_tokens | supports_streaming | supports_tools | is_deprecated | indexed_at | created_at |"
+        )
+        lines.append("|---|---|---|---|---|---|---|---|---|---|---|---|---|")
+        for record in sorted(records, key=lambda item: str(item.get("model_id", ""))):
+            lines.append(
+                f"| {result.provider_key} | {record.get('model_id', '-')} | {record.get('display_name') or '-'} | {record.get('model_type')} | {','.join(record.get('input_modalities') or ['text'])} | {','.join(record.get('output_modalities') or ['text'])} | {record.get('context_window') or '-'} | {record.get('max_output_tokens') or '-'} | {'yes' if record.get('supports_streaming') else 'no'} | {'yes' if record.get('supports_tools') else 'no'} | {'yes' if record.get('is_deprecated') else 'no'} | {now} | {now} |"
+            )
+        lines.append("")
+
+    (OUTPUT_DIR / "models.md").write_text("\n".join(lines))
+    print(f"wrote {OUTPUT_DIR / 'models.md'}")

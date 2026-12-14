@@ -1,126 +1,219 @@
-import httpx
+import json
+from contextlib import AsyncExitStack
 from pathlib import Path
+from typing import Any
+
+import httpx
+from sqlalchemy import select
 
 from app.core.database import AsyncSessionLocal, dispose_engine
-from app.providers.providers import provider_for_model
+from app.core.schema import Model
+from app.providers.providers import PROVIDERS, Provider
+from app.scripts.litellm_source import fetch_litellm, price_rows as litellm_price_rows
 from app.services.pricing_service import pricing_service
 from utils.helpers import utcnow
 
-SOURCE_URL = "https://raw.githubusercontent.com/BerriAI/litellm/main/model_prices_and_context_window.json"
-CHAT_MODES = {"chat", "completion"}
 TIMEOUT = 120.0
 OUTPUT_DIR = Path(__file__).resolve().parent / "output"
-
-
-def _per_million(value) -> float:
-    try:
-        return float(value or 0) * 1000000
-    except (TypeError, ValueError):
-        return 0.0
-
-
-def _money(value) -> str:
-    if value is None or value == 0:
-        return "-"
-    return f"{value:.6f}"
-
-
-def parse_entry(key: str, entry: dict) -> tuple[str, dict] | None:
-    """one litellm record as (provider_key, price row), or None to skip"""
-    if not isinstance(entry, dict) or entry.get("mode") not in CHAT_MODES:
-        return None
-    if entry.get("input_cost_per_token") is None and entry.get("output_cost_per_token") is None:
-        return None
-    # litellm prefixes provider labels with a slash (anthropic/, gemini/, ...).
-    # the slash prefix is a gateway label, the prefix we accept is the model id.
-    model_id = key.rsplit("/", 1)[-1]
-    if not model_id:
-        return None
-
-    provider_key = provider_for_model(model_id)
-    if provider_key is None:
-        return None
-
-    return provider_key, {
-        "model_id": model_id,
-        "input_per_1m": _per_million(entry.get("input_cost_per_token")),
-        "output_per_1m": _per_million(entry.get("output_cost_per_token")),
-        "cached_input_per_1m": _per_million(entry.get("cache_read_input_token_cost")),
-        "cache_write_per_1m": _per_million(entry.get("cache_creation_input_token_cost")),
-        "reasoning_per_1m": (
-            _per_million(entry["output_cost_per_reasoning_token"])
-            if entry.get("output_cost_per_reasoning_token")
-            else None
-        ),
-    }
+PUBLIC_PRICE_PROVIDERS = {"openrouter", "vercel"}
 
 
 async def sync_prices(local: bool = True) -> dict[str, int]:
-    """fetch the litellm rate list and write one chunk per provider"""
-    if local:
-        return await _sync_prices_local()
-
-    async with httpx.AsyncClient(timeout=TIMEOUT) as client:
-        response = await client.get(SOURCE_URL)
-        response.raise_for_status()
-        raw = response.json()
-
-    grouped: dict[str, dict[str, dict]] = {}
-    for key, entry in raw.items():
-        parsed = parse_entry(key, entry)
-        if parsed is None:
-            continue
-        provider_key, row = parsed
-        grouped.setdefault(provider_key, {}).setdefault(row["model_id"], row)
-
+    """fetch one source per provider and write the rows that match the catalog."""
     written: dict[str, int] = {}
-    async with AsyncSessionLocal() as db:
-        for provider_key, rows in grouped.items():
-            written[provider_key] = await pricing_service.upsert_prices(db, provider_key, list(rows.values()))
-            await db.commit()
+    report: list[tuple[str, list[dict], str | None]] = []
 
+    async with AsyncExitStack() as stack:
+        client = await stack.enter_async_context(httpx.AsyncClient(timeout=TIMEOUT))
+        db = await stack.enter_async_context(AsyncSessionLocal())
+        catalog = await _catalog(db)
+        litellm_raw = None
+        if any(provider.key not in PUBLIC_PRICE_PROVIDERS and catalog.get(provider.key) for provider in PROVIDERS.values()):
+            try:
+                litellm_raw = await fetch_litellm(client)
+            except Exception:  # noqa: BLE001, keep providers with public prices alive
+                litellm_raw = None
+
+        for provider in PROVIDERS.values():
+            try:
+                rows = await _provider_prices(client, provider, catalog.get(provider.key, set()), litellm_raw)
+                if local:
+                    report.append((provider.key, rows, None))
+                    written[provider.key] = len(rows)
+                else:
+                    written[provider.key] = await pricing_service.upsert_prices(db, provider.key, rows)
+                    await db.commit()
+            except Exception as exc:  # noqa: BLE001, one provider down must not stop the rest
+                if local:
+                    report.append((provider.key, [], str(exc)))
+                else:
+                    await db.rollback()
+                written[provider.key] = 0
+
+    if local:
+        _write_report(report)
     await dispose_engine()
     return written
 
 
-async def _sync_prices_local() -> dict[str, int]:
-    OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
+async def _catalog(db) -> dict[str, set[str]]:
+    statement = select(Model.provider_key, Model.model_id).where(Model.is_deprecated.is_(False))
+    result: dict[str, set[str]] = {}
+    for provider_key, model_id in (await db.execute(statement)).all():
+        result.setdefault(provider_key, set()).add(model_id)
+    return result
 
-    async with httpx.AsyncClient(timeout=TIMEOUT) as client:
-        response = await client.get(SOURCE_URL)
+
+async def _provider_prices(
+    client: httpx.AsyncClient,
+    provider: Provider,
+    catalog_ids: set[str],
+    litellm_raw: dict[str, Any] | None,
+) -> list[dict]:
+    if not catalog_ids:
+        return []
+    if provider.key in PUBLIC_PRICE_PROVIDERS:
+        if provider.models_url is None:
+            return []
+        response = await client.get(provider.models_url)
         response.raise_for_status()
-        raw = response.json()
+        if provider.key == "openrouter":
+            return _openrouter_prices(response.json(), catalog_ids)
+        return _vercel_prices(response.json(), catalog_ids)
+    if litellm_raw is None:
+        return []
+    return litellm_price_rows(litellm_raw, provider.key, catalog_ids)
 
-    grouped: dict[str, dict[str, dict]] = {}
-    for key, entry in raw.items():
-        parsed = parse_entry(key, entry)
-        if parsed is None:
+
+def _openrouter_prices(payload: dict, catalog_ids: set[str]) -> list[dict]:
+    rows: dict[str, dict] = {}
+    for item in payload.get("data") or []:
+        if not isinstance(item, dict) or item.get("id") not in catalog_ids:
             continue
-        provider_key, row = parsed
-        grouped.setdefault(provider_key, {}).setdefault(row["model_id"], row)
+        pricing = item.get("pricing")
+        if not isinstance(pricing, dict):
+            continue
+        row = _openrouter_row(item["id"], pricing)
+        if row is not None:
+            rows.setdefault(item["id"], row)
+    return list(rows.values())
 
+
+def _openrouter_row(model_id: str, pricing: dict) -> dict | None:
+    input_per_1m = _per_million(pricing.get("prompt"))
+    output_per_1m = _per_million(pricing.get("completion"))
+    cached_input_per_1m = _per_million(pricing.get("input_cache_read"))
+    cache_write_per_1m = _per_million(pricing.get("input_cache_write"))
+    reasoning_per_1m = _per_million(pricing.get("internal_reasoning"))
+    if reasoning_per_1m is None:
+        reasoning_per_1m = output_per_1m
+    if None in (input_per_1m, output_per_1m, cached_input_per_1m, cache_write_per_1m, reasoning_per_1m):
+        return None
+    return {
+        "model_id": model_id,
+        "input_per_1m": input_per_1m,
+        "output_per_1m": output_per_1m,
+        "cached_input_per_1m": cached_input_per_1m,
+        "cache_write_per_1m": cache_write_per_1m,
+        "reasoning_per_1m": reasoning_per_1m,
+        "audio_input_token_per_1m": _per_million(pricing.get("audio")),
+        "audio_output_token_per_1m": _per_million(pricing.get("audio_output")),
+        "image_input_token_per_1m": _per_million(pricing.get("image")),
+        "image_output_token_per_1m": _per_million(pricing.get("image_output")),
+        "image_per_unit": None,
+        "audio_per_second": None,
+        "video_per_second": None,
+        "per_request": _number(pricing.get("request")),
+    }
+
+
+def _vercel_prices(payload: dict, catalog_ids: set[str]) -> list[dict]:
+    rows: dict[str, dict] = {}
+    for item in payload.get("data") or []:
+        if not isinstance(item, dict) or item.get("id") not in catalog_ids:
+            continue
+        pricing = item.get("pricing")
+        if not isinstance(pricing, dict):
+            continue
+        row = _vercel_row(item["id"], pricing)
+        if row is not None:
+            rows.setdefault(item["id"], row)
+    return list(rows.values())
+
+
+def _vercel_row(model_id: str, pricing: dict) -> dict | None:
+    input_per_1m = _per_million(pricing.get("input"))
+    output_per_1m = _per_million(pricing.get("output"))
+    cached_input_per_1m = _per_million(pricing.get("input_cache_read"))
+    cache_write_per_1m = _per_million(pricing.get("input_cache_write"))
+    reasoning_per_1m = _per_million(pricing.get("reasoning"))
+    if reasoning_per_1m is None:
+        reasoning_per_1m = output_per_1m
+    if None in (input_per_1m, output_per_1m, cached_input_per_1m, cache_write_per_1m, reasoning_per_1m):
+        return None
+    return {
+        "model_id": model_id,
+        "input_per_1m": input_per_1m,
+        "output_per_1m": output_per_1m,
+        "cached_input_per_1m": cached_input_per_1m,
+        "cache_write_per_1m": cache_write_per_1m,
+        "reasoning_per_1m": reasoning_per_1m,
+        "audio_input_token_per_1m": _per_million(pricing.get("audio_input_token_cost")),
+        "audio_output_token_per_1m": _per_million(pricing.get("audio_output_token_cost")),
+        "image_input_token_per_1m": None,
+        "image_output_token_per_1m": None,
+        "image_per_unit": _number(pricing.get("image")),
+        "audio_per_second": _number(pricing.get("speech_output_cost_per_second")),
+        "video_per_second": None,
+        "per_request": _number(pricing.get("request")),
+    }
+
+
+def _per_million(value: Any) -> float | None:
+    number = _number(value)
+    return round(number * 1_000_000, 8) if number is not None else None
+
+
+def _number(value: Any) -> float | None:
+    try:
+        return float(value) if value is not None else None
+    except (TypeError, ValueError):
+        return None
+
+
+def _money(value: float | None) -> str:
+    if value is None:
+        return "-"
+    return f"{value:.6f}"
+
+
+def _write_report(report: list[tuple[str, list[dict], str | None]]) -> None:
+    OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
     now = utcnow().isoformat()
     lines = ["# Prices", ""]
     total = 0
-    for provider_key, rows in grouped.items():
-        models = sorted(rows.values(), key=lambda r: r["model_id"])
-        total += len(models)
-        lines.append(f"## {provider_key} ({len(models)} models)")
+    for provider_key, rows, error in report:
+        if error:
+            lines.extend([f"- {provider_key}: ERROR - {error}", ""])
+            continue
+        total += len(rows)
+        lines.append(f"## {provider_key} ({len(rows)} models)")
         lines.append("")
         lines.append(
-            "| provider_key | model_id | input_per_1m | output_per_1m | cached_input_per_1m | cache_write_per_1m | reasoning_per_1m | last_synced_at |"
+            "| provider_key | model_id | input_per_1m | output_per_1m | cached_input_per_1m | cache_write_per_1m | reasoning_per_1m | extra_fields | last_synced_at |"
         )
-        lines.append(
-            "|---|---|---|---|---|---|---|---|"
-        )
-        for r in models:
+        lines.append("|---|---|---|---|---|---|---|---|---|")
+        for row in sorted(rows, key=lambda item: item["model_id"]):
+            extra = {
+                key: value
+                for key, value in row.items()
+                if key not in ("model_id", "input_per_1m", "output_per_1m", "cached_input_per_1m", "cache_write_per_1m", "reasoning_per_1m") and value
+            }
             lines.append(
-                f"| {provider_key} | {r['model_id']} | {_money(r['input_per_1m'])} | {_money(r['output_per_1m'])} | {_money(r['cached_input_per_1m'])} | {_money(r['cache_write_per_1m'])} | {_money(r['reasoning_per_1m'])} | {now} |"
+                f"| {provider_key} | {row['model_id']} | {_money(row.get('input_per_1m'))} | {_money(row.get('output_per_1m'))} | {_money(row.get('cached_input_per_1m'))} | {_money(row.get('cache_write_per_1m'))} | {_money(row.get('reasoning_per_1m'))} | {json.dumps(extra, separators=(',', ':'))} | {now} |"
             )
         lines.append("")
     lines.append(f"Total: {total} model prices")
 
     (OUTPUT_DIR / "prices.md").write_text("\n".join(lines))
     print(f"wrote {OUTPUT_DIR / 'prices.md'}")
-
-    return {k: len(v) for k, v in grouped.items()}
