@@ -200,7 +200,7 @@ def _write_report(report: list[tuple[str, list[dict], str | None]]) -> None:
         lines.append(f"## {provider_key} ({len(rows)} models)")
         lines.append("")
         lines.append(
-            "| provider_key | model_id | input_per_1m | output_per_1m | cached_input_per_1m | cache_write_per_1m | reasoning_per_1m | extra_fields | last_synced_at |"
+            "| provider_key | model_id | input_per_1m | output_per_1m | cached_input_per_1m | cache_write_per_1m | reasoning_per_1m | extra_fields | last_synced_price_at |"
         )
         lines.append("|---|---|---|---|---|---|---|---|---|")
         for row in sorted(rows, key=lambda item: item["model_id"]):

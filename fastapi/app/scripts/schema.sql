@@ -44,6 +44,20 @@ CREATE TABLE IF NOT EXISTS models (
     supports_streaming boolean      NOT NULL,
     supports_tools     boolean      NOT NULL,
     is_deprecated      boolean      NOT NULL,
+    input_per_1m        numeric(18,8) NOT NULL DEFAULT 0,
+    output_per_1m       numeric(18,8) NOT NULL DEFAULT 0,
+    cached_input_per_1m numeric(18,8) NOT NULL DEFAULT 0,
+    cache_write_per_1m  numeric(18,8) NOT NULL DEFAULT 0,
+    reasoning_per_1m    numeric(18,8) NOT NULL DEFAULT 0,
+    audio_input_token_per_1m numeric(18,8) NOT NULL DEFAULT 0,
+    audio_output_token_per_1m numeric(18,8) NOT NULL DEFAULT 0,
+    image_input_token_per_1m numeric(18,8) NOT NULL DEFAULT 0,
+    image_output_token_per_1m numeric(18,8) NOT NULL DEFAULT 0,
+    image_per_unit      numeric(18,8) NOT NULL DEFAULT 0,
+    audio_per_second    numeric(18,8) NOT NULL DEFAULT 0,
+    video_per_second    numeric(18,8) NOT NULL DEFAULT 0,
+    per_request         numeric(18,8) NOT NULL DEFAULT 0,
+    last_synced_price_at timestamptz,
     indexed_at         timestamptz  NOT NULL,
     created_at         timestamptz  NOT NULL,
     PRIMARY KEY (provider_key, model_id)
@@ -62,26 +76,6 @@ CREATE TABLE IF NOT EXISTS cards (
     token_limit_window  varchar(16),
     created_at          timestamptz  NOT NULL,
     updated_at          timestamptz  NOT NULL
-);
-
-CREATE TABLE IF NOT EXISTS model_prices (
-    provider_key        varchar(40)   NOT NULL,
-    model_id            varchar(200)  NOT NULL,
-    input_per_1m        numeric(18,8) NOT NULL,
-    output_per_1m       numeric(18,8) NOT NULL,
-    cached_input_per_1m numeric(18,8) NOT NULL,
-    cache_write_per_1m  numeric(18,8) NOT NULL,
-    reasoning_per_1m    numeric(18,8) NOT NULL,
-    audio_input_token_per_1m numeric(18,8) NOT NULL,
-    audio_output_token_per_1m numeric(18,8) NOT NULL,
-    image_input_token_per_1m numeric(18,8) NOT NULL,
-    image_output_token_per_1m numeric(18,8) NOT NULL,
-    image_per_unit      numeric(18,8) NOT NULL,
-    audio_per_second    numeric(18,8) NOT NULL,
-    video_per_second    numeric(18,8) NOT NULL,
-    per_request         numeric(18,8) NOT NULL,
-    last_synced_at      timestamptz   NOT NULL,
-    PRIMARY KEY (provider_key, model_id)
 );
 
 CREATE TABLE IF NOT EXISTS usage_logs (

@@ -16,6 +16,15 @@ from utils.helpers import utcnow
 
 TIMEOUT = 60.0
 OUTPUT_DIR = Path(__file__).resolve().parent / "output"
+_MODEL_TYPES = {
+    "language": "chat",
+    "chat": "chat",
+    "text": "chat",
+    "embedding": "embedding",
+    "image": "image",
+    "audio": "audio",
+    "video": "video",
+}
 
 # load project .env so provider catalogue keys are available to os.environ
 load_dotenv(Path(__file__).resolve().parents[2] / ".env")
@@ -105,19 +114,13 @@ async def _records(client: httpx.AsyncClient, provider: Provider) -> list[dict]:
 
 
 def _model_type(record: dict) -> str:
+    explicit = str(record.get("type") or "").lower()
+    if explicit:
+        return _MODEL_TYPES.get(explicit, "chat")
     output = {str(value).lower() for value in record.get("output_modalities") or []}
-    for kind in ("video", "image", "audio"):
+    for kind in ("video", "image", "audio", "embedding"):
         if kind in output:
             return kind
-    text = f"{record.get('model_id', '')} {record.get('display_name') or ''}".lower()
-    if "embedding" in text:
-        return "embedding"
-    if any(word in text for word in ("tts", "whisper", "transcribe", "audio", "speech", "lyria")):
-        return "audio"
-    if any(word in text for word in ("image", "dall-e", "nano-banana")):
-        return "image"
-    if any(word in text for word in ("video", "veo", "sora")):
-        return "video"
     return "chat"
 
 
@@ -154,14 +157,11 @@ async def _fetch(client: httpx.AsyncClient, provider: Provider) -> list[dict]:
 
 def _google(record: dict) -> dict:
     """google lists "models/gemini-..." and does not use the openai id field"""
-    methods = record.get("supportedGenerationMethods") or []
     return {
         "id": record["name"].removeprefix("models/"),
         "name": record.get("displayName"),
         "input_token_limit": record.get("inputTokenLimit"),
         "output_token_limit": record.get("outputTokenLimit"),
-        "supported_generation_methods": methods,
-        "supports_tools": "generateContent" in methods,
     }
 
 
