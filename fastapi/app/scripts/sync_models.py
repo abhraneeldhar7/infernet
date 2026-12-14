@@ -110,6 +110,8 @@ async def _records(client: httpx.AsyncClient, provider: Provider) -> list[dict]:
         raise RuntimeError("no models returned")
     for record in records:
         record["model_type"] = _model_type(record)
+        if not record.get("supports_streaming") and record["model_type"] == "chat":
+            record["supports_streaming"] = True
     return records
 
 

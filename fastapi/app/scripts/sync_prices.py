@@ -100,21 +100,16 @@ def _openrouter_prices(payload: dict, catalog_ids: set[str]) -> list[dict]:
 
 
 def _openrouter_row(model_id: str, pricing: dict) -> dict | None:
-    input_per_1m = _per_million(pricing.get("prompt"))
     output_per_1m = _per_million(pricing.get("completion"))
-    cached_input_per_1m = _per_million(pricing.get("input_cache_read"))
-    cache_write_per_1m = _per_million(pricing.get("input_cache_write"))
     reasoning_per_1m = _per_million(pricing.get("internal_reasoning"))
     if reasoning_per_1m is None:
         reasoning_per_1m = output_per_1m
-    if None in (input_per_1m, output_per_1m, cached_input_per_1m, cache_write_per_1m, reasoning_per_1m):
-        return None
-    return {
+    row = {
         "model_id": model_id,
-        "input_per_1m": input_per_1m,
+        "input_per_1m": _per_million(pricing.get("prompt")),
         "output_per_1m": output_per_1m,
-        "cached_input_per_1m": cached_input_per_1m,
-        "cache_write_per_1m": cache_write_per_1m,
+        "cached_input_per_1m": _per_million(pricing.get("input_cache_read")),
+        "cache_write_per_1m": _per_million(pricing.get("input_cache_write")),
         "reasoning_per_1m": reasoning_per_1m,
         "audio_input_token_per_1m": _per_million(pricing.get("audio")),
         "audio_output_token_per_1m": _per_million(pricing.get("audio_output")),
@@ -125,6 +120,9 @@ def _openrouter_row(model_id: str, pricing: dict) -> dict | None:
         "video_per_second": None,
         "per_request": _number(pricing.get("request")),
     }
+    if all(value is None for key, value in row.items() if key != "model_id"):
+        return None
+    return row
 
 
 def _vercel_prices(payload: dict, catalog_ids: set[str]) -> list[dict]:
@@ -141,32 +139,45 @@ def _vercel_prices(payload: dict, catalog_ids: set[str]) -> list[dict]:
     return list(rows.values())
 
 
+def _list_cost(entries: object, key: str) -> float | None:
+    """first entry of a tiered price list, e.g. lowest resolution or default size"""
+    if not isinstance(entries, list):
+        return None
+    for entry in entries:
+        if isinstance(entry, dict):
+            value = _number(entry.get(key))
+            if value is not None:
+                return value
+    return None
+
+
 def _vercel_row(model_id: str, pricing: dict) -> dict | None:
-    input_per_1m = _per_million(pricing.get("input"))
     output_per_1m = _per_million(pricing.get("output"))
-    cached_input_per_1m = _per_million(pricing.get("input_cache_read"))
-    cache_write_per_1m = _per_million(pricing.get("input_cache_write"))
     reasoning_per_1m = _per_million(pricing.get("reasoning"))
     if reasoning_per_1m is None:
         reasoning_per_1m = output_per_1m
-    if None in (input_per_1m, output_per_1m, cached_input_per_1m, cache_write_per_1m, reasoning_per_1m):
-        return None
-    return {
+    image_per_unit = _number(pricing.get("image"))
+    if image_per_unit is None:
+        image_per_unit = _list_cost(pricing.get("image_dimension_quality_pricing"), "cost")
+    row = {
         "model_id": model_id,
-        "input_per_1m": input_per_1m,
+        "input_per_1m": _per_million(pricing.get("input")),
         "output_per_1m": output_per_1m,
-        "cached_input_per_1m": cached_input_per_1m,
-        "cache_write_per_1m": cache_write_per_1m,
+        "cached_input_per_1m": _per_million(pricing.get("input_cache_read")),
+        "cache_write_per_1m": _per_million(pricing.get("input_cache_write")),
         "reasoning_per_1m": reasoning_per_1m,
         "audio_input_token_per_1m": _per_million(pricing.get("audio_input_token_cost")),
         "audio_output_token_per_1m": _per_million(pricing.get("audio_output_token_cost")),
         "image_input_token_per_1m": None,
         "image_output_token_per_1m": None,
-        "image_per_unit": _number(pricing.get("image")),
+        "image_per_unit": image_per_unit,
         "audio_per_second": _number(pricing.get("speech_output_cost_per_second")),
-        "video_per_second": None,
+        "video_per_second": _list_cost(pricing.get("video_duration_pricing"), "cost_per_second"),
         "per_request": _number(pricing.get("request")),
     }
+    if all(value is None for key, value in row.items() if key != "model_id"):
+        return None
+    return row
 
 
 def _per_million(value: Any) -> float | None:

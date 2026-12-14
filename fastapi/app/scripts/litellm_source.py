@@ -67,21 +67,16 @@ def price_rows(raw: dict[str, Any], provider_key: str, catalog_ids: set[str]) ->
 
 
 def _price_row(model_id: str, entry: dict[str, Any]) -> dict | None:
-    input_per_1m = _per_million(entry.get("input_cost_per_token"))
     output_per_1m = _per_million(entry.get("output_cost_per_token"))
-    cached_input_per_1m = _per_million(entry.get("cache_read_input_token_cost"))
-    cache_write_per_1m = _per_million(entry.get("cache_creation_input_token_cost"))
     reasoning_per_1m = _per_million(entry.get("output_cost_per_reasoning_token"))
     if reasoning_per_1m is None:
         reasoning_per_1m = output_per_1m
-    if None in (input_per_1m, output_per_1m, cached_input_per_1m, cache_write_per_1m, reasoning_per_1m):
-        return None
     row = {
         "model_id": model_id,
-        "input_per_1m": input_per_1m,
+        "input_per_1m": _per_million(entry.get("input_cost_per_token")),
         "output_per_1m": output_per_1m,
-        "cached_input_per_1m": cached_input_per_1m,
-        "cache_write_per_1m": cache_write_per_1m,
+        "cached_input_per_1m": _per_million(entry.get("cache_read_input_token_cost")),
+        "cache_write_per_1m": _per_million(entry.get("cache_creation_input_token_cost")),
         "reasoning_per_1m": reasoning_per_1m,
         "audio_input_token_per_1m": _per_million(entry.get("input_cost_per_audio_token")),
         "audio_output_token_per_1m": _per_million(entry.get("output_cost_per_audio_token")),
@@ -92,6 +87,8 @@ def _price_row(model_id: str, entry: dict[str, Any]) -> dict | None:
         "video_per_second": _number(entry.get("output_cost_per_video_per_second")),
         "per_request": _number(entry.get("input_cost_per_request")),
     }
+    if all(value is None for key, value in row.items() if key != "model_id"):
+        return None
     return row
 
 
