@@ -20,6 +20,14 @@ export type UsageSummary = {
   cached_input_tokens: number;
   reasoning_tokens: number;
   requests: number;
+  audio_input_tokens: number;
+  audio_output_tokens: number;
+  image_input_tokens: number;
+  image_output_tokens: number;
+  image_count: number;
+  audio_seconds: number;
+  video_seconds: number;
+  request_count: number;
 };
 
 export type UsageLog = {

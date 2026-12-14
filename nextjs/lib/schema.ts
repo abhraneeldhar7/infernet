@@ -48,6 +48,20 @@ export interface Model {
   supports_streaming: boolean;
   supports_tools: boolean;
   is_deprecated: boolean;
+  input_per_1m: number;
+  output_per_1m: number;
+  cached_input_per_1m: number;
+  cache_write_per_1m: number;
+  reasoning_per_1m: number;
+  audio_input_token_per_1m: number;
+  audio_output_token_per_1m: number;
+  image_input_token_per_1m: number;
+  image_output_token_per_1m: number;
+  image_per_unit: number;
+  audio_per_second: number;
+  video_per_second: number;
+  per_request: number;
+  last_synced_price_at: string | null; // ISO datetime
   indexed_at: string; // ISO datetime
   created_at: string; // ISO datetime
 }
@@ -69,25 +83,6 @@ export interface Card {
   token_limit_window: TokenLimitWindow | null;
   created_at: string; // ISO datetime
   updated_at: string; // ISO datetime
-}
-
-export interface ModelPrice {
-  provider_key: string;
-  model_id: string;
-  input_per_1m: number;
-  output_per_1m: number;
-  cached_input_per_1m: number;
-  cache_write_per_1m: number;
-  reasoning_per_1m: number;
-  audio_input_token_per_1m: number;
-  audio_output_token_per_1m: number;
-  image_input_token_per_1m: number;
-  image_output_token_per_1m: number;
-  image_per_unit: number;
-  audio_per_second: number;
-  video_per_second: number;
-  per_request: number;
-  last_synced_at: string; // ISO datetime
 }
 
 export type UsageStatus = "ok" | "error" | "aborted" | "limit_blocked";
