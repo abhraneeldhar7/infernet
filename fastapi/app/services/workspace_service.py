@@ -28,6 +28,9 @@ class WorkspaceService:
                 workspaces.append(workspace)
         return sorted(workspaces, key=lambda workspace: workspace.created_at)
 
+    async def list_members(self, db: AsyncSession, workspace_id: uuid.UUID) -> list[WorkspaceMember]:
+        return await workspace_member_repository.list(db, workspace_id=workspace_id)
+
     async def list_by_ids(self, db: AsyncSession, workspace_ids: list[str]) -> list[Workspace]:
         order = {uuid.UUID(workspace_id): index for index, workspace_id in enumerate(workspace_ids)}
         workspaces = []

@@ -9,7 +9,7 @@ from utils.helpers import utcnow
 from app.core.schema import Card, CostSource, ModelPrice, UsageStatus, UserProvider
 from app.providers.openai_compatible import OpenAICompatibleAdapter, ProviderError, sse_error_frame
 from app.providers.providers import get_provider
-from app.providers.usage import estimate_tokens, has_usage, normalize_usage
+from app.providers.usage import has_usage, normalize_usage
 from app.services.errors import InvalidProvider
 from app.services.pricing_service import cost_of, pricing_service
 from app.services.usage_service import usage_service
@@ -22,6 +22,14 @@ _EMPTY_USAGE = {
     "cached_input_tokens": 0,
     "reasoning_tokens": 0,
     "cache_write_tokens": 0,
+    "audio_input_tokens": 0,
+    "audio_output_tokens": 0,
+    "image_input_tokens": 0,
+    "image_output_tokens": 0,
+    "image_count": 0,
+    "audio_seconds": 0,
+    "video_seconds": 0,
+    "request_count": 0,
     "total_tokens": 0,
 }
 
@@ -106,8 +114,8 @@ async def stream(
     """re-emits the provider stream unchanged and settles when it ends.
 
     usage is picked out of the frames as they pass. nothing is buffered, so
-    the client keeps its streaming latency. a stream that dies before sending
-    usage is recorded from a character estimate rather than as free.
+    the client keeps its streaming latency. a stream that ends without usage
+    is recorded with zero usage.
     """
     started = time.perf_counter()
     started_at = utcnow()
@@ -116,7 +124,6 @@ async def stream(
 
     tokens = dict(_EMPTY_USAGE)
     reported_cost: Decimal | None = None
-    text_parts: list[str] = []
     status = UsageStatus.OK
     error_code = None
     finish_reason = None
@@ -126,11 +133,9 @@ async def stream(
         async for chunk in adapter.stream(api_key, _locked_body(body, model_id)):
             if not started_streaming:
                 started_streaming = True
-            found, text, reason, cost = _inspect_frame(chunk)
+            found, reason, cost = _inspect_frame(chunk)
             if found:
                 tokens = found
-            if text:
-                text_parts.append(text)
             if reason:
                 finish_reason = reason
             if cost is not None:
@@ -147,17 +152,7 @@ async def stream(
         else:
             raise
     finally:
-        final = tokens
-        if final["total_tokens"] == 0:
-            prompt = _prompt_tokens(body)
-            completion = estimate_tokens("".join(text_parts))
-            final = {
-                **_EMPTY_USAGE,
-                "input_tokens": prompt,
-                "output_tokens": completion,
-                "total_tokens": prompt + completion,
-            }
-        await _record(db, card, provider, model_id, final,
+        await _record(db, card, provider, model_id, tokens,
                       reported_cost=reported_cost,
                       status=status, http_status=200, error_code=error_code,
                       finish_reason=finish_reason, streamed=True,
@@ -212,25 +207,14 @@ def _finish_reason(payload: dict) -> str | None:
     return None
 
 
-def _prompt_tokens(body: dict) -> int:
-    """rough prompt size, only used when a stream never reports usage"""
-    characters = sum(
-        len(str(message.get("content") or ""))
-        for message in body.get("messages") or []
-        if isinstance(message, dict)
-    )
-    return max(characters // 4, 1)
-
-
-def _inspect_frame(chunk: bytes) -> tuple[dict | None, str, str | None, Decimal | None]:
-    """usage, text, finish reason and reported cost from one sse chunk, without buffering"""
+def _inspect_frame(chunk: bytes) -> tuple[dict | None, str | None, Decimal | None]:
+    """usage, finish reason and reported cost from one sse chunk, without buffering"""
     try:
         decoded = chunk.decode("utf-8", errors="ignore")
     except Exception:  # noqa: BLE001
-        return None, "", None, None
+        return None, None, None
 
     usage: dict | None = None
-    text_parts: list[str] = []
     reason: str | None = None
     cost: Decimal | None = None
 
@@ -258,8 +242,5 @@ def _inspect_frame(chunk: bytes) -> tuple[dict | None, str, str | None, Decimal 
             choice = choices[0]
             if choice.get("finish_reason"):
                 reason = choice["finish_reason"]
-            delta = choice.get("delta")
-            if isinstance(delta, dict) and delta.get("content"):
-                text_parts.append(str(delta["content"]))
 
-    return usage, "".join(text_parts), reason, cost
+    return usage, reason, cost

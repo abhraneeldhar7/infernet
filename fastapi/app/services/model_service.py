@@ -32,6 +32,7 @@ class ModelService:
                 "provider_key": provider_key,
                 "model_id": model_id,
                 "display_name": record.get("display_name"),
+                "model_type": record["model_type"],
                 "context_window": record.get("context_window"),
                 "max_output_tokens": record.get("max_output_tokens"),
                 "output_modalities": record["output_modalities"],
@@ -50,6 +51,7 @@ class ModelService:
                 index_elements=[Model.__table__.c.provider_key, Model.__table__.c.model_id],
                 set_={
                     "display_name": statement.excluded.display_name,
+                    "model_type": statement.excluded.model_type,
                     "context_window": statement.excluded.context_window,
                     "max_output_tokens": statement.excluded.max_output_tokens,
                     "output_modalities": statement.excluded.output_modalities,
