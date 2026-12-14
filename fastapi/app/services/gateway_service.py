@@ -6,7 +6,7 @@ from decimal import Decimal, InvalidOperation
 
 from app.core.crypto import cipher
 from utils.helpers import utcnow
-from app.core.schema import Card, CostSource, ModelPrice, UsageStatus, UserProvider
+from app.core.schema import Card, CostSource, Model, UsageStatus, UserProvider
 from app.providers.openai_compatible import OpenAICompatibleAdapter, ProviderError, sse_error_frame
 from app.providers.providers import get_provider
 from app.providers.usage import has_usage, normalize_usage
@@ -50,7 +50,7 @@ def _locked_body(body: dict, model_id: str) -> dict:
     return {**body, "model": model_id}
 
 
-def _cost(price: ModelPrice | None, tokens: dict[str, int]) -> tuple[Decimal, CostSource]:
+def _cost(price: Model | None, tokens: dict[str, int]) -> tuple[Decimal, CostSource]:
     """money and where it came from. an unpriced model is zero, not an error."""
     if price is None:
         return Decimal("0"), CostSource.UNPRICED

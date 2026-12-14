@@ -1,10 +1,10 @@
 from decimal import Decimal
 from typing import Any
 
-from sqlalchemy.dialects.postgresql import insert as pg_insert
+from sqlalchemy import update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.schema import ModelPrice
+from app.core.schema import Model
 from utils.helpers import chunks, utcnow
 
 _TOKENS_PER_MILLION = Decimal(1000000)
@@ -18,7 +18,7 @@ def _decimal(value: Any) -> Decimal:
     return Decimal(str(value))
 
 
-def _rates_for(price: ModelPrice) -> dict[str, Decimal]:
+def _rates_for(price: Model) -> dict[str, Decimal]:
     rates = {
         "input_per_1m": _decimal(price.input_per_1m),
         "output_per_1m": _decimal(price.output_per_1m),
@@ -37,7 +37,7 @@ def _rates_for(price: ModelPrice) -> dict[str, Decimal]:
     return rates
 
 
-def cost_of(price: ModelPrice, tokens: dict[str, Any]) -> Decimal:
+def cost_of(price: Model, tokens: dict[str, Any]) -> Decimal:
     """the only place tokens become money.
 
     cached and cache-write tokens are already counted inside input tokens by
@@ -80,12 +80,12 @@ def cost_of(price: ModelPrice, tokens: dict[str, Any]) -> Decimal:
 
 
 class PricingService:
-    async def resolve_price(self, db: AsyncSession, model_id: str, provider_key: str) -> ModelPrice | None:
+    async def resolve_price(self, db: AsyncSession, model_id: str, provider_key: str) -> Model | None:
         """the price for a catalogue model. missing row means unpriced, not an error."""
-        return await db.get(ModelPrice, (provider_key, model_id))
+        return await db.get(Model, (provider_key, model_id))
 
     async def upsert_prices(self, db: AsyncSession, provider_key: str, rows: list[dict]) -> int:
-        """one write per provider, repeated runs overwrite instead of skipping"""
+        """update price columns on existing catalog models only"""
         unique: dict[str, dict] = {}
         for row in rows:
             unique.setdefault(row["model_id"], row)
@@ -93,50 +93,32 @@ class PricingService:
             return 0
 
         now = utcnow()
-        payloads = [
-            {
-                "provider_key": provider_key,
-                "model_id": model_id,
-                "input_per_1m": row["input_per_1m"],
-                "output_per_1m": row["output_per_1m"],
-                "cached_input_per_1m": row["cached_input_per_1m"],
-                "cache_write_per_1m": row["cache_write_per_1m"],
-                "reasoning_per_1m": row["reasoning_per_1m"],
-                "audio_input_token_per_1m": row.get("audio_input_token_per_1m") or 0,
-                "audio_output_token_per_1m": row.get("audio_output_token_per_1m") or 0,
-                "image_input_token_per_1m": row.get("image_input_token_per_1m") or 0,
-                "image_output_token_per_1m": row.get("image_output_token_per_1m") or 0,
-                "image_per_unit": row.get("image_per_unit") or 0,
-                "audio_per_second": row.get("audio_per_second") or 0,
-                "video_per_second": row.get("video_per_second") or 0,
-                "per_request": row.get("per_request") or 0,
-                "last_synced_at": now,
-            }
-            for model_id, row in unique.items()
-        ]
-        for chunk in chunks(payloads):
-            statement = pg_insert(ModelPrice.__table__).values(chunk)
-            statement = statement.on_conflict_do_update(
-                index_elements=[ModelPrice.__table__.c.provider_key, ModelPrice.__table__.c.model_id],
-                set_={
-                    "input_per_1m": statement.excluded.input_per_1m,
-                    "output_per_1m": statement.excluded.output_per_1m,
-                    "cached_input_per_1m": statement.excluded.cached_input_per_1m,
-                    "cache_write_per_1m": statement.excluded.cache_write_per_1m,
-                    "reasoning_per_1m": statement.excluded.reasoning_per_1m,
-                    "audio_input_token_per_1m": statement.excluded.audio_input_token_per_1m,
-                    "audio_output_token_per_1m": statement.excluded.audio_output_token_per_1m,
-                    "image_input_token_per_1m": statement.excluded.image_input_token_per_1m,
-                    "image_output_token_per_1m": statement.excluded.image_output_token_per_1m,
-                    "image_per_unit": statement.excluded.image_per_unit,
-                    "audio_per_second": statement.excluded.audio_per_second,
-                    "video_per_second": statement.excluded.video_per_second,
-                    "per_request": statement.excluded.per_request,
-                    "last_synced_at": statement.excluded.last_synced_at,
-                },
-            )
-            await db.execute(statement)
-        return len(payloads)
+        updated = 0
+        for chunk in chunks(list(unique.values())):
+            for row in chunk:
+                statement = (
+                    update(Model)
+                    .where(Model.provider_key == provider_key, Model.model_id == row["model_id"])
+                    .values(
+                        input_per_1m=row["input_per_1m"],
+                        output_per_1m=row["output_per_1m"],
+                        cached_input_per_1m=row["cached_input_per_1m"],
+                        cache_write_per_1m=row["cache_write_per_1m"],
+                        reasoning_per_1m=row["reasoning_per_1m"],
+                        audio_input_token_per_1m=row["audio_input_token_per_1m"],
+                        audio_output_token_per_1m=row["audio_output_token_per_1m"],
+                        image_input_token_per_1m=row["image_input_token_per_1m"],
+                        image_output_token_per_1m=row["image_output_token_per_1m"],
+                        image_per_unit=row["image_per_unit"],
+                        audio_per_second=row["audio_per_second"],
+                        video_per_second=row["video_per_second"],
+                        per_request=row["per_request"],
+                        last_synced_price_at=now,
+                    )
+                )
+                result = await db.execute(statement)
+                updated += result.rowcount or 0
+        return updated
 
 
 pricing_service = PricingService()

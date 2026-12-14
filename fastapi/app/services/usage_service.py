@@ -107,7 +107,37 @@ class UsageService:
             ),
         )
 
-    # a summary function/summary endpoint that powers the dashboard
+    async def summary(
+        self,
+        db: AsyncSession,
+        workspace_id: uuid.UUID,
+        range_name: str,
+        card_id: uuid.UUID | None = None,
+        provider_id: uuid.UUID | None = None,
+    ) -> dict:
+        since = range_start(range_name)
+        statement = select(
+            func.coalesce(func.sum(UsageLog.cost_usd), 0),
+            func.coalesce(func.sum(UsageLog.total_tokens), 0),
+            func.coalesce(func.sum(UsageLog.input_tokens), 0),
+            func.coalesce(func.sum(UsageLog.output_tokens), 0),
+            func.coalesce(func.sum(UsageLog.cached_input_tokens), 0),
+            func.coalesce(func.sum(UsageLog.reasoning_tokens), 0),
+            func.count(UsageLog.usage_id),
+        ).where(*_filters(workspace_id, since, card_id, provider_id))
+        cost, total, input_tokens, output_tokens, cached_input, reasoning, requests = (
+            await db.execute(statement)
+        ).one()
+        return {
+            "since": since,
+            "cost_usd": cost,
+            "total_tokens": total,
+            "input_tokens": input_tokens,
+            "output_tokens": output_tokens,
+            "cached_input_tokens": cached_input,
+            "reasoning_tokens": reasoning,
+            "requests": requests,
+        }
 
     async def logs(
         self,
