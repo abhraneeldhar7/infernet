@@ -16,6 +16,7 @@ class User(SQLModel, table=True):
     user_id: str = Field(sa_column=Column(String(255), primary_key=True))
     email: EmailStr = Field(sa_column=Column(String(320)))
     name: str | None = Field(default=None, sa_column=Column(String(160)))
+    avatar_url: str | None = Field(default=None, sa_column=Column(Text))
     created_at: datetime = Field(default_factory=utcnow, sa_column=Column(DateTime(timezone=True)))
 
 
