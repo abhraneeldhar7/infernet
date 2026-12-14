@@ -1,8 +1,7 @@
 import uuid
-from typing import Optional
 
 from fastapi import APIRouter, status
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from app.endpoints.deps import Auth, Session
 from app.core.schema import Card, CardStatus, TokenLimitWindow
@@ -10,14 +9,15 @@ from app.services.access_control import require_access
 from app.services.card_service import card_service
 from app.services.errors import NotFound
 from app.services.provider_service import provider_service
+from utils.limits import CARD_MODEL_ID_MAX, CARD_NAME_MAX, CARD_NAME_MIN, CARD_TOKEN_LIMIT_MIN
 
 
 class CardUpdate(BaseModel):
-    name: Optional[str] = None
-    model_id: Optional[str] = None
-    status: Optional[CardStatus] = None
-    token_limit: Optional[int] = None
-    token_limit_window: Optional[TokenLimitWindow] = None
+    name: str | None = Field(default=None, min_length=CARD_NAME_MIN, max_length=CARD_NAME_MAX)
+    model_id: str | None = Field(default=None, max_length=CARD_MODEL_ID_MAX)
+    status: CardStatus | None = None
+    token_limit: int | None = Field(default=None, ge=CARD_TOKEN_LIMIT_MIN)
+    token_limit_window: TokenLimitWindow | None = None
 
 router = APIRouter(prefix="/cards", tags=["cards"])
 

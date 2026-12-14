@@ -1,18 +1,18 @@
 import uuid
-from typing import Optional
 
 from fastapi import APIRouter
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from app.endpoints.deps import Auth, Session
 from app.core.schema import Workspace
 from app.services.access_control import require_access
 from app.services.workspace_service import workspace_service
-from sqlmodel import Field, SQLModel
+from sqlmodel import SQLModel
+from utils.limits import WORKSPACE_NAME_MAX, WORKSPACE_NAME_MIN
 
 
 class WorkspaceUpdate(BaseModel):
-    name: Optional[str] = None
+    name: str | None = Field(default=None, min_length=WORKSPACE_NAME_MIN, max_length=WORKSPACE_NAME_MAX)
 
 
 class WorkspaceActive(SQLModel):

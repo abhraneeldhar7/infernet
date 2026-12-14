@@ -10,6 +10,7 @@ from app.endpoints.deps import Auth, Session
 from app.core.schema import User
 from app.services.user_service import user_service
 from utils.images import compress_image
+from utils.limits import USER_NAME_MAX, USER_NAME_MIN
 
 router = APIRouter(prefix="/users", tags=["users"])
 
@@ -40,7 +41,7 @@ async def read_me(auth: Auth, db: Session) -> MeResponse:
 async def update_me(
     auth: Auth,
     db: Session,
-    name: str | None = Form(default=None),
+    name: str | None = Form(default=None, min_length=USER_NAME_MIN, max_length=USER_NAME_MAX),
     image: UploadFile | None = File(default=None),
 ) -> User:
     user = await current_user(auth, db)
