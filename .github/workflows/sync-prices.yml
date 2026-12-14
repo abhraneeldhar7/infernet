@@ -7,6 +7,7 @@ on:
 
 jobs:
   sync:
+    if: vars.PRICE_SYNC_ENABLED == 'true'
     runs-on: ubuntu-latest
     steps:
       - name: trigger price sync
