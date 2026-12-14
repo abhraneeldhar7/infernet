@@ -1,4 +1,6 @@
 "use client"
+export const instant = false
+
 import AccessCard from "@/components/access-card/access-card";
 import StatCard from "@/components/shared/stat-card";
 import { UsageChart } from "@/components/shared/usage-chart";

@@ -30,15 +30,11 @@ class ProviderService:
             ),
         )
 
-    async def update(self, db: AsyncSession, provider: UserProvider, payload: UserProvider) -> UserProvider:
-        return user_provider_repository.update(
-            provider,
-            {
-                "name": payload.name,
-                "encrypted_key": cipher().encrypt(payload.encrypted_key),
-                "updated_at": utcnow(),
-            },
-        )
+    async def update(self, db: AsyncSession, provider: UserProvider, changes: dict) -> UserProvider:
+        update_data = {**changes, "updated_at": utcnow()}
+        if "encrypted_key" in update_data:
+            update_data["encrypted_key"] = cipher().encrypt(update_data["encrypted_key"])
+        return user_provider_repository.update(provider, update_data)
 
     async def delete(self, db: AsyncSession, provider_id: uuid.UUID) -> None:
         await user_provider_repository.delete(db, provider_id=provider_id)

@@ -47,18 +47,8 @@ class CardService:
         )
         return card, api_key
 
-    async def update(self, db: AsyncSession, card: Card, payload: Card) -> Card:
-        return card_repository.update(
-            card,
-            {
-                "name": payload.name,
-                "model_id": payload.model_id,
-                "status": payload.status,
-                "token_limit": payload.token_limit,
-                "token_limit_window": payload.token_limit_window,
-                "updated_at": utcnow(),
-            },
-        )
+    async def update(self, db: AsyncSession, card: Card, changes: dict) -> Card:
+        return card_repository.update(card, {**changes, "updated_at": utcnow()})
 
     async def delete(self, db: AsyncSession, card_id: uuid.UUID) -> None:
         await card_repository.delete(db, card_id=card_id)

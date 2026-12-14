@@ -1,12 +1,18 @@
 import uuid
+from typing import Optional
 
 from fastapi import APIRouter
+from pydantic import BaseModel
 
 from app.endpoints.deps import Auth, Session
 from app.core.schema import Workspace
 from app.services.access_control import require_access
 from app.services.workspace_service import workspace_service
 from sqlmodel import Field, SQLModel
+
+
+class WorkspaceUpdate(BaseModel):
+    name: Optional[str] = None
 
 
 class WorkspaceActive(SQLModel):
@@ -40,7 +46,8 @@ async def read_workspace(workspace_id: uuid.UUID, auth: Auth, db: Session) -> Wo
 
 @router.patch("/{workspace_id}")
 # update workspace name
-async def update_workspace(workspace_id: uuid.UUID, payload: Workspace, auth: Auth, db: Session) -> Workspace:
+async def update_workspace(workspace_id: uuid.UUID, payload: WorkspaceUpdate, auth: Auth, db: Session) -> Workspace:
     require_access(auth, str(workspace_id), "edit-workspace")
     workspace = await workspace_service.get(db, workspace_id)
-    return await workspace_service.update(db, workspace, {"name": payload.name})
+    changes = payload.model_dump(exclude_unset=True)
+    return await workspace_service.update(db, workspace, changes)

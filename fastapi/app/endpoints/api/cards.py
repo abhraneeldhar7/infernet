@@ -1,13 +1,23 @@
 import uuid
+from typing import Optional
 
 from fastapi import APIRouter, status
+from pydantic import BaseModel
 
 from app.endpoints.deps import Auth, Session
-from app.core.schema import Card
+from app.core.schema import Card, CardStatus, TokenLimitWindow
 from app.services.access_control import require_access
 from app.services.card_service import card_service
 from app.services.errors import NotFound
 from app.services.provider_service import provider_service
+
+
+class CardUpdate(BaseModel):
+    name: Optional[str] = None
+    model_id: Optional[str] = None
+    status: Optional[CardStatus] = None
+    token_limit: Optional[int] = None
+    token_limit_window: Optional[TokenLimitWindow] = None
 
 router = APIRouter(prefix="/cards", tags=["cards"])
 
@@ -42,10 +52,11 @@ async def read_card(card_id: uuid.UUID, auth: Auth, db: Session) -> Card:
 
 @router.patch("/{card_id}")
 # update a card (name, model pin, quotas, status)
-async def update_card(card_id: uuid.UUID, payload: Card, auth: Auth, db: Session) -> Card:
+async def update_card(card_id: uuid.UUID, payload: CardUpdate, auth: Auth, db: Session) -> Card:
     card = await card_service.get(db, card_id)
     require_access(auth, str(card.workspace_id), "edit-card")
-    return await card_service.update(db, card, payload)
+    changes = payload.model_dump(exclude_unset=True)
+    return await card_service.update(db, card, changes)
 
 
 @router.delete("/{card_id}", status_code=status.HTTP_204_NO_CONTENT)

@@ -1,6 +1,8 @@
 import uuid
+from typing import Optional
 
 from fastapi import APIRouter, Query, status
+from pydantic import BaseModel
 
 from app.endpoints.deps import Auth, Session
 from app.core.schema import UserProvider
@@ -8,6 +10,11 @@ from app.services.access_control import require_access
 from app.services.errors import NotFound
 from app.services.model_service import model_service
 from app.services.provider_service import provider_service
+
+
+class ProviderUpdate(BaseModel):
+    name: Optional[str] = None
+    encrypted_key: Optional[str] = None
 
 router = APIRouter(prefix="/providers", tags=["providers"])
 
@@ -45,13 +52,14 @@ async def read_provider(provider_id: uuid.UUID, auth: Auth, db: Session) -> User
 @router.patch("/{provider_id}")
 # update a provider account (name, api key)
 async def update_provider(
-    provider_id: uuid.UUID, payload: UserProvider, auth: Auth, db: Session
+    provider_id: uuid.UUID, payload: ProviderUpdate, auth: Auth, db: Session
 ) -> UserProvider:
     provider = await provider_service.get(db, provider_id)
     if provider is None:
         raise NotFound("provider not found")
     require_access(auth, str(provider.workspace_id), "edit-provider")
-    return await provider_service.update(db, provider, payload)
+    changes = payload.model_dump(exclude_unset=True)
+    return await provider_service.update(db, provider, changes)
 
 
 @router.delete("/{provider_id}", status_code=status.HTTP_204_NO_CONTENT)

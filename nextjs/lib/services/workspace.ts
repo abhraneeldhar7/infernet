@@ -11,7 +11,7 @@ export type Workspace = {
 };
 
 export type UpdateWorkspaceInput = {
-  name: string;
+  name?: string;
 };
 
 export type WorkspaceActiveResponse = {
