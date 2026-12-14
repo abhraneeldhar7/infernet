@@ -1,5 +1,6 @@
 import json
 from contextlib import AsyncExitStack
+from datetime import timedelta
 from pathlib import Path
 from typing import Any
 
@@ -15,10 +16,11 @@ from utils.helpers import utcnow
 
 TIMEOUT = 120.0
 OUTPUT_DIR = Path(__file__).resolve().parent / "output"
-PUBLIC_PRICE_PROVIDERS = {"openrouter", "vercel"}
+PUBLIC_PRICE_PROVIDERS = {"openrouter", "vercel", "opencode"}
+SKIP_RECENT_HOURS = 23
 
 
-async def sync_prices(local: bool = True) -> dict[str, int]:
+async def sync_prices(local: bool = True, skip_recent_synced: bool = False) -> dict[str, int]:
     """fetch one source per provider and write the rows that match the catalog."""
     written: dict[str, int] = {}
     report: list[tuple[str, list[dict], str | None]] = []
@@ -26,7 +28,7 @@ async def sync_prices(local: bool = True) -> dict[str, int]:
     async with AsyncExitStack() as stack:
         client = await stack.enter_async_context(httpx.AsyncClient(timeout=TIMEOUT))
         db = await stack.enter_async_context(AsyncSessionLocal())
-        catalog = await _catalog(db)
+        catalog = await _catalog(db, skip_recent_synced)
         litellm_raw = None
         if any(provider.key not in PUBLIC_PRICE_PROVIDERS and catalog.get(provider.key) for provider in PROVIDERS.values()):
             try:
@@ -36,7 +38,7 @@ async def sync_prices(local: bool = True) -> dict[str, int]:
 
         for provider in PROVIDERS.values():
             try:
-                rows = await _provider_prices(client, provider, catalog.get(provider.key, set()), litellm_raw)
+                rows = await _provider_prices(client, provider, catalog.get(provider.key, set()), litellm_raw, skip_recent_synced)
                 if local:
                     report.append((provider.key, rows, None))
                     written[provider.key] = len(rows)
@@ -56,10 +58,13 @@ async def sync_prices(local: bool = True) -> dict[str, int]:
     return written
 
 
-async def _catalog(db) -> dict[str, set[str]]:
-    statement = select(Model.provider_key, Model.model_id).where(Model.is_deprecated.is_(False))
+async def _catalog(db, skip_recent_synced: bool = False) -> dict[str, set[str]]:
+    statement = select(Model.provider_key, Model.model_id, Model.last_synced_price_at).where(Model.is_deprecated.is_(False))
     result: dict[str, set[str]] = {}
-    for provider_key, model_id in (await db.execute(statement)).all():
+    cutoff = utcnow() - timedelta(hours=SKIP_RECENT_HOURS) if skip_recent_synced else None
+    for provider_key, model_id, last_synced in (await db.execute(statement)).all():
+        if skip_recent_synced and last_synced and last_synced >= cutoff:
+            continue
         result.setdefault(provider_key, set()).add(model_id)
     return result
 
@@ -69,6 +74,7 @@ async def _provider_prices(
     provider: Provider,
     catalog_ids: set[str],
     litellm_raw: dict[str, Any] | None,
+    skip_recent_synced: bool = False,
 ) -> list[dict]:
     if not catalog_ids:
         return []
@@ -79,6 +85,8 @@ async def _provider_prices(
         response.raise_for_status()
         if provider.key == "openrouter":
             return _openrouter_prices(response.json(), catalog_ids)
+        if provider.key == "opencode":
+            return _opencode_prices(response.json(), catalog_ids)
         return _vercel_prices(response.json(), catalog_ids)
     if litellm_raw is None:
         return []
@@ -178,6 +186,83 @@ def _vercel_row(model_id: str, pricing: dict) -> dict | None:
     if all(value is None for key, value in row.items() if key != "model_id"):
         return None
     return row
+
+
+def _opencode_prices(payload: dict, catalog_ids: set[str]) -> list[dict]:
+    rows: dict[str, dict] = {}
+    for item in payload.get("data") or []:
+        if not isinstance(item, dict) or item.get("id") not in catalog_ids:
+            continue
+        cost = item.get("cost")
+        if not isinstance(cost, dict):
+            continue
+        row = _opencode_row(item["id"], cost)
+        if row is not None:
+            rows.setdefault(item["id"], row)
+    return list(rows.values())
+
+
+def _opencode_row(model_id: str, cost: dict) -> dict | None:
+    text = _mapping(cost.get("text"))
+    text_input = _mapping(text.get("input"))
+    text_output = _mapping(text.get("output"))
+    cache = _mapping(text_input.get("cache"))
+    audio_input = _mapping(_mapping(cost.get("audio")).get("input"))
+    audio_output = _mapping(_mapping(cost.get("audio")).get("output"))
+    image_input = _mapping(_mapping(cost.get("image")).get("input"))
+    image_output = _mapping(_mapping(cost.get("image")).get("output"))
+    video_output = _mapping(_mapping(cost.get("video")).get("output"))
+
+    output_per_1m = _token_rate(text_output)
+    row = {
+        "model_id": model_id,
+        "input_per_1m": _token_rate(text_input),
+        "output_per_1m": output_per_1m,
+        "cached_input_per_1m": _number(cache.get("read")),
+        "cache_write_per_1m": _cache_write(cache.get("write")),
+        "reasoning_per_1m": output_per_1m,
+        "audio_input_token_per_1m": _token_rate(audio_input),
+        "audio_output_token_per_1m": _token_rate(audio_output),
+        "image_input_token_per_1m": _token_rate(image_input),
+        "image_output_token_per_1m": _token_rate(image_output),
+        "image_per_unit": _number(image_output.get("price")) if image_output.get("unit") == "image" else None,
+        "audio_per_second": _audio_per_second(audio_input),
+        "video_per_second": _number(video_output.get("price")) if video_output.get("unit") == "second" else None,
+        "per_request": None,
+    }
+    if all(value is None for key, value in row.items() if key != "model_id"):
+        return None
+    return row
+
+
+def _mapping(value: Any) -> dict:
+    return value if isinstance(value, dict) else {}
+
+
+def _token_rate(node: dict) -> float | None:
+    """opencode states text and audio token prices per million, a unit means a different scale"""
+    if node.get("unit"):
+        return None
+    return _number(node.get("price"))
+
+
+def _cache_write(value: Any) -> float | None:
+    """cache writes are tiered by ttl, the shortest window is the base rate"""
+    if isinstance(value, dict):
+        for key in ("30m", "12h"):
+            rate = _number(value.get(key))
+            if rate is not None:
+                return rate
+        return None
+    return _number(value)
+
+
+def _audio_per_second(node: dict) -> float | None:
+    """audio billed per minute converts to the per second column"""
+    if node.get("unit") != "minute":
+        return None
+    price = _number(node.get("price"))
+    return round(price / 60, 8) if price is not None else None
 
 
 def _per_million(value: Any) -> float | None:

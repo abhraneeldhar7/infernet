@@ -54,9 +54,10 @@ async def main() -> None:
             print("tables created")
         elif choice == "3":
             mode = input("mode [local/prod]: ").strip() or "local"
+            skip = input("skip recent synced (23h) [y/N]: ").strip().lower() == "y"
             from app.scripts.sync_models import sync_models
 
-            results = await sync_models(local=(mode == "local"))
+            results = await sync_models(local=(mode == "local"), skip_recent_synced=skip)
             for r in results:
                 if r.error:
                     print(f"  {r.provider_key}: ERROR - {r.error}")
@@ -64,9 +65,10 @@ async def main() -> None:
                     print(f"  {r.provider_key}: {r.models} models")
         elif choice == "4":
             mode = input("mode [local/prod]: ").strip() or "local"
+            skip = input("skip recent synced (23h) [y/N]: ").strip().lower() == "y"
             from app.scripts.sync_prices import sync_prices
 
-            written = await sync_prices(local=(mode == "local"))
+            written = await sync_prices(local=(mode == "local"), skip_recent_synced=skip)
             for k, v in written.items():
                 print(f"  {k}: {v} prices")
         elif choice == "5":

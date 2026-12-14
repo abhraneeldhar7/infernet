@@ -180,6 +180,14 @@ PROVIDERS: dict[str, Provider] = {
             home_url="https://build.nvidia.com/models",
             default_model="nemotron-3-super-120b-a12b",
         ),
+        Provider(
+            key="opencode",
+            label="OpenCode",
+            base_url="https://opencode.ai/inference/openai/v1",
+            home_url="https://opencode.ai/console",
+            default_model="big-pickle",
+            models_url="https://opencode.ai/inference/v1/models",
+        ),
     )
 }
 
