@@ -1,22 +1,24 @@
-from fastapi import APIRouter, HTTPException, status
-from pydantic import BaseModel, EmailStr
+import io
+
+from fastapi import APIRouter, File, Form, HTTPException, UploadFile, status
+from PIL import Image
+from pydantic import BaseModel
 
 from app.core.clerk import ClerkError, patch_user_metadata
 from app.core.security import Membership
 from app.endpoints.deps import Auth, Session
 from app.core.schema import User
 from app.services.user_service import user_service
+from utils.images import compress_image
 
 router = APIRouter(prefix="/users", tags=["users"])
+
+AVATAR_MIME = {"JPEG": "image/jpeg", "PNG": "image/png", "WEBP": "image/webp", "GIF": "image/gif"}
 
 
 class MeResponse(BaseModel):
     user: User
     membership: list[Membership]
-
-
-class UpdateUserInput(BaseModel):
-    name: str | None = None
 
 
 async def current_user(auth: Auth, db: Session) -> User:
@@ -34,10 +36,30 @@ async def read_me(auth: Auth, db: Session) -> MeResponse:
 
 
 @router.patch("/me")
-# update the current user's name (email changes must go through Clerk)
-async def update_me(payload: UpdateUserInput, auth: Auth, db: Session) -> User:
+# update the current user's name and avatar (email changes must go through Clerk)
+async def update_me(
+    auth: Auth,
+    db: Session,
+    name: str | None = Form(default=None),
+    image: UploadFile | None = File(default=None),
+) -> User:
     user = await current_user(auth, db)
-    return await user_service.update(db, user, {"name": payload.name})
+    if name is not None:
+        user = await user_service.update(db, user, {"name": name})
+    if image is not None:
+        raw = await image.read()
+        if not raw or not (image.content_type or "").startswith("image/"):
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="avatar must be an image")
+        if len(raw) > 5 * 1024 * 1024:
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="avatar must be under 5MB")
+        try:
+            content = compress_image(raw, 200, 200, crop=True, output_format="JPEG")
+            with Image.open(io.BytesIO(content)) as opened:
+                content_type = AVATAR_MIME.get(opened.format or "", "application/octet-stream")
+        except Exception:
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="avatar is not a readable image")
+        user = await user_service.update_avatar(db, user, content, content_type)
+    return user
 
 
 @router.post("/me/onboarding", status_code=status.HTTP_204_NO_CONTENT)

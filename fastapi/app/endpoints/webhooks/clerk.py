@@ -44,7 +44,7 @@ async def clerk_webhook(
         last_name = data.get("last_name") or ""
         name = f"{first_name} {last_name}".strip() or None
         user = await user_service.create(
-            db, user_id, data["email_addresses"][0]["email_address"], name
+            db, user_id, data["email_addresses"][0]["email_address"], name, data.get("image_url")
         )
         await workspace_service.create(db, user.user_id)
 
