@@ -9,8 +9,6 @@ class Provider:
     base_url: str
     home_url: str
     default_model: str | None = None
-    # bare model ids map to this key when a price entry carries no vendor
-    price_prefixes: tuple[str, ...] = ()
     # a public catalogue is scraped without a key, the rest need one in env
     models_url: str | None = None
 
@@ -30,15 +28,22 @@ def normalise(item: dict[str, Any]) -> dict[str, Any]:
     absence stays absence: a provider that does not report a context window
     leaves it unset rather than claiming a default we cannot verify.
     """
-    methods = item.get("supported_generation_methods")
     architecture = item.get("architecture") if isinstance(item.get("architecture"), dict) else {}
+    modalities = item.get("modalities") if isinstance(item.get("modalities"), dict) else {}
     top = item.get("top_provider") if isinstance(item.get("top_provider"), dict) else {}
     topology = item.get("topology") if isinstance(item.get("topology"), dict) else {}
     features = item.get("parameters") or item.get("supported_parameters") or []
-    output_mods = item.get("output_modalities") or architecture.get("output_modalities") or item.get("modalities")
-    input_mods = item.get("input_modalities") or architecture.get("input_modalities") or ["text"]
-    streaming = "streamGenerateContent" in methods if isinstance(methods, list) else True
-    tools = item.get("supports_tools") or item.get("tools") or ("tools" in features)
+    output_mods = (
+        item.get("output_modalities")
+        or architecture.get("output_modalities")
+        or modalities.get("output")
+        or item.get("modalities")
+    )
+    input_mods = (
+        item.get("input_modalities")
+        or architecture.get("input_modalities")
+        or modalities.get("input")
+    )
     return {
         "model_id": str(item["id"]),
         "display_name": _display_name(item),
@@ -58,8 +63,8 @@ def normalise(item: dict[str, Any]) -> dict[str, Any]:
         ),
         "output_modalities": _modalities_list(output_mods, architecture),
         "input_modalities": _modalities_list(input_mods, architecture),
-        "supports_streaming": bool(item.get("supports_streaming", streaming)),
-        "supports_tools": bool(tools),
+        "supports_streaming": bool(item.get("supports_streaming", False)),
+        "supports_tools": bool(item.get("supports_tools") or item.get("tools") or ("tools" in features)),
         "is_deprecated": bool(item.get("is_deprecated", False)),
     }
 
@@ -105,7 +110,6 @@ PROVIDERS: dict[str, Provider] = {
             base_url="https://api.openai.com/v1",
             home_url="https://platform.openai.com/home",
             default_model="gpt-4o-mini",
-            price_prefixes=("gpt-", "o1", "o3", "o4", "text-embedding", "davinci"),
         ),
         Provider(
             key="anthropic",
@@ -113,7 +117,6 @@ PROVIDERS: dict[str, Provider] = {
             base_url="https://api.anthropic.com/v1",
             home_url="https://platform.claude.com/dashboard",
             default_model="claude-haiku-4-5",
-            price_prefixes=("claude",),
         ),
         Provider(
             key="google",
@@ -121,7 +124,6 @@ PROVIDERS: dict[str, Provider] = {
             base_url="https://generativelanguage.googleapis.com/v1beta/openai",
             home_url="https://aistudio.google.com/welcome",
             default_model="gemini-2.5-flash",
-            price_prefixes=("gemini",),
         ),
         Provider(
             key="deepseek",
@@ -129,7 +131,6 @@ PROVIDERS: dict[str, Provider] = {
             base_url="https://api.deepseek.com/v1",
             home_url="https://platform.deepseek.com",
             default_model="deepseek-chat",
-            price_prefixes=("deepseek",),
         ),
         Provider(
             key="openrouter",
@@ -145,7 +146,6 @@ PROVIDERS: dict[str, Provider] = {
             base_url="https://api.moonshot.ai/v1",
             home_url="https://platform.kimi.ai/console",
             default_model="kimi-k2.6",
-            price_prefixes=("kimi",),
         ),
         Provider(
             key="vercel",
@@ -161,7 +161,6 @@ PROVIDERS: dict[str, Provider] = {
             base_url="https://integrate.api.nvidia.com/v1",
             home_url="https://build.nvidia.com/models",
             default_model="nemotron-3-super-120b-a12b",
-            price_prefixes=("nemotron", "nvidia"),
         ),
     )
 }
@@ -169,13 +168,3 @@ PROVIDERS: dict[str, Provider] = {
 
 def get_provider(key: str) -> Provider | None:
     return PROVIDERS.get(key)
-
-
-# litellm stores openai and anthropic entries bare, so the model id says which
-# family it belongs to. this is the mapping from a bare id to our provider key.
-def provider_for_model(model_id: str) -> str | None:
-    lowered = model_id.lower()
-    for provider in PROVIDERS.values():
-        if lowered.startswith(provider.price_prefixes):
-            return provider.key
-    return None
