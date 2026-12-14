@@ -38,7 +38,7 @@ async def clerk_webhook(
             clerk_user = await clerk_client.users.get_async(user_id=user_id)
         except Exception:
             return
-        if not clerk_user or clerk_user.deleted:
+        if not clerk_user:
             return
         first_name = data.get("first_name") or ""
         last_name = data.get("last_name") or ""
