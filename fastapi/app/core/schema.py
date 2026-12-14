@@ -81,6 +81,20 @@ class Model(SQLModel, table=True):
     supports_streaming: bool = Field(default=True)
     supports_tools: bool = Field(default=False)
     is_deprecated: bool = Field(default=False)
+    input_per_1m: float = Field(default=0, sa_column=Column(Numeric(18, 8), nullable=False))
+    output_per_1m: float = Field(default=0, sa_column=Column(Numeric(18, 8), nullable=False))
+    cached_input_per_1m: float = Field(default=0, sa_column=Column(Numeric(18, 8), nullable=False))
+    cache_write_per_1m: float = Field(default=0, sa_column=Column(Numeric(18, 8), nullable=False))
+    reasoning_per_1m: float = Field(default=0, sa_column=Column(Numeric(18, 8), nullable=False))
+    audio_input_token_per_1m: float = Field(default=0, sa_column=Column(Numeric(18, 8), nullable=False))
+    audio_output_token_per_1m: float = Field(default=0, sa_column=Column(Numeric(18, 8), nullable=False))
+    image_input_token_per_1m: float = Field(default=0, sa_column=Column(Numeric(18, 8), nullable=False))
+    image_output_token_per_1m: float = Field(default=0, sa_column=Column(Numeric(18, 8), nullable=False))
+    image_per_unit: float = Field(default=0, sa_column=Column(Numeric(18, 8), nullable=False))
+    audio_per_second: float = Field(default=0, sa_column=Column(Numeric(18, 8), nullable=False))
+    video_per_second: float = Field(default=0, sa_column=Column(Numeric(18, 8), nullable=False))
+    per_request: float = Field(default=0, sa_column=Column(Numeric(18, 8), nullable=False))
+    last_synced_price_at: datetime | None = Field(default=None, sa_column=Column(DateTime(timezone=True)))
     indexed_at: datetime = Field(default_factory=utcnow, sa_column=Column(DateTime(timezone=True)))
     created_at: datetime = Field(default_factory=utcnow, sa_column=Column(DateTime(timezone=True)))
 
@@ -116,25 +130,7 @@ class Card(SQLModel, table=True):
     updated_at: datetime = Field(default_factory=utcnow, sa_column=Column(DateTime(timezone=True)))
 
 
-class ModelPrice(SQLModel, table=True):
-    __tablename__ = "model_prices"
 
-    provider_key: str = Field(sa_column=Column(String(40), primary_key=True))
-    model_id: str = Field(sa_column=Column(String(200), primary_key=True))
-    input_per_1m: float = Field(sa_column=Column(Numeric(18, 8), nullable=False))
-    output_per_1m: float = Field(sa_column=Column(Numeric(18, 8), nullable=False))
-    cached_input_per_1m: float = Field(default=0, sa_column=Column(Numeric(18, 8), nullable=False))
-    cache_write_per_1m: float = Field(default=0, sa_column=Column(Numeric(18, 8), nullable=False))
-    reasoning_per_1m: float = Field(default=0, sa_column=Column(Numeric(18, 8), nullable=False))
-    audio_input_token_per_1m: float = Field(default=0, sa_column=Column(Numeric(18, 8), nullable=False))
-    audio_output_token_per_1m: float = Field(default=0, sa_column=Column(Numeric(18, 8), nullable=False))
-    image_input_token_per_1m: float = Field(default=0, sa_column=Column(Numeric(18, 8), nullable=False))
-    image_output_token_per_1m: float = Field(default=0, sa_column=Column(Numeric(18, 8), nullable=False))
-    image_per_unit: float = Field(default=0, sa_column=Column(Numeric(18, 8), nullable=False))
-    audio_per_second: float = Field(default=0, sa_column=Column(Numeric(18, 8), nullable=False))
-    video_per_second: float = Field(default=0, sa_column=Column(Numeric(18, 8), nullable=False))
-    per_request: float = Field(default=0, sa_column=Column(Numeric(18, 8), nullable=False))
-    last_synced_at: datetime = Field(default_factory=utcnow, sa_column=Column(DateTime(timezone=True)))
 
 
 class UsageStatus(StrEnum):
