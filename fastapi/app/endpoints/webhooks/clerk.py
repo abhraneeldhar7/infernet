@@ -2,6 +2,7 @@ from fastapi import APIRouter, Depends, Header, HTTPException, Request, status
 
 from app.core.clerk import WebhookError, verify_webhook
 from app.core.database import get_db
+from app.core.security import clerk_client
 from app.services.user_service import user_service
 from app.services.workspace_service import workspace_service
 
@@ -32,11 +33,18 @@ async def clerk_webhook(
     data = event["data"]
 
     if event["type"] == "user.created":
+        user_id = data["id"]
+        try:
+            clerk_user = await clerk_client.users.get_async(user_id=user_id)
+        except Exception:
+            return
+        if not clerk_user or clerk_user.deleted:
+            return
         first_name = data.get("first_name") or ""
         last_name = data.get("last_name") or ""
         name = f"{first_name} {last_name}".strip() or None
         user = await user_service.create(
-            db, data["id"], data["email_addresses"][0]["email_address"], name
+            db, user_id, data["email_addresses"][0]["email_address"], name
         )
         await workspace_service.create(db, user.user_id)
 

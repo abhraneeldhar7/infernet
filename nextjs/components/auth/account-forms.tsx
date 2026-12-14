@@ -42,9 +42,9 @@ export function SignUpForm({
     setAccount(next);
     setFormValid(
       next.name.trim().length > 1 &&
-        next.email.includes("@") &&
-        next.password.length >= 8 &&
-        next.password === next.confirmPassword,
+      next.email.includes("@") &&
+      next.password.length >= 8 &&
+      next.password === next.confirmPassword,
     );
   };
 
@@ -82,7 +82,7 @@ export function SignUpForm({
   return (
     <form onSubmit={handleSubmit} className="w-full">
       <FieldGroup>
-        <Field>
+        <Field className="fadeInUp" style={{ animationDelay: "0ms" }}>
           <FieldLabel htmlFor="signup-name">Name</FieldLabel>
           <Input
             id="signup-name"
@@ -94,7 +94,7 @@ export function SignUpForm({
             required
           />
         </Field>
-        <Field>
+        <Field className="fadeInUp" style={{ animationDelay: "100ms" }}>
           <FieldLabel htmlFor="signup-email">Email</FieldLabel>
           <Input
             id="signup-email"
@@ -107,7 +107,7 @@ export function SignUpForm({
             required
           />
         </Field>
-        <Field>
+        <Field className="fadeInUp" style={{ animationDelay: "200ms" }}>
           <FieldLabel htmlFor="signup-password">Password</FieldLabel>
           <Input
             id="signup-password"
@@ -119,7 +119,7 @@ export function SignUpForm({
             required
           />
         </Field>
-        <Field>
+        <Field className="fadeInUp" style={{ animationDelay: "300ms" }}>
           <FieldLabel htmlFor="signup-confirm">Confirm password</FieldLabel>
           <Input
             id="signup-confirm"
@@ -131,7 +131,7 @@ export function SignUpForm({
             required
           />
         </Field>
-        <Button type="submit" className="w-full" disabled={isDisabled || !formValid}>
+        <Button type="submit" className="w-full fadeInUp" style={{ animationDelay: "400ms" }} disabled={isDisabled || !formValid}>
           Create account
         </Button>
       </FieldGroup>
@@ -204,7 +204,7 @@ export function SignInForm({
   return (
     <form onSubmit={handleSubmit} className="w-full">
       <FieldGroup>
-        <Field>
+        <Field className="fadeInUp" style={{ animationDelay: "0ms" }}>
           <FieldLabel htmlFor="signin-email">Email</FieldLabel>
           <Input
             id="signin-email"
@@ -217,7 +217,7 @@ export function SignInForm({
             required
           />
         </Field>
-        <Field>
+        <Field className="fadeInUp" style={{ animationDelay: "100ms" }}>
           <FieldLabel htmlFor="signin-password">Password</FieldLabel>
           <Input
             id="signin-password"
@@ -229,7 +229,7 @@ export function SignInForm({
             required
           />
         </Field>
-        <Button type="submit" className="w-full" disabled={isDisabled || !formValid}>
+        <Button type="submit" className="w-full fadeInUp" style={{ animationDelay: "200ms" }} disabled={isDisabled || !formValid}>
           Sign in
         </Button>
       </FieldGroup>

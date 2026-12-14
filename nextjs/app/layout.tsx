@@ -1,16 +1,12 @@
 import { ClerkProvider } from "@clerk/nextjs";
 import { shadcn } from "@clerk/ui/themes";
 import type { Metadata } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
+import { Geist_Mono } from "next/font/google";
 
 import { Toaster } from "@/components/ui/sonner";
 
 import "./globals.css";
 
-const geistSans = Geist({
-  variable: "--font-geist-sans",
-  subsets: ["latin"],
-});
 
 const geistMono = Geist_Mono({
   variable: "--font-geist-mono",
@@ -26,13 +22,18 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
       lang="en"
-      className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
+      className={`${geistMono.variable} h-full antialiased`}
     >
       <head>
         <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=5" />
       </head>
       <body className="min-h-full flex flex-col">
-        <ClerkProvider afterSignOutUrl="/login" appearance={{ theme: shadcn }}>
+        <ClerkProvider
+          afterSignOutUrl="/login"
+          signInForceRedirectUrl={process.env.NEXT_PUBLIC_APP_HOME_ROUTE!}
+          signUpForceRedirectUrl={process.env.NEXT_PUBLIC_APP_HOME_ROUTE!}
+          appearance={{ theme: shadcn }}
+        >
           {children}
           <Toaster />
         </ClerkProvider>

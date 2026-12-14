@@ -4,7 +4,6 @@ import { useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { toast } from "sonner";
 import { useClerk } from "@clerk/nextjs";
-import { AppMark } from "@/components/shared/app-mark";
 import { GithubLogo } from "@/components/shared/github-logo";
 import { GoogleLogo } from "@/components/shared/google-logo";
 import {
@@ -15,6 +14,7 @@ import {
 } from "@/components/auth/account-forms";
 import { Button } from "@/components/ui/button";
 import { normalizeRedirect } from "@/lib/redirect";
+import { AppLogo } from "../appLogo";
 
 type Mode = "signup" | "signin";
 type Screen = "signup" | "signin" | "verify";
@@ -64,10 +64,10 @@ export function LoginScreen() {
 
   return (
     <div className="px-5">
-      <div className="mx-auto flex min-h-[100svh] w-full max-w-[400px] flex-col items-center justify-start gap-[30px] pt-[10vh]">
-        <AppMark />
+      <div className="mx-auto flex min-h-[100svh] w-full max-w-[400px] flex-col items-center justify-start gap-6 pt-20">
+        <AppLogo className="w-20" />
 
-        <h1 className="text-xl sm:text-lg">{mode === "signin" ? "Welcome back" : "Join Infernet"}</h1>
+        <h1 className="text-xl leading-none">{mode === "signin" ? "Welcome back" : "Infernet"}</h1>
 
         {screen === "verify" ? (
           <VerifyForm
@@ -100,14 +100,16 @@ export function LoginScreen() {
               />
             )}
 
-            <p className="hidden text-center text-xs text-muted-foreground sm:block">or</p>
+            <p className="hidden text-center text-xs text-muted-foreground sm:block fadeInUp" style={{ animationDelay: "200ms" }}>or</p>
 
-            <div className="flex w-full flex-col gap-2">
-              {OAUTH_BUTTONS.map(({ strategy, label, icon }) => (
+            <div className="flex w-full flex-col gap-0.5">
+              {OAUTH_BUTTONS.map(({ strategy, label, icon }, index) => (
                 <Button
                   key={strategy}
                   variant="ghost"
                   disabled={isAnyLoading}
+                  className="fadeInUp"
+                  style={{ animationDelay: `${index+2}00ms` }}
                   onClick={() => handleOAuth(strategy)}
                 >
                   {icon()}
