@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { InputOTP, InputOTPGroup, InputOTPSlot } from "@/components/ui/input-otp";
 import { Field, FieldGroup, FieldLabel } from "@/components/ui/field";
+import { AUTH_CODE_LENGTH, AUTH_PASSWORD_MIN, USER_NAME_MIN } from "@/lib/limits";
 
 function clerkMessage(err: unknown): string | null {
   const errors = (err as { errors?: Array<{ message?: string }> })?.errors;
@@ -41,9 +42,9 @@ export function SignUpForm({
     const next = { ...account, [key]: value };
     setAccount(next);
     setFormValid(
-      next.name.trim().length > 1 &&
+      next.name.trim().length >= USER_NAME_MIN &&
       next.email.includes("@") &&
-      next.password.length >= 8 &&
+      next.password.length >= AUTH_PASSWORD_MIN &&
       next.password === next.confirmPassword,
     );
   };
@@ -254,7 +255,7 @@ export function VerifyForm({ email, mode, redirectUrl, globalLoading, loading, s
   const isDisabled = loading || globalLoading;
 
   const verify = async (value: string) => {
-    if (isDisabled || value.length !== 6) return;
+    if (isDisabled || value.length !== AUTH_CODE_LENGTH) return;
     if (!clerk.loaded || !clerk.client) return;
     setLoading(true);
     try {
@@ -312,7 +313,7 @@ export function VerifyForm({ email, mode, redirectUrl, globalLoading, loading, s
         {email}
       </p>
 
-      <InputOTP maxLength={6} value={code} onChange={setCode} disabled={isDisabled} autoFocus>
+      <InputOTP maxLength={AUTH_CODE_LENGTH} value={code} onChange={setCode} disabled={isDisabled} autoFocus>
         <InputOTPGroup>
           <InputOTPSlot index={0} />
           <InputOTPSlot index={1} />
@@ -324,7 +325,7 @@ export function VerifyForm({ email, mode, redirectUrl, globalLoading, loading, s
       </InputOTP>
 
       <div className="flex w-full flex-col gap-2">
-        <Button type="submit" className="w-full" disabled={isDisabled || code.length !== 6}>
+        <Button type="submit" className="w-full" disabled={isDisabled || code.length !== AUTH_CODE_LENGTH}>
           Verify code
         </Button>
         {mode === "signup" && (

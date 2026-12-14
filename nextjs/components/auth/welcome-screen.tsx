@@ -42,7 +42,7 @@ export function WelcomeScreen() {
         if (tries >= 5) {
           stop();
           toast("There's a problem wit our server", {
-            description: "Let me know so I can fix it quick.",
+            duration: 10,
             action: {
               label: "Contact me",
               onClick: () => {

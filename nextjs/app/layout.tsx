@@ -28,7 +28,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=5" />
       </head>
       <body className="min-h-full flex flex-col">
-        <Toaster />
+        <Toaster position="top-center" />
         <ClerkProvider
           afterSignOutUrl="/login"
           signInForceRedirectUrl={process.env.NEXT_PUBLIC_APP_HOME_ROUTE!}
