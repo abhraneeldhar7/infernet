@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import { UserDetails } from "@/components/onboarding/user-details";
 import { userService, type User } from "@/lib/services/user";
 import { SSOVisuals } from "./SSO-visuals";
+import { AppLogo } from "../appLogo";
 
 type Screen = "sso-visual" | "user-details" | "connect-provider" | "create-card";
 
@@ -62,6 +63,11 @@ export function WelcomeScreen() {
 
   return (
     <div className="px-5 w-full">
+      {screen !== "sso-visual" &&
+        <div className="flex justify-center py-5 w-full">
+          <AppLogo className="w-10" pulse />
+        </div>
+      }
       {screen === "sso-visual" && <SSOVisuals />}
       <div className="mx-auto max-w-[450px] w-full pt-30">
         {screen === "user-details" && user && (

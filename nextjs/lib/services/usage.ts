@@ -38,6 +38,14 @@ export type UsageLog = {
   cached_input_tokens: number;
   reasoning_tokens: number;
   cache_write_tokens: number;
+  audio_input_tokens: number;
+  audio_output_tokens: number;
+  image_input_tokens: number;
+  image_output_tokens: number;
+  image_count: number;
+  audio_seconds: number;
+  video_seconds: number;
+  request_count: number;
   total_tokens: number;
   cost_usd: number;
   cost_source: CostSource;

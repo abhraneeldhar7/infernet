@@ -40,6 +40,7 @@ export interface Model {
   provider_key: string;
   model_id: string;
   display_name: string | null;
+  model_type: string;
   context_window: number | null;
   max_output_tokens: number | null;
   output_modalities: string[];
@@ -77,7 +78,15 @@ export interface ModelPrice {
   output_per_1m: number;
   cached_input_per_1m: number;
   cache_write_per_1m: number;
-  reasoning_per_1m: number | null;
+  reasoning_per_1m: number;
+  audio_input_token_per_1m: number;
+  audio_output_token_per_1m: number;
+  image_input_token_per_1m: number;
+  image_output_token_per_1m: number;
+  image_per_unit: number;
+  audio_per_second: number;
+  video_per_second: number;
+  per_request: number;
   last_synced_at: string; // ISO datetime
 }
 
@@ -101,6 +110,14 @@ export interface UsageLog {
   cached_input_tokens: number;
   reasoning_tokens: number;
   cache_write_tokens: number;
+  audio_input_tokens: number;
+  audio_output_tokens: number;
+  image_input_tokens: number;
+  image_output_tokens: number;
+  image_count: number;
+  audio_seconds: number;
+  video_seconds: number;
+  request_count: number;
   total_tokens: number;
   cost_usd: number;
   cost_source: CostSource;
