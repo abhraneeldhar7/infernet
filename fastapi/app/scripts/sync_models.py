@@ -1,11 +1,12 @@
 import os
 from contextlib import AsyncExitStack
 from dataclasses import dataclass
+from datetime import timedelta
 from pathlib import Path
 
 import httpx
 from dotenv import load_dotenv
-from sqlalchemy import update
+from sqlalchemy import select, update
 
 from app.core.database import AsyncSessionLocal, dispose_engine
 from app.core.schema import Model
@@ -16,6 +17,7 @@ from utils.helpers import utcnow
 
 TIMEOUT = 60.0
 OUTPUT_DIR = Path(__file__).resolve().parent / "output"
+SKIP_RECENT_HOURS = 23
 _MODEL_TYPES = {
     "language": "chat",
     "chat": "chat",
@@ -24,6 +26,10 @@ _MODEL_TYPES = {
     "image": "image",
     "audio": "audio",
     "video": "video",
+    "decision": "chat",
+    "realtime": "audio",
+    "transcription": "audio",
+    "speech": "audio",
 }
 
 # load project .env so provider catalogue keys are available to os.environ
@@ -37,7 +43,7 @@ class Result:
     error: str | None = None
 
 
-async def sync_models(local: bool = True) -> list[Result]:
+async def sync_models(local: bool = True, skip_recent_synced: bool = False) -> list[Result]:
     """one write per provider. running it again overwrites the same rows."""
     results: list[Result] = []
     provider_records: dict[str, list[dict] | None] = {}
@@ -46,6 +52,7 @@ async def sync_models(local: bool = True) -> list[Result]:
         client = await stack.enter_async_context(httpx.AsyncClient(timeout=TIMEOUT))
         db = None if local else await stack.enter_async_context(AsyncSessionLocal())
         limits = await _load_limits(client)
+        cutoff = utcnow() - timedelta(hours=SKIP_RECENT_HOURS) if skip_recent_synced else None
 
         for provider in PROVIDERS.values():
             try:
@@ -55,8 +62,12 @@ async def sync_models(local: bool = True) -> list[Result]:
                     provider_records[provider.key] = records
                     results.append(Result(provider.key, len(records)))
                 else:
+                    if skip_recent_synced:
+                        existing = await _list_recent(db, provider.key, cutoff)
+                        existing_ids = {m.model_id for m in existing}
+                        records = [r for r in records if r["model_id"] not in existing_ids]
                     written = await model_service.upsert_models(db, provider.key, records)
-                    await _deprecate_missing(db, provider.key, records)
+                    await _deprecate_missing(db, provider.key, records, skip_recent_synced, cutoff)
                     await db.commit()
                     results.append(Result(provider.key, written))
             except Exception as exc:  # noqa: BLE001, one provider down must not stop the rest
@@ -72,9 +83,12 @@ async def sync_models(local: bool = True) -> list[Result]:
     return results
 
 
-async def _deprecate_missing(db, provider_key: str, records: list[dict]) -> None:
+async def _deprecate_missing(db, provider_key: str, records: list[dict], skip_recent_synced: bool = False, cutoff=None) -> None:
     returned = {record["model_id"] for record in records}
-    existing = await model_service.list_for_provider(db, provider_key)
+    if skip_recent_synced:
+        existing = await _list_recent(db, provider_key, cutoff)
+    else:
+        existing = await model_service.list_for_provider(db, provider_key)
     missing = [model.model_id for model in existing if model.model_id not in returned]
     if missing:
         await db.execute(
@@ -82,6 +96,11 @@ async def _deprecate_missing(db, provider_key: str, records: list[dict]) -> None
             .where(Model.provider_key == provider_key, Model.model_id.in_(missing))
             .values(is_deprecated=True)
         )
+
+
+async def _list_recent(db, provider_key: str, cutoff) -> list[Model]:
+    statement = select(Model).where(Model.provider_key == provider_key, Model.indexed_at >= cutoff)
+    return list((await db.execute(statement)).scalars().all())
 
 
 async def _load_limits(client: httpx.AsyncClient) -> dict[tuple[str, str], tuple[int | None, int | None]]:
@@ -130,7 +149,10 @@ async def _fetch(client: httpx.AsyncClient, provider: Provider) -> list[dict]:
     if provider.models_url:
         response = await client.get(provider.models_url)
         response.raise_for_status()
-        return provider.list_models(response.json())
+        payload = response.json()
+        if provider.key == "opencode":
+            return [_opencode(record) for record in payload.get("data") or [] if record.get("id")]
+        return provider.list_models(payload)
 
     key = os.environ.get(provider.key.upper() + "_API_KEY", "")
     if not key:
@@ -165,6 +187,46 @@ def _google(record: dict) -> dict:
         "input_token_limit": record.get("inputTokenLimit"),
         "output_token_limit": record.get("outputTokenLimit"),
     }
+
+
+def _opencode(record: dict) -> dict:
+    """opencode lists models.dev style entries with mime modalities and a limit block"""
+    limit = record.get("limit") if isinstance(record.get("limit"), dict) else {}
+    modalities = record.get("modalities") if isinstance(record.get("modalities"), dict) else {}
+    capabilities = record.get("capabilities") if isinstance(record.get("capabilities"), dict) else {}
+    tools = capabilities.get("tools") if isinstance(capabilities.get("tools"), dict) else {}
+    normalised = normalise(
+        {
+            "id": record["id"],
+            "name": record.get("name"),
+            "context_window": limit.get("context"),
+            "max_output_tokens": limit.get("output"),
+            "supports_tools": tools.get("supported"),
+            "input_modalities": _opencode_modalities(modalities.get("input")),
+            "output_modalities": _opencode_modalities(modalities.get("output")),
+        }
+    )
+    normalised["type"] = record.get("type")
+    return normalised
+
+
+def _opencode_modalities(values: list | None) -> list[str]:
+    """mime types collapse to the modality categories the models table stores"""
+    categories: list[str] = []
+    for value in values or []:
+        if value == "application/pdf":
+            kind = "pdf"
+        elif value in {"text", "image", "audio", "video", "pdf", "file"}:
+            kind = value
+        elif value in {"embedding", "decision"}:
+            kind = "text"
+        elif value.startswith("image/") or value.startswith("audio/") or value.startswith("video/"):
+            kind = value.split("/", 1)[0]
+        else:
+            kind = "file"
+        if kind not in categories:
+            categories.append(kind)
+    return categories or ["text"]
 
 
 def _write_report(results: list[Result], provider_records: dict[str, list[dict] | None]) -> None:
