@@ -1,13 +1,52 @@
 from decimal import Decimal
 from typing import Any
 
-from sqlalchemy import update
+from sqlalchemy import Numeric, String, column, update, values
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.schema import Model
 from utils.helpers import chunks, utcnow
 
 _TOKENS_PER_MILLION = Decimal(1000000)
+
+_PRICE_COLUMNS = (
+    "input_per_1m",
+    "output_per_1m",
+    "cached_input_per_1m",
+    "cache_write_per_1m",
+    "reasoning_per_1m",
+    "audio_input_token_per_1m",
+    "audio_output_token_per_1m",
+    "image_input_token_per_1m",
+    "image_output_token_per_1m",
+    "image_per_unit",
+    "audio_per_second",
+    "video_per_second",
+    "per_request",
+)
+
+
+def _bulk_price_update(provider_key: str, rows: list[dict], now: Any) -> Any:
+    """one UPDATE ... FROM (VALUES ...) per chunk instead of one UPDATE per row"""
+    prices = values(
+        column("model_id", String(200)),
+        *(column(name, Numeric(18, 8)) for name in _PRICE_COLUMNS),
+        name="v",
+    ).data(
+        [
+            (row["model_id"], *((row.get(name) or 0) for name in _PRICE_COLUMNS))
+            for row in rows
+        ]
+    )
+    return (
+        update(Model)
+        .where(Model.provider_key == provider_key, Model.model_id == prices.c.model_id)
+        .values(
+            **{name: prices.c[name] for name in _PRICE_COLUMNS},
+            last_synced_price_at=now,
+        )
+        .execution_options(synchronize_session=False)
+    )
 
 
 def _decimal(value: Any) -> Decimal:
@@ -95,29 +134,8 @@ class PricingService:
         now = utcnow()
         updated = 0
         for chunk in chunks(list(unique.values())):
-            for row in chunk:
-                statement = (
-                    update(Model)
-                    .where(Model.provider_key == provider_key, Model.model_id == row["model_id"])
-                    .values(
-                        input_per_1m=row["input_per_1m"],
-                        output_per_1m=row["output_per_1m"],
-                        cached_input_per_1m=row["cached_input_per_1m"],
-                        cache_write_per_1m=row["cache_write_per_1m"],
-                        reasoning_per_1m=row["reasoning_per_1m"],
-                        audio_input_token_per_1m=row.get("audio_input_token_per_1m") or 0,
-                        audio_output_token_per_1m=row.get("audio_output_token_per_1m") or 0,
-                        image_input_token_per_1m=row.get("image_input_token_per_1m") or 0,
-                        image_output_token_per_1m=row.get("image_output_token_per_1m") or 0,
-                        image_per_unit=row.get("image_per_unit") or 0,
-                        audio_per_second=row.get("audio_per_second") or 0,
-                        video_per_second=row.get("video_per_second") or 0,
-                        per_request=row.get("per_request") or 0,
-                        last_synced_price_at=now,
-                    )
-                )
-                result = await db.execute(statement)
-                updated += result.rowcount or 0
+            result = await db.execute(_bulk_price_update(provider_key, chunk, now))
+            updated += result.rowcount or 0
         return updated
 
 
