@@ -2,6 +2,7 @@ CREATE TABLE IF NOT EXISTS users (
     user_id  varchar(255) PRIMARY KEY,
     email    varchar(320) NOT NULL,
     name     varchar(160),
+    avatar_url text,
     created_at timestamptz NOT NULL
 );
 
