@@ -19,7 +19,25 @@ class Provider:
         items = payload.get("data")
         if items is None:
             items = payload.get("models")
-        return [normalise(item) for item in items or [] if item.get("id")]
+        return [
+            normalise(item)
+            for item in items or []
+            if item.get("id") and not _negative_price(item)
+        ]
+
+
+def _negative_price(item: dict[str, Any]) -> bool:
+    """a negative value in a price map is a sentinel that means "price varies", not a price"""
+    pricing = item.get("pricing")
+    if not isinstance(pricing, dict):
+        return False
+    for value in pricing.values():
+        try:
+            if value is not None and float(value) < 0:
+                return True
+        except (TypeError, ValueError):
+            continue
+    return False
 
 
 def normalise(item: dict[str, Any]) -> dict[str, Any]:
