@@ -5,10 +5,9 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { getToken } from "@clerk/nextjs";
 import { toast } from "sonner";
 
-import { AppMark } from "@/components/shared/app-mark";
-import { Button } from "@/components/ui/button";
 import { normalizeRedirect } from "@/lib/redirect";
 import { userService } from "@/lib/services/user";
+import { SSOVisuals } from "./SSO-visuals";
 
 export function WelcomeScreen() {
   const router = useRouter();
@@ -16,7 +15,7 @@ export function WelcomeScreen() {
   const redirectUrl = normalizeRedirect(searchParams.get("redirect_url"));
   const [loading, setLoading] = useState(false);
 
-  const finish = async () => {
+  const completeOnboarding = async () => {
     if (loading) {
       return;
     }
@@ -32,19 +31,9 @@ export function WelcomeScreen() {
   };
 
   return (
-    <div className="px-5">
-      <div className="mx-auto flex min-h-[100svh] w-full max-w-[400px] flex-col items-center justify-start gap-[30px] pt-[10vh]">
-        <AppMark />
-
-        <h1 className="text-xl sm:text-lg">Welcome to Infernet</h1>
-
-        <p className="text-center text-sm text-muted-foreground">
-          One last step before you can use your providers.
-        </p>
-
-        <Button className="w-full" loading={loading} onClick={() => void finish()}>
-          Finish setup
-        </Button>
+    <div className="px-5 w-full">
+      <SSOVisuals />
+      <div className="mx-auto max-w-[500px] w-full pt-20">
       </div>
     </div>
   );
