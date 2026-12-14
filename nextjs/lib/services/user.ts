@@ -6,6 +6,7 @@ export type User = {
   user_id: string;
   email: string;
   name: string | null;
+  avatar_url: string | null;
   created_at: string;
 };
 
@@ -21,13 +22,22 @@ export type MeResponse = {
 
 export type UpdateUserInput = {
   name?: string | null;
+  image?: File;
 };
 
 export const userService = {
   me: (): Promise<MeResponse> => apiRequest<MeResponse>(ENDPOINTS.user.me()),
 
-  update: (input: UpdateUserInput): Promise<User> =>
-    apiRequest<User>(ENDPOINTS.user.update(), "PATCH", input),
+  update: (input: UpdateUserInput): Promise<User> => {
+    const form = new FormData();
+    if (input.name !== undefined) {
+      form.set("name", input.name ?? "");
+    }
+    if (input.image) {
+      form.set("image", input.image);
+    }
+    return apiRequest<User>(ENDPOINTS.user.update(), "PATCH", form);
+  },
 
   completeOnboarding: (): Promise<void> =>
     apiRequest<void>(ENDPOINTS.user.completeOnboarding(), "POST"),

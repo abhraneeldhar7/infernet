@@ -1,39 +1,78 @@
 "use client";
 
-import { useState } from "react";
-import { useRouter, useSearchParams } from "next/navigation";
-import { getToken } from "@clerk/nextjs";
+import { useEffect, useState } from "react";
+import { useAuth } from "@clerk/nextjs";
 import { toast } from "sonner";
 
-import { normalizeRedirect } from "@/lib/redirect";
-import { userService } from "@/lib/services/user";
+import { UserDetails } from "@/components/onboarding/user-details";
+import { userService, type User } from "@/lib/services/user";
 import { SSOVisuals } from "./SSO-visuals";
 
-export function WelcomeScreen() {
-  const router = useRouter();
-  const searchParams = useSearchParams();
-  const redirectUrl = normalizeRedirect(searchParams.get("redirect_url"));
-  const [loading, setLoading] = useState(false);
+type Screen = "sso-visual" | "user-details" | "connect-provider" | "create-card";
 
-  const completeOnboarding = async () => {
-    if (loading) {
-      return;
-    }
-    setLoading(true);
-    try {
-      await userService.completeOnboarding();
-      await getToken({ skipCache: true });
-      router.push(redirectUrl);
-    } catch (caught) {
-      toast.error(caught instanceof Error ? caught.message : "failed to finish onboarding");
-      setLoading(false);
-    }
-  };
+export function WelcomeScreen() {
+  const { isLoaded, isSignedIn } = useAuth();
+  const [screen, setScreen] = useState<Screen>("sso-visual");
+  const [user, setUser] = useState<User | null>(null);
+
+  useEffect(() => {
+    if (!isLoaded || !isSignedIn || user) return;
+
+    let cancelled = false;
+    let tries = 0;
+    let timeout: number | undefined;
+
+    const stop = () => {
+      cancelled = true;
+      if (timeout) window.clearTimeout(timeout);
+      timeout = undefined;
+    };
+
+    const check = async () => {
+      timeout = undefined;
+      tries += 1;
+      try {
+        const me = await userService.me();
+        if (cancelled) return;
+        stop();
+        setUser(me.user);
+        setScreen("user-details");
+      } catch {
+        if (cancelled) return;
+        if (tries >= 5) {
+          stop();
+          toast("There's a problem wit our server", {
+            description: "Let me know so I can fix it quick.",
+            action: {
+              label: "Contact me",
+              onClick: () => {
+                window.location.href = "https://x.com/veryNeel";
+              },
+            },
+          });
+          return;
+        }
+        timeout = window.setTimeout(check, 2000);
+      }
+    };
+
+    void check();
+    return stop;
+  }, [isLoaded, isSignedIn, user]);
 
   return (
     <div className="px-5 w-full">
-      <SSOVisuals />
-      <div className="mx-auto max-w-[500px] w-full pt-20">
+      {screen === "sso-visual" && <SSOVisuals />}
+      <div className="mx-auto max-w-[450px] w-full pt-30">
+        {screen === "user-details" && user && (
+          <UserDetails
+            user={user}
+            onComplete={(updated) => {
+              setUser(updated);
+              setScreen("connect-provider");
+            }}
+          />
+        )}
       </div>
     </div>
   );
