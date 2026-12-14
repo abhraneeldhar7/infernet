@@ -7,3 +7,4 @@
 7. Output should be clean proper structured code, non-slop, not complicated.
 8. When asked, explanation should be in simple terms and full detail.
 9. Never run my locally saved scripts without permission.
+10. When asked to read/write env , treat it as a regular file. No special permissions privacy.
