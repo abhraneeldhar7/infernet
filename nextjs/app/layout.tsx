@@ -28,6 +28,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=5" />
       </head>
       <body className="min-h-full flex flex-col">
+        <Toaster />
         <ClerkProvider
           afterSignOutUrl="/login"
           signInForceRedirectUrl={process.env.NEXT_PUBLIC_APP_HOME_ROUTE!}
@@ -35,7 +36,6 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           appearance={{ theme: shadcn }}
         >
           {children}
-          <Toaster />
         </ClerkProvider>
       </body>
     </html>
