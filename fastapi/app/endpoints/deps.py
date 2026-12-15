@@ -1,15 +1,19 @@
 from dataclasses import dataclass
-from typing import Annotated
+from typing import TYPE_CHECKING, Annotated
 
 from fastapi import Depends, Header, HTTPException, Request, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.crypto import card_keys
 from app.core.database import get_db
+from app.core.redis import get_redis_client
 from app.core.security import VerifiedRequest, get_verified_request
 from app.core.schema import Card, UserProvider
 from app.services.card_service import card_service
 from app.services.provider_service import provider_service
+
+if TYPE_CHECKING:
+    from app.core.redis import RedisClient
 
 
 @dataclass
@@ -32,6 +36,7 @@ async def require_auth(request: Request) -> VerifiedRequest:
 
 Auth = Annotated[VerifiedRequest, Depends(require_auth)]
 Session = Annotated[AsyncSession, Depends(get_db)]
+Redis = Annotated["RedisClient", Depends(get_redis_client)]
 
 
 async def get_gateway_caller(

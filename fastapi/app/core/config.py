@@ -29,6 +29,9 @@ class Settings(BaseSettings):
     AWS_REGION: str
     AWS_S3_BUCKET_NAME: str
 
+    REDIS_URL: str
+    REDIS_KEY_PREFIX: str = "infernet:"
+
 
 @lru_cache
 def get_settings() -> Settings:
