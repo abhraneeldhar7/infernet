@@ -9,7 +9,7 @@ from app.core.schema import UserProvider
 from app.services.access_control import require_access
 from app.services.errors import NotFound
 from app.services.model_service import model_service
-from app.services.provider_service import provider_service
+from app.services.provider_service import ProviderCatalogueResponse, provider_service
 
 
 class ProviderUpdate(BaseModel):
@@ -23,7 +23,7 @@ router = APIRouter(prefix="/providers", tags=["providers"])
 # list provider accounts in a workspace; without workspace_id returns the public provider catalogue
 async def list_providers(
     auth: Auth, db: Session, workspace_id: uuid.UUID | None = Query(default=None)
-) -> list[UserProvider] | list[dict]:
+) -> list[UserProvider] | list[ProviderCatalogueResponse]:
     if workspace_id is None:
         return await provider_service.catalogue(db)
     require_access(auth, str(workspace_id), "view-provider")
