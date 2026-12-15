@@ -25,7 +25,7 @@ async def list_providers(
     auth: Auth, db: Session, workspace_id: uuid.UUID | None = Query(default=None)
 ) -> list[UserProvider] | list[dict]:
     if workspace_id is None:
-        return provider_service.catalogue()
+        return await provider_service.catalogue(db)
     require_access(auth, str(workspace_id), "view-provider")
     return await provider_service.list_for_workspace(db, workspace_id)
 

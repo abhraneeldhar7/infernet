@@ -2,6 +2,7 @@ from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.cache import get_cache
 from app.core.schema import Model
 from utils.helpers import chunks, utcnow
 
@@ -16,7 +17,13 @@ class ModelService:
         return list((await db.execute(statement)).scalars().all())
 
     async def get(self, db: AsyncSession, provider_key: str, model_id: str) -> Model | None:
-        return await db.get(Model, (provider_key, model_id))
+        cached = await get_cache().get_model(provider_key, model_id)
+        if cached is not None:
+            return cached
+        model = await db.get(Model, (provider_key, model_id))
+        if model is not None:
+            await get_cache().set_model(provider_key, model_id, model)
+        return model
 
     async def upsert_models(self, db: AsyncSession, provider_key: str, records: list[dict]) -> int:
         """one write per provider, repeated runs overwrite instead of skipping"""
@@ -76,6 +83,9 @@ class ModelService:
                 },
             )
             await db.execute(statement)
+        
+        await get_cache().invalidate_providers_catalog()
+        
         return len(rows)
 
 

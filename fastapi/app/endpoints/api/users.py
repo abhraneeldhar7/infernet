@@ -23,7 +23,7 @@ class MeResponse(BaseModel):
 
 
 async def current_user(auth: Auth, db: Session) -> User:
-    user = await user_service.find_by_id(db, auth.user_id)
+    user = await user_service.get(db, auth.user_id)
     if user is None:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="user not provisioned")
     return user

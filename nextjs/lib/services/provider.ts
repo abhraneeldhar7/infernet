@@ -12,11 +12,19 @@ export type Provider = {
   updated_at: string;
 };
 
-export type ProviderInfo = {
+export type ProviderCatalogueEntry = {
   key: string;
   label: string;
   base_url: string;
   home_url: string;
+};
+
+export type ProviderInfo = {
+  provider_data: ProviderCatalogueEntry;
+  models_count: {
+    total: number;
+    free: number;
+  };
 };
 
 export type CreateProviderInput = {

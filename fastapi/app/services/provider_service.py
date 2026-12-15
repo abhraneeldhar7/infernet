@@ -1,12 +1,28 @@
 import uuid
+from sqlalchemy import select, func
 from sqlalchemy.ext.asyncio import AsyncSession
+from pydantic import BaseModel
 
+from app.core.cache import get_cache
 from app.core.crypto import cipher
 from utils.helpers import utcnow
-from app.core.schema import UserProvider
+from app.core.schema import UserProvider, Model
 from app.providers.providers import PROVIDERS, get_provider
 from app.repositories.base import user_provider_repository
 from app.services.errors import InvalidProvider
+
+
+class ProviderCatalogueEntry(BaseModel):
+    """rigid shape for public provider catalogue - not a DB table"""
+    key: str
+    label: str
+    base_url: str
+    home_url: str
+
+
+class ProviderCatalogueResponse(BaseModel):
+    provider_data: ProviderCatalogueEntry
+    models_count: dict[str, int]  # {"total": int, "free": int}
 
 
 class ProviderService:
@@ -39,11 +55,53 @@ class ProviderService:
     async def delete(self, db: AsyncSession, provider_id: uuid.UUID) -> None:
         await user_provider_repository.delete(db, provider_id=provider_id)
 
-    def catalogue(self) -> list[dict]:
-        return [
-            {"key": info.key, "label": info.label, "base_url": info.base_url, "home_url": info.home_url}
+    async def catalogue(self, db: AsyncSession) -> list[ProviderCatalogueResponse]:
+        """returns [ProviderCatalogueResponse] - cached"""
+        cached = await get_cache().get_providers_catalog()
+        if cached is not None:
+            return cached
+
+        provider_keys = [info.key for info in PROVIDERS.values()]
+        
+        total_stmt = select(
+            Model.provider_key, 
+            func.count(Model.model_id)
+        ).where(
+            Model.provider_key.in_(provider_keys),
+            Model.is_deprecated.is_(False)
+        ).group_by(Model.provider_key)
+        
+        free_stmt = select(
+            Model.provider_key, 
+            func.count(Model.model_id)
+        ).where(
+            Model.provider_key.in_(provider_keys),
+            Model.is_deprecated.is_(False),
+            Model.input_per_1m == 0,
+            Model.output_per_1m == 0
+        ).group_by(Model.provider_key)
+        
+        total_rows = {row.provider_key: row[1] for row in (await db.execute(total_stmt)).all()}
+        free_rows = {row.provider_key: row[1] for row in (await db.execute(free_stmt)).all()}
+        
+        result = [
+            ProviderCatalogueResponse(
+                provider_data=ProviderCatalogueEntry(
+                    key=info.key,
+                    label=info.label,
+                    base_url=info.base_url,
+                    home_url=info.home_url,
+                ),
+                models_count={
+                    "total": total_rows.get(info.key, 0),
+                    "free": free_rows.get(info.key, 0),
+                }
+            )
             for info in PROVIDERS.values()
         ]
+        
+        await get_cache().set_providers_catalog(result)
+        return result
 
 
 provider_service = ProviderService()

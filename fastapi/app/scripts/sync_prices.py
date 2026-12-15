@@ -7,6 +7,7 @@ from typing import Any
 import httpx
 from sqlalchemy import select
 
+from app.core.cache import get_cache
 from app.core.database import AsyncSessionLocal, dispose_engine
 from app.core.schema import Model
 from app.providers.providers import PROVIDERS, Provider
@@ -45,6 +46,7 @@ async def sync_prices(local: bool = True, skip_recent_synced: bool = False) -> d
                 else:
                     written[provider.key] = await pricing_service.upsert_prices(db, provider.key, rows)
                     await db.commit()
+                    await get_cache().invalidate_providers_catalog()
             except Exception as exc:  # noqa: BLE001, one provider down must not stop the rest
                 if local:
                     report.append((provider.key, [], str(exc)))

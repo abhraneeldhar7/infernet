@@ -1,16 +1,20 @@
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.cache import get_cache
 from app.core.schema import User
 from app.core.storage import get_storage
 from app.repositories.base import user_repository
 
 
 class UserService:
-    async def find_by_id(self, db: AsyncSession, user_id: str) -> User | None:
-        return await user_repository.get(db, user_id=user_id)
-
     async def get(self, db: AsyncSession, user_id: str) -> User | None:
-        return await user_repository.get(db, user_id=user_id)
+        cached = await get_cache().get_user(user_id)
+        if cached is not None:
+            return cached
+        user = await user_repository.get(db, user_id=user_id)
+        if user is not None:
+            await get_cache().set_user(user_id, user)
+        return user
 
     async def create(
         self, db: AsyncSession, user_id: str, email: str, name: str | None = None, avatar_url: str | None = None
@@ -20,15 +24,20 @@ class UserService:
         )
 
     async def update(self, db: AsyncSession, user: User, changes: dict) -> User:
-        return user_repository.update(user, changes)
+        updated = user_repository.update(user, changes)
+        await get_cache().invalidate_user(user.user_id)
+        return updated
 
     async def update_avatar(self, db: AsyncSession, user: User, content: bytes, content_type: str) -> User:
         avatar_url = await get_storage().put_avatar(user.user_id, content, content_type)
-        return user_repository.update(user, {"avatar_url": avatar_url})
+        return await self.update(db, user, {"avatar_url": avatar_url})
 
     async def delete_by_id(self, db: AsyncSession, user_id: str) -> bool:
         await get_storage().delete_avatar(user_id)
-        return await user_repository.delete(db, user_id=user_id) > 0
+        result = await user_repository.delete(db, user_id=user_id) > 0
+        if result:
+            await get_cache().invalidate_user(user_id)
+        return result
 
 
 user_service = UserService()
