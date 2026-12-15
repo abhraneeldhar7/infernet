@@ -135,14 +135,14 @@ PROVIDERS: dict[str, Provider] = {
             label="NVIDIA",
             base_url="https://integrate.api.nvidia.com/v1",
             home_url="https://build.nvidia.com/models",
-            default_model="nemotron-3-super-120b-a12b",
+            default_model="nvidia/nemotron-3.5-super-vl-120b-a12b",
         ),
         Provider(
             key="google",
             label="Google AI Studio",
             base_url="https://generativelanguage.googleapis.com/v1beta/openai",
             home_url="https://aistudio.google.com/welcome",
-            default_model="gemini-2.5-flash",
+            default_model="gemini-flash-lite-latest",
         ),
         Provider(
             key="openrouter",

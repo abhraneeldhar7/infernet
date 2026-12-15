@@ -129,6 +129,8 @@ class ProviderService:
             )
         except ProviderError as exc:
             raise InvalidProvider(f"invalid api key for {provider.label}: {exc.message}")
+        except Exception as exc:
+            raise InvalidProvider(f"could not reach {provider.label}: {exc}")
 
         return await self.create(
             db,

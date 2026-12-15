@@ -46,10 +46,13 @@ export default function ConnectProvider({
 }: ConnectProviderProps) {
   const [openConnectKey, setOpenConnectKey] = useState<string | null>(null);
   const [connectApiKey, setConnectApiKey] = useState("");
-  const [connectLoading, setConnectLoading] = useState(false);
+  const [connectLoading, setConnectLoading] = useState<string | null>(null);
 
   const [openDisconnectConfirmKey, setOpenDisconnectConfirmKey] = useState<string | null>(null);
-  const [disconnectLoading, setDisconnectLoading] = useState(false);
+  const [disconnectLoading, setDisconnectLoading] = useState<string | null>(null);
+
+  const [connectError, setConnectError] = useState<string | null>(null);
+
 
   const upsertProvider = (list: Provider[], updated: Provider) =>
     list.map((p) => (p.provider_key === updated.provider_key ? updated : p));
@@ -58,9 +61,10 @@ export default function ConnectProvider({
 
   const handleConnect = async (key: string, event: React.FormEvent) => {
     event.preventDefault();
-    if (connectLoading || !connectApiKey) return;
+    if (connectLoading === key || !connectApiKey) return;
 
-    setConnectLoading(true);
+    setConnectLoading(key);
+    setConnectError(null);
     try {
       const result = await providerService.connect(workspaceId, {
         provider_key: key,
@@ -68,7 +72,7 @@ export default function ConnectProvider({
         name: providers.find((p) => p.provider_data.key === key)?.provider_data.label ?? key
       });
 
-      setConnectLoading(false);
+      setConnectLoading(null);
       setOpenConnectKey(null);
       setConnectApiKey("");
 
@@ -76,28 +80,28 @@ export default function ConnectProvider({
       const updated = exists ? upsertProvider(linkedProviders, result) : [...linkedProviders, result];
       onLinkedChange(updated);
     } catch (caught) {
-      setConnectLoading(false);
+      setConnectLoading(null);
       const message = caught instanceof Error ? caught.message : "Failed to connect provider";
-      toast.error(message);
+      setConnectError(message);
     }
   };
 
   const handleDisconnect = async (key: string) => {
-    if (disconnectLoading) return;
+    if (disconnectLoading === key) return;
 
     const linked = linkedProviders.find((p) => p.provider_key === key);
     if (!linked) return;
 
-    setDisconnectLoading(true);
+    setDisconnectLoading(key);
     try {
       await providerService.remove(linked.provider_id);
 
-      setDisconnectLoading(false);
+      setDisconnectLoading(null);
       setOpenDisconnectConfirmKey(null);
 
       onLinkedChange(removeProvider(linkedProviders, key));
     } catch (caught) {
-      setDisconnectLoading(false);
+      setDisconnectLoading(null);
       const message = caught instanceof Error ? caught.message : "Failed to disconnect provider";
       toast.error(message);
     }
@@ -109,7 +113,7 @@ export default function ConnectProvider({
         <h1 className="text-xl fadeInUp leading-none">
           Connect your providers
         </h1>
-        <p className="text-sm text-foreground/80">Lorem ipsum dolor sit amet, consectetur adipisicing elit. At consequuntur sed iure minus vitae officia accusamus voluptatibus saepe aut nam?</p>
+        <p className="text-sm text-foreground/80">Add at-least one provider to begin using infernet. Your api keys are encrypted in database, don't worry.</p>
       </div>
 
       <div className="flex flex-col gap-1 w-full">
@@ -145,13 +149,13 @@ export default function ConnectProvider({
               <div className="px-3">
                 {isLinked ? (
                   <>
-                    <Button variant="destructive" size="sm" onClick={() => setOpenDisconnectConfirmKey(provider_data.key)}>
+                    <Button variant="secondary" className="bg-background" size="icon-sm" onClick={() => setOpenDisconnectConfirmKey(provider_data.key)}>
                       <XIcon />
                     </Button>
                     <Dialog
                       open={openDisconnectConfirmKey === provider_data.key}
                       onOpenChange={(next) => {
-                        if (disconnectLoading) return;
+                        if (disconnectLoading === provider_data.key) return;
                         setOpenDisconnectConfirmKey(next ? provider_data.key : null);
                       }}
                     >
@@ -168,14 +172,14 @@ export default function ConnectProvider({
                           <Button
                             variant="outline"
                             onClick={() => setOpenDisconnectConfirmKey(null)}
-                            disabled={disconnectLoading}
+                            disabled={disconnectLoading === provider_data.key}
                           >
                             Cancel
                           </Button>
                           <Button
                             onClick={() => handleDisconnect(provider_data.key)}
-                            loading={disconnectLoading}
-                            disabled={disconnectLoading}
+                            loading={disconnectLoading === provider_data.key}
+                            disabled={disconnectLoading === provider_data.key}
                           >
                             Disconnect
                           </Button>
@@ -188,13 +192,16 @@ export default function ConnectProvider({
                     <Dialog
                       open={openConnectKey === provider_data.key}
                       onOpenChange={(next) => {
-                        if (connectLoading) return;
-                        if (next) setConnectApiKey("");
+                        if (connectLoading === provider_data.key) return;
+                        if (next) {
+                          setConnectApiKey("");
+                          setConnectError(null);
+                        }
                         setOpenConnectKey(next ? provider_data.key : null);
                       }}
                     >
                       <Button size="sm" onClick={() => { setConnectApiKey(""); setOpenConnectKey(provider_data.key); }}>Connect</Button>
-                      <DialogContent className="pt-17" showCloseButton={!connectLoading}>
+                      <DialogContent className="pt-17" showCloseButton={connectLoading === null}>
                         <DialogHeader>
                           <DialogTitle>Connect your {provider_data.label} account</DialogTitle>
                           <DialogDescription>Go to {<Link href={link.url} target="_blank" rel="noopener noreferrer" className="text-foreground/80 mx-1">{link.label}</Link>} for your key</DialogDescription>
@@ -202,30 +209,35 @@ export default function ConnectProvider({
 
 
                         <div className="h-50 rounded-md w-full bg-muted/60 flex items-center gap-5 justify-center relative overflow-hidden">
-                          <AppLogo className="w-12" />
-                          <XIcon size={20} />
-                          <Image
-                            src={logo.src}
-                            alt={provider_data.key}
-                            width={200}
-                            height={200}
-                            preload
-                            className={cn("size-12 object-contain", logo.invert && "invert")}
-                          />
-                          <div className="absolute bottom-0 translate-y-[50%] left-0 w-full h-15 bg-primary rounded-[50%] blur-[60px]"/>
-
-
+                          {connectError === null ?
+                            <>
+                              <AppLogo className="w-12" />
+                              <XIcon size={20} />
+                              <Image
+                                src={logo.src}
+                                alt={provider_data.key}
+                                width={200}
+                                height={200}
+                                preload
+                                className={cn("size-12 object-contain", logo.invert && "invert")}
+                              />
+                              <div className="absolute bottom-0 translate-y-[50%] left-0 w-full h-10 bg-primary rounded-[50%] blur-[80px]" />
+                            </> :
+                            <p className="text-sm text-wrap break-all w-full p-5">
+                              {connectError}
+                            </p>
+                          }
 
                         </div>
                         <DialogFooter grid={false}>
                           <form onSubmit={(event) => handleConnect(provider_data.key, event)} className="w-full flex gap-2">
                             <div className="relative flex-1">
-                              <Input type="password" placeholder="Paste in your api key here..." value={connectApiKey} onChange={(event) => setConnectApiKey(event.target.value)} className="w-full bg-background pl-9" disabled={connectLoading} />
+                              <Input autoFocus type="password" placeholder="Paste in your api key here..." value={connectApiKey} onChange={(event) => setConnectApiKey(event.target.value)} className="w-full bg-background pl-9" disabled={connectLoading !== null} />
                               <div className="absolute top-0 left-0 h-full z-2 p-2.5 flex items-center justify-center text-muted-foreground">
                                 <ClipboardListIcon size={18} />
                               </div>
                             </div>
-                            <Button type="submit" className="w-25" loading={connectLoading} disabled={!connectApiKey || connectLoading}>
+                            <Button type="submit" className="w-25" loading={connectLoading === provider_data.key} disabled={!connectApiKey || connectLoading !== null}>
                               Connect
                             </Button>
                           </form>
