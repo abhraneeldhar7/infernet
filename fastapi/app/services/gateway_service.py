@@ -41,7 +41,9 @@ def _adapter(provider: UserProvider) -> OpenAICompatibleAdapter:
     return OpenAICompatibleAdapter(info.base_url)
 
 
-def _api_key(provider: UserProvider) -> str:
+def _api_key(provider: UserProvider) -> str | None:
+    if provider.encrypted_key is None:
+        return None
     return cipher().decrypt(provider.encrypted_key)
 
 

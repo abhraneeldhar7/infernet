@@ -36,7 +36,6 @@ export function UserDetails({ user, onComplete }: UserDetailsProps) {
       onComplete(updated);
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "Failed to update your name");
-    } finally {
       setLoading(false);
     }
   };

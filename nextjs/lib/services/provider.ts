@@ -7,7 +7,7 @@ export type Provider = {
   owner_id: string;
   provider_key: string;
   name: string | null;
-  encrypted_key: string;
+  encrypted_key: string | null;
   created_at: string;
   updated_at: string;
 };
@@ -38,6 +38,12 @@ export type UpdateProviderInput = {
   encrypted_key?: string;
 };
 
+export type ConnectProviderInput = {
+  provider_key: string;
+  encrypted_key: string;
+  name?: string | null;
+};
+
 export const providerService = {
   catalogue: (): Promise<ProviderInfo[]> =>
     apiRequest<ProviderInfo[]>(ENDPOINTS.provider.list()),
@@ -47,6 +53,12 @@ export const providerService = {
 
   create: (workspaceId: string, input: CreateProviderInput): Promise<Provider> =>
     apiRequest<Provider>(ENDPOINTS.provider.create(workspaceId), "POST", input),
+
+  connect: (workspaceId: string, input: ConnectProviderInput): Promise<Provider> =>
+    apiRequest<Provider>(ENDPOINTS.provider.connect(workspaceId), "POST", input),
+
+  disconnect: (providerId: string): Promise<Provider> =>
+    apiRequest<Provider>(ENDPOINTS.provider.disconnect(providerId), "POST"),
 
   get: (providerId: string): Promise<Provider> =>
     apiRequest<Provider>(ENDPOINTS.provider.get(providerId)),

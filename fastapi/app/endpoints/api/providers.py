@@ -16,6 +16,12 @@ class ProviderUpdate(BaseModel):
     name: Optional[str] = None
     encrypted_key: Optional[str] = None
 
+
+class ConnectProviderPayload(BaseModel):
+    provider_key: str
+    encrypted_key: str
+    name: Optional[str] = None
+
 router = APIRouter(prefix="/providers", tags=["providers"])
 
 
@@ -37,6 +43,39 @@ async def create_provider(
 ) -> UserProvider:
     require_access(auth, str(workspace_id), "create-provider")
     return await provider_service.create(db, workspace_id, auth.user_id, payload)
+
+
+@router.post("/connect", status_code=status.HTTP_201_CREATED)
+# connect (upsert) a provider account by validating the api key
+async def connect_provider(
+    payload: ConnectProviderPayload,
+    auth: Auth,
+    db: Session,
+    workspace_id: uuid.UUID,
+) -> UserProvider:
+    require_access(auth, str(workspace_id), "create-provider")
+    return await provider_service.connect(
+        db,
+        workspace_id,
+        auth.user_id,
+        payload.provider_key,
+        payload.encrypted_key,
+        payload.name,
+    )
+
+
+@router.post("/{provider_id}/disconnect", status_code=status.HTTP_200_OK)
+# disconnect a provider account by clearing its stored api key (not deleting the row)
+async def disconnect_provider(
+    provider_id: uuid.UUID,
+    auth: Auth,
+    db: Session,
+) -> UserProvider:
+    provider = await provider_service.get(db, provider_id)
+    if provider is None:
+        raise NotFound("provider not found")
+    require_access(auth, str(provider.workspace_id), "edit-provider")
+    return await provider_service.disconnect(db, provider_id)
 
 
 @router.get("/{provider_id}")

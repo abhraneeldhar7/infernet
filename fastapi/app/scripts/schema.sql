@@ -27,7 +27,7 @@ CREATE TABLE IF NOT EXISTS user_providers (
     owner_id     varchar(255) NOT NULL REFERENCES users (user_id) ON DELETE CASCADE,
     provider_key  varchar(40) NOT NULL,
     name          varchar(80),
-    encrypted_key text        NOT NULL,
+    encrypted_key text,
     created_at    timestamptz NOT NULL,
     updated_at    timestamptz NOT NULL
 );

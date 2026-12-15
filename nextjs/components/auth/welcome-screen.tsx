@@ -7,7 +7,8 @@ import { toast } from "sonner";
 
 import { UserDetails } from "@/components/onboarding/user-details";
 import { userService, type User } from "@/lib/services/user";
-import { providerService, type ProviderInfo } from "@/lib/services/provider";
+import { providerService, type Provider, type ProviderInfo } from "@/lib/services/provider";
+import { workspaceService, type Workspace } from "@/lib/services/workspace";
 import { normalizeRedirect } from "@/lib/redirect";
 import { SSOVisuals } from "./SSO-visuals";
 import { AppLogo } from "../appLogo";
@@ -27,6 +28,19 @@ function notifyServerProblem() {
   });
 }
 
+async function retryRequest<T>(fn: () => Promise<T>, retries = 5, delay = 2000): Promise<T> {
+  let tries = 0;
+  while (true) {
+    try {
+      return await fn();
+    } catch {
+      tries += 1;
+      if (tries >= retries) throw new Error(`request failed after ${retries} retries`);
+      await new Promise((resolve) => setTimeout(resolve, delay));
+    }
+  }
+}
+
 export function WelcomeScreen() {
   const { isLoaded, isSignedIn, getToken } = useAuth();
   const router = useRouter();
@@ -35,22 +49,19 @@ export function WelcomeScreen() {
   const [screen, setScreen] = useState<Screen>("sso-visual");
   const [user, setUser] = useState<User | null>(null);
   const [providers, setProviders] = useState<ProviderInfo[] | null>(null);
+  const [workspace, setWorkspace] = useState<Workspace | null>(null);
+  const [workspaceProviders, setWorkspaceProviders] = useState<Provider[]>([]);
 
   useEffect(() => {
     if (!isLoaded || !isSignedIn || user) return;
 
     let cancelled = false;
-    let tries = 0;
-    let timeout: number | undefined;
 
     const stop = () => {
       cancelled = true;
-      if (timeout) window.clearTimeout(timeout);
-      timeout = undefined;
     };
 
     const finishOnboarding = async () => {
-      return;
       try {
         await userService.completeOnboarding();
         await getToken({ skipCache: true });
@@ -60,49 +71,55 @@ export function WelcomeScreen() {
       }
     };
 
-    const check = async () => {
-      timeout = undefined;
-      tries += 1;
-      const [me, catalogue] = await Promise.allSettled([
-        userService.me(),
-        providerService.catalogue(),
-      ]);
-      if (cancelled) return;
+    const initialize = async () => {
+      try {
+        const [me, catalogue, active] = await Promise.all([
+          retryRequest(() => userService.me()),
+          retryRequest(() => providerService.catalogue()),
+          retryRequest(() => workspaceService.active()),
+        ]);
+        if (cancelled) return;
 
-      if (me.status === "fulfilled" && catalogue.status === "fulfilled") {
-        stop();
-        setUser(me.value.user);
-        setProviders(catalogue.value);
+        setUser(me.user);
+        setProviders(catalogue);
+        setWorkspace(active.active);
+
+        if (cancelled) return;
         setScreen("user-details");
-        return;
-      }
 
-      if (tries >= 5) {
-        stop();
-        if (me.status === "fulfilled") {
+        const activeWorkspace = active.active;
+        if (activeWorkspace) {
+          const list = await retryRequest(() =>
+            providerService.list(activeWorkspace.workspace_id),
+          );
+          setWorkspaceProviders(list);
+        }
+
+        if (cancelled) return;
+        setScreen("connect-provider");
+      } catch {
+        if (cancelled) return;
+        if (user) {
           await finishOnboarding();
           return;
         }
         notifyServerProblem();
-        return;
       }
-
-      timeout = window.setTimeout(check, 2000);
     };
 
-    void check();
+    void initialize();
     return stop;
-  }, [isLoaded, isSignedIn, user, getToken, router, redirectUrl]);
+  }, [isLoaded, isSignedIn, redirectUrl]);
 
   return (
     <div className="px-5 w-full">
       {screen !== "sso-visual" &&
-        <div className="flex justify-center py-5 w-full">
+        <div className="flex justify-center py-5 w-full backdrop-blur-[10px] fixed top-0 w-full">
           <AppLogo className="w-10" pulse />
         </div>
       }
       {screen === "sso-visual" && <SSOVisuals />}
-      <div className="mx-auto max-w-[450px] w-full pt-30">
+      <div className="mx-auto max-w-[450px] w-full pt-35 pb-30">
         {screen === "user-details" && user && (
           <UserDetails
             user={user}
@@ -113,9 +130,14 @@ export function WelcomeScreen() {
           />
         )}
 
-        {screen === "connect-provider" && providers && <ConnectProvider providers={providers} />}
-
-
+        {screen === "connect-provider" && providers && workspace && (
+          <ConnectProvider
+            providers={providers}
+            workspaceId={workspace.workspace_id}
+            linkedProviders={workspaceProviders}
+            onLinkedChange={(updated) => setWorkspaceProviders(updated)}
+          />
+        )}
       </div>
     </div>
   );

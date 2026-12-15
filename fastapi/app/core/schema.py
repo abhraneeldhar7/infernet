@@ -62,7 +62,7 @@ class UserProvider(SQLModel, table=True):
     owner_id: str = Field(sa_column=Column(String(255), ForeignKey("users.user_id", ondelete="CASCADE"), index=True))
     provider_key: str = Field(sa_column=Column(String(40)))
     name: str | None = Field(default=None, sa_column=Column(String(80)))
-    encrypted_key: str = Field(sa_column=Column(Text))
+    encrypted_key: str | None = Field(default=None, sa_column=Column(Text))
     created_at: datetime = Field(default_factory=utcnow, sa_column=Column(DateTime(timezone=True)))
     updated_at: datetime = Field(default_factory=utcnow, sa_column=Column(DateTime(timezone=True)))
 

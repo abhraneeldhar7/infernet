@@ -31,7 +31,7 @@ export interface UserProvider {
   owner_id: string;
   provider_key: string;
   name: string | null;
-  encrypted_key: string;
+  encrypted_key: string | null;
   created_at: string; // ISO datetime
   updated_at: string; // ISO datetime
 }
