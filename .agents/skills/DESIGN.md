@@ -4,3 +4,4 @@
 - Donot segment nested divs with shadow, border, background all the time in a layout. If a section is to be separated, do so using simple div, border optional.
 - Have good breathing space between chunks of related components. Group together logically related components (with some space between, 1x) and put 4-5x that gap between chunks of unrelated content. dont use nested bordered divs to make chunks.
 - Minimal and simple is good.
+- If you change one piece of design which wasn't asked for, I will feed you to the pigs.
