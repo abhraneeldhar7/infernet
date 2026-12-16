@@ -149,7 +149,7 @@ PROVIDERS: dict[str, Provider] = {
             label="OpenRouter",
             base_url="https://openrouter.ai/api/v1",
             home_url="https://openrouter.ai",
-            default_model="openai/gpt-4o-mini",
+            default_model="openrouter/free",
             models_url="https://openrouter.ai/api/v1/models",
         ),
         Provider(

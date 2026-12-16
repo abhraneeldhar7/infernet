@@ -10,6 +10,7 @@ if str(ROOT) not in sys.path:
 from sqlmodel import SQLModel
 
 from app.core.database import AsyncSessionLocal, dispose_engine, engine
+from app.core.storage import get_storage
 import app.core.schema
 
 
@@ -21,12 +22,32 @@ async def init_db() -> None:
         await conn.run_sync(SQLModel.metadata.create_all)
 
 
-async def clean_slate() -> None:
+async def _thanos_snap_db(db) -> None:
     sql_path = Path(__file__).resolve().parent / "clean_slate.sql"
+    from sqlalchemy import text
+    await db.execute(text(sql_path.read_text()))
+
+
+def _thanos_snap_storage(storage) -> None:
+    paginator = storage.client.get_paginator("list_objects_v2")
+    for page in paginator.paginate(Bucket=storage.bucket, Prefix="users/"):
+        keys = [obj["Key"] for obj in page.get("Contents", [])]
+        if not keys:
+            continue
+        storage.client.delete_objects(
+            Bucket=storage.bucket,
+            Delete={"Objects": [{"Key": k} for k in keys]},
+        )
+
+
+async def clean_slate() -> None:
     async with AsyncSessionLocal() as db:
-        from sqlalchemy import text
-        await db.execute(text(sql_path.read_text()))
+        await _thanos_snap_db(db)
         await db.commit()
+
+    storage = get_storage()
+    await asyncio.to_thread(_thanos_snap_storage, storage)
+
     await dispose_engine()
 
 
@@ -34,7 +55,7 @@ async def main() -> None:
     while True:
         print("")
         print("infernet maintenance")
-        print("1) clean slate db")
+        print("1) Thanos snap db and storage")
         print("2) create tables")
         print("3) scrape models")
         print("4) sync prices")

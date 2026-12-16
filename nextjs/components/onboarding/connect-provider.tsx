@@ -61,10 +61,10 @@ export default function ConnectProvider({
 
   const handleConnect = async (key: string, event: React.FormEvent) => {
     event.preventDefault();
+    setConnectError(null);
     if (connectLoading === key || !connectApiKey) return;
 
     setConnectLoading(key);
-    setConnectError(null);
     try {
       const result = await providerService.connect(workspaceId, {
         provider_key: key,
@@ -86,29 +86,24 @@ export default function ConnectProvider({
     }
   };
 
-  const handleDisconnect = async (key: string) => {
+  const handleDisconnect = (key: string) => {
     if (disconnectLoading === key) return;
 
     const linked = linkedProviders.find((p) => p.provider_key === key);
     if (!linked) return;
 
     setDisconnectLoading(key);
-    try {
-      await providerService.remove(linked.provider_id);
+    setOpenDisconnectConfirmKey(null);
+    onLinkedChange(removeProvider(linkedProviders, key));
+    setDisconnectLoading(null);
 
-      setDisconnectLoading(null);
-      setOpenDisconnectConfirmKey(null);
-
-      onLinkedChange(removeProvider(linkedProviders, key));
-    } catch (caught) {
-      setDisconnectLoading(null);
-      const message = caught instanceof Error ? caught.message : "Failed to disconnect provider";
-      toast.error(message);
-    }
+    void providerService.remove(linked.provider_id).catch(() => {
+      // fire and forget
+    });
   };
 
   return (
-    <div className="w-full flex flex-col gap-5">
+    <div className="w-full flex flex-col gap-5 relative overflow-hidden">
       <div className="space-y-2">
         <h1 className="text-xl fadeInUp leading-none">
           Connect your providers
@@ -119,7 +114,7 @@ export default function ConnectProvider({
       <div className="flex flex-col gap-1 w-full">
         {providers.map(({ provider_data, models_count }) => {
           const logo = providerLogos[provider_data.key as ProviderLogoKey];
-          const isLinked = linkedProviders.some((p) => p.provider_key === provider_data.key && p.encrypted_key !== null);
+          const isLinked = linkedProviders.some((p) => p.provider_key === provider_data.key);
           const link = providerLinks[provider_data.key];
 
           return (
@@ -192,7 +187,6 @@ export default function ConnectProvider({
                     <Dialog
                       open={openConnectKey === provider_data.key}
                       onOpenChange={(next) => {
-                        if (connectLoading === provider_data.key) return;
                         if (next) {
                           setConnectApiKey("");
                           setConnectError(null);
@@ -200,11 +194,11 @@ export default function ConnectProvider({
                         setOpenConnectKey(next ? provider_data.key : null);
                       }}
                     >
-                      <Button size="sm" onClick={() => { setConnectApiKey(""); setOpenConnectKey(provider_data.key); }}>Connect</Button>
+                      <Button size="sm" onClick={() => { setConnectApiKey(""); setConnectError(null); setOpenConnectKey(provider_data.key); }}>Connect</Button>
                       <DialogContent className="pt-17" showCloseButton={connectLoading === null}>
                         <DialogHeader>
                           <DialogTitle>Connect your {provider_data.label} account</DialogTitle>
-                          <DialogDescription>Go to {<Link href={link.url} target="_blank" rel="noopener noreferrer" className="text-foreground/80 mx-1">{link.label}</Link>} for your key</DialogDescription>
+                          <DialogDescription>Go to {<Link href={link.url} target="_blank" rel="noopener noreferrer" className="text-foreground/80 mx-0.5">{link.label}</Link>} for your key</DialogDescription>
                         </DialogHeader>
 
 
@@ -253,6 +247,12 @@ export default function ConnectProvider({
         })}
       </div>
 
-    </div >
+      <div className={cn("fixed transition-all left-0 w-full py-5 backdrop-blur-[30px]", linkedProviders.length > 0 ? "bottom-0" : "bottom-[-100%]")}>
+        <div className="mx-auto max-w-[450px]">
+          <Button className="w-full" size="lg">Continue</Button>
+        </div>
+      </div>
+
+    </div>
   )
 }

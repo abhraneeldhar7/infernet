@@ -84,9 +84,6 @@ export function WelcomeScreen() {
         setProviders(catalogue);
         setWorkspace(active.active);
 
-        if (cancelled) return;
-        setScreen("user-details");
-
         const activeWorkspace = active.active;
         if (activeWorkspace) {
           const list = await retryRequest(() =>
@@ -96,7 +93,8 @@ export function WelcomeScreen() {
         }
 
         if (cancelled) return;
-        setScreen("connect-provider");
+        setScreen("user-details");
+
       } catch {
         if (cancelled) return;
         if (user) {
@@ -114,7 +112,7 @@ export function WelcomeScreen() {
   return (
     <div className="px-5 w-full">
       {screen !== "sso-visual" &&
-        <div className="flex justify-center py-5 w-full backdrop-blur-[10px] fixed top-0 w-full">
+        <div className="flex justify-center py-5 w-full backdrop-blur-[40px] fixed top-0 w-full z-5">
           <AppLogo className="w-10" pulse />
         </div>
       }
