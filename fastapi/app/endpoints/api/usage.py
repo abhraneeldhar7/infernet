@@ -1,7 +1,7 @@
 import uuid
 from datetime import datetime
 from decimal import Decimal
-from typing import Annotated
+from typing import Annotated, Literal
 
 from fastapi import APIRouter, Query
 from pydantic import BaseModel
@@ -13,14 +13,16 @@ from app.services.usage_service import usage_service
 
 router = APIRouter(tags=["usage"])
 
-RangeQuery = Annotated[str, Query(pattern="^(1h|today|7d|30d)$")]
+UsageRange = Literal["1h", "today", "7d", "30d"]
+
+RangeQuery = Annotated[UsageRange, Query()]
 
 
 class UsageSummary(BaseModel):
     workspace_id: uuid.UUID
     card_id: uuid.UUID | None
     provider_id: uuid.UUID | None
-    range: str
+    range: UsageRange
     since: datetime
     cost_usd: Decimal
     total_tokens: int
