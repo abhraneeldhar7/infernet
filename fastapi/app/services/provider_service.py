@@ -18,6 +18,8 @@ class ProviderCatalogueEntry(BaseModel):
     label: str
     base_url: str
     home_url: str
+    default_model: str | None = None
+    models_url: str | None = None
 
 
 class ProviderCatalogueResponse(BaseModel):
@@ -101,6 +103,8 @@ class ProviderService:
                     label=info.label,
                     base_url=info.base_url,
                     home_url=info.home_url,
+                    default_model=info.default_model,
+                    models_url=info.models_url,
                 ),
                 models_count={
                     "total": total_rows.get(info.key, 0),

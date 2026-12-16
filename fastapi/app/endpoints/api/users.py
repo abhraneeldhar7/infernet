@@ -8,6 +8,8 @@ from app.core.clerk import ClerkError, patch_user_metadata
 from app.core.security import Membership
 from app.endpoints.deps import Auth, Session
 from app.core.schema import User
+from app.repositories.base import workspace_member_repository
+from app.services.errors import NotFound
 from app.services.user_service import user_service
 from utils.images import compress_image
 from utils.limits import USER_NAME_MAX, USER_NAME_MIN
@@ -34,6 +36,20 @@ async def current_user(auth: Auth, db: Session) -> User:
 async def read_me(auth: Auth, db: Session) -> MeResponse:
     user = await current_user(auth, db)
     return MeResponse(user=user, membership=auth.membership)
+
+
+@router.get("/{user_id}")
+# get a single user that shares at least one workspace with the caller
+async def read_user(user_id: str, auth: Auth, db: Session) -> User:
+    user = await user_service.get(db, user_id)
+    if user is None:
+        raise NotFound("user not found")
+    if user_id != auth.user_id:
+        memberships = await workspace_member_repository.list(db, user_id=user_id)
+        workspace_ids = set(auth.workspace_ids())
+        if not any(str(member.workspace_id) in workspace_ids for member in memberships):
+            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="user not accessible")
+    return user
 
 
 @router.patch("/me")

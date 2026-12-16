@@ -4,7 +4,7 @@ from fastapi import APIRouter
 from pydantic import BaseModel, Field
 
 from app.endpoints.deps import Auth, Session
-from app.core.schema import Workspace
+from app.core.schema import User, Workspace
 from app.services.access_control import require_access
 from app.services.workspace_service import workspace_service
 from sqlmodel import SQLModel
@@ -42,6 +42,13 @@ async def read_active(auth: Auth, db: Session, workspace_id: str | None = None) 
 async def read_workspace(workspace_id: uuid.UUID, auth: Auth, db: Session) -> Workspace:
     require_access(auth, str(workspace_id), "view-workspace")
     return await workspace_service.get(db, workspace_id)
+
+
+@router.get("/{workspace_id}/members")
+# list users that are members of a workspace
+async def read_workspace_members(workspace_id: uuid.UUID, auth: Auth, db: Session) -> list[User]:
+    require_access(auth, str(workspace_id), "view-workspace")
+    return await workspace_service.list_member_users(db, workspace_id)
 
 
 @router.patch("/{workspace_id}")

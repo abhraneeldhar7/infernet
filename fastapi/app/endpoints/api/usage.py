@@ -3,7 +3,7 @@ from datetime import datetime
 from decimal import Decimal
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, Query
+from fastapi import APIRouter, Query, Response
 from pydantic import BaseModel
 
 from app.endpoints.deps import Auth, Session
@@ -13,7 +13,7 @@ from app.services.usage_service import usage_service
 
 router = APIRouter(tags=["usage"])
 
-UsageRange = Literal["1h", "today", "7d", "30d"]
+UsageRange = Literal["1h", "today", "day", "month", "7d", "30d"]
 
 RangeQuery = Annotated[UsageRange, Query()]
 
@@ -39,12 +39,14 @@ async def usage_summary(
     workspace_id: uuid.UUID,
     auth: Auth,
     db: Session,
+    response: Response,
     card_id: uuid.UUID | None = None,
     provider_id: uuid.UUID | None = None,
     range: RangeQuery = "today",
 ) -> UsageSummary:
     require_access(auth, str(workspace_id), "view-usage")
     summary = await usage_service.summary(db, workspace_id, range, card_id, provider_id)
+    response.headers["Cache-Control"] = "private, max-age=600"
     return UsageSummary(workspace_id=workspace_id, card_id=card_id, provider_id=provider_id, **summary)
 
 

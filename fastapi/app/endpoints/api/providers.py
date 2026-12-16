@@ -1,11 +1,11 @@
 import uuid
 from typing import Optional
 
-from fastapi import APIRouter, Query, status
+from fastapi import APIRouter, Query, Response, status
 from pydantic import BaseModel
 
 from app.endpoints.deps import Auth, Session
-from app.core.schema import UserProvider
+from app.core.schema import Model, UserProvider
 from app.providers.openai_compatible import OpenAICompatibleAdapter, ProviderError
 from app.providers.providers import get_provider
 from app.services.access_control import require_access
@@ -124,9 +124,12 @@ async def delete_provider(provider_id: uuid.UUID, auth: Auth, db: Session) -> No
 
 @router.get("/{provider_id}/models")
 # list indexed models for a provider account
-async def list_provider_models(provider_id: uuid.UUID, auth: Auth, db: Session) -> list[str]:
+async def list_provider_models(
+    provider_id: uuid.UUID, auth: Auth, db: Session, response: Response
+) -> list[Model]:
     provider = await provider_service.get(db, provider_id)
     if provider is None:
         raise NotFound("provider not found")
     require_access(auth, str(provider.workspace_id), "view-provider")
-    return [model.model_id for model in await model_service.list_for_provider(db, provider.provider_key)]
+    response.headers["Cache-Control"] = "private, max-age=600"
+    return await model_service.list_for_provider(db, provider.provider_key)

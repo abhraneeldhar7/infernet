@@ -12,6 +12,8 @@ from app.repositories.base import usage_log_repository
 RANGES: dict[str, timedelta | None] = {
     "1h": timedelta(hours=1),
     "today": None,
+    "day": None,
+    "month": None,
     "7d": timedelta(days=7),
     "30d": timedelta(days=30),
 }
@@ -29,8 +31,10 @@ def start_of_month(now: datetime | None = None) -> datetime:
 
 def range_start(name: str, now: datetime | None = None) -> datetime:
     now = now or utcnow()
+    if name == "month":
+        return start_of_month(now)
     window = RANGES.get(name)
-    if name == "today" or window is None:
+    if name in ("today", "day") or window is None:
         return start_of_day(now)
     return now - window
 

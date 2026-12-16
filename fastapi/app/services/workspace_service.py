@@ -5,7 +5,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.cache import get_cache
 from app.core.clerk import ClerkError, patch_user_metadata
-from app.core.schema import Workspace, WorkspaceMember, WorkspaceMemberRole
+from app.core.schema import User, Workspace, WorkspaceMember, WorkspaceMemberRole
 from app.repositories.base import user_repository, workspace_member_repository, workspace_repository
 from app.services.card_service import card_service
 from app.services.errors import NotFound
@@ -36,6 +36,14 @@ class WorkspaceService:
 
     async def list_members(self, db: AsyncSession, workspace_id: uuid.UUID) -> list[WorkspaceMember]:
         return await workspace_member_repository.list(db, workspace_id=workspace_id)
+
+    async def list_member_users(self, db: AsyncSession, workspace_id: uuid.UUID) -> list[User]:
+        statement = (
+            select(User)
+            .join(WorkspaceMember, WorkspaceMember.user_id == User.user_id)
+            .where(WorkspaceMember.workspace_id == workspace_id)
+        )
+        return list((await db.execute(statement)).scalars().all())
 
     async def list_by_ids(self, db: AsyncSession, workspace_ids: list[str]) -> list[Workspace]:
         order = {uuid.UUID(workspace_id): index for index, workspace_id in enumerate(workspace_ids)}
