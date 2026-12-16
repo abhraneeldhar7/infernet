@@ -101,10 +101,12 @@ function ResolvedAccessCard({
   className,
 }: AccessCardProps) {
   const { getUserById, getUserProviderById, getModelById } = useWorkspaces();
-  const [resolvedUser, setResolvedUser] = useState<User | null>(user ?? null);
-  const [resolvedProvider, setResolvedProvider] = useState<Provider | null>(provider ?? null);
-  const [resolvedModel, setResolvedModel] = useState<Model | null>(model ?? null);
-  const [resolvedUsage, setResolvedUsage] = useState<{ usedTokens: number } | undefined>(usage);
+  const [resolved, setResolved] = useState({
+    user: user ?? null,
+    provider: provider ?? null,
+    model: model ?? null,
+    usage,
+  });
 
   useEffect(() => {
     let cancelled = false;
@@ -137,10 +139,12 @@ function ResolvedAccessCard({
         }
 
         if (cancelled) return;
-        setResolvedProvider(nextProvider ?? null);
-        setResolvedModel(nextModel ?? null);
-        setResolvedUser(nextUser ?? null);
-        setResolvedUsage(nextUsage);
+        setResolved({
+          user: nextUser ?? null,
+          provider: nextProvider ?? null,
+          model: nextModel ?? null,
+          usage: nextUsage,
+        });
       } catch {
         return;
       }
@@ -150,33 +154,9 @@ function ResolvedAccessCard({
     return () => {
       cancelled = true;
     };
-  }, [
-    card.card_id,
-    card.owner_id,
-    card.provider_id,
-    card.model_id,
-    card.workspace_id,
-    card.token_limit,
-    card.token_limit_window,
-    user,
-    provider,
-    model,
-    usage,
-    getUserById,
-    getUserProviderById,
-    getModelById,
-  ]);
+  }, [card, user, provider, model, usage, getUserById, getUserProviderById, getModelById]);
 
-  return (
-    <AccessCardView
-      user={resolvedUser}
-      provider={resolvedProvider}
-      model={resolvedModel}
-      card={card}
-      usage={resolvedUsage}
-      className={className}
-    />
-  );
+  return <AccessCardView {...resolved} card={card} className={className} />;
 }
 
 export default function AccessCard(props: AccessCardProps) {
