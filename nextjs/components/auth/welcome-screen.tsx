@@ -54,8 +54,8 @@ export function WelcomeScreen() {
   const [workspace, setWorkspace] = useState<Workspace | null>(null);
 
   async function finishOnboarding() {
-    toast.info("Onboarding done");
-    return;
+    // toast.info("Onboarding done");
+    // return;
     try {
       await userService.completeOnboarding();
       await getToken({ skipCache: true });

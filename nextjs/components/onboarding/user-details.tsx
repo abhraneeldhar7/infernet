@@ -101,7 +101,7 @@ export function UserDetails({ user, onComplete }: UserDetailsProps) {
             {error && <p className="text-sm text-[red]">{error}</p>}
           </Field>
 
-          <Button type="submit" className="w-full fadeInUp" style={{ animationDelay: "200ms" }} loading={loading}>
+          <Button type="submit" size="lg" className="w-full fadeInUp" style={{ animationDelay: "200ms" }} loading={loading}>
             Continue
           </Button>
         </FieldGroup>

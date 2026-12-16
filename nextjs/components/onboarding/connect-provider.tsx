@@ -267,7 +267,7 @@ export default function ConnectProvider({
         })}
       </div>
 
-      <div className="fixed transition-all left-0 w-full py-5 backdrop-blur-[30px] bottom-0 w-full">
+      <div className="fixed transition-all z-5 left-0 w-full py-5 backdrop-blur-[30px] bottom-0 w-full">
         <div className="mx-auto max-w-[450px]">
           <Button
             disabled={connectedCount === 0}

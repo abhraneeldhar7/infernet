@@ -1,13 +1,15 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { toast } from "sonner";
 
-import type { TokenLimitWindow } from "@/lib/services/card";
+import { cardService, type TokenLimitWindow } from "@/lib/services/card";
 import type { Model } from "@/lib/schema";
 import { providerService, type Provider, type ProviderInfo } from "@/lib/services/provider";
 import type { User } from "@/lib/services/user";
 import type { Workspace } from "@/lib/services/workspace";
 import { buildPreviewCard, NEW_CARD_DEFAULTS } from "@/lib/card-defaults";
+import { copyToClipboard } from "@/lib/utils";
 import AccessCard from "@/components/access-card/access-card";
 import { Field, FieldGroup, FieldLabel } from "../ui/field";
 import { Input } from "../ui/input";
@@ -15,13 +17,16 @@ import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrig
 import { Skeleton } from "../ui/skeleton";
 import { Switch } from "../ui/switch";
 import { ScrollArea } from "../ui/scroll-area";
+import { Button } from "../ui/button";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "../ui/dialog";
+import { CheckIcon, CopyIcon, KeySquareIcon } from "lucide-react";
 
 type CreateCardProps = {
   workspace: Workspace;
   user: User;
   userProviders: Provider[];
   providersCatalog: ProviderInfo[];
-  onComplete: () => void;
+  onComplete: () => void | Promise<void>;
 };
 
 export default function CreateCard({
@@ -29,6 +34,7 @@ export default function CreateCard({
   user,
   userProviders,
   providersCatalog,
+  onComplete,
 }: CreateCardProps) {
   const initialProvider = userProviders[0];
   const initialCatalog = providersCatalog.find(
@@ -47,6 +53,10 @@ export default function CreateCard({
   const [tokenWindow, setTokenWindow] = useState<TokenLimitWindow>(
     NEW_CARD_DEFAULTS.token_limit_window,
   );
+  const [creating, setCreating] = useState(false);
+  const [apiKey, setApiKey] = useState<string | null>(null);
+  const [copied, setCopied] = useState(false);
+  const [finishing, setFinishing] = useState(false);
 
   useEffect(() => {
     if (!providerId) return;
@@ -94,6 +104,42 @@ export default function CreateCard({
     setTokenLimit(null);
   };
 
+  const handleContinue = async () => {
+    if (creating || !providerId) return;
+    setCreating(true);
+    try {
+      const response = await cardService.create(workspace.workspace_id, {
+        owner_id: user.user_id,
+        provider_id: providerId,
+        name: cardName,
+        model_id: modelId,
+        token_limit: tokenLimit,
+        token_limit_window: tokenLimit === null ? null : tokenWindow,
+      });
+      setCopied(false);
+      setApiKey(response.api_key);
+    } catch (caught) {
+      toast.error(caught instanceof Error ? caught.message : "Failed to create card");
+    } finally {
+      setCreating(false);
+    }
+  };
+
+  const handleCopy = async () => {
+    if (!apiKey) return;
+    setCopied(await copyToClipboard(apiKey));
+  };
+
+  const handleFinish = async () => {
+    if (finishing) return;
+    setFinishing(true);
+    try {
+      await onComplete();
+    } finally {
+      setFinishing(false);
+    }
+  };
+
   const selectedProvider = userProviders.find(
     (provider) => provider.provider_id === providerId,
   ) ?? null;
@@ -122,7 +168,7 @@ export default function CreateCard({
   ];
 
   return (
-    <div className="w-full flex flex-col gap-5">
+    <div className="w-full flex flex-col gap-5 relative overflow-hidden">
       <div className="space-y-2">
         <h1 className="text-xl fadeInUp leading-none">
           Create your access card
@@ -168,11 +214,11 @@ export default function CreateCard({
                 <SelectContent>
                   <SelectGroup>
                     <SelectLabel>Providers</SelectLabel>
-                      {providerItems.map((item) => (
-                        <SelectItem key={item.value} value={item.value}>
-                          {item.label}
-                        </SelectItem>
-                      ))}
+                    {providerItems.map((item) => (
+                      <SelectItem key={item.value} value={item.value}>
+                        {item.label}
+                      </SelectItem>
+                    ))}
                   </SelectGroup>
                 </SelectContent>
               </Select>
@@ -262,8 +308,58 @@ export default function CreateCard({
             )}
           </div>
         </Field>
-
       </FieldGroup>
+
+      <Dialog open={apiKey !== null} onOpenChange={() => {}}>
+        <DialogContent showCloseButton={false}>
+          <DialogHeader>
+            <DialogTitle>Save your key</DialogTitle>
+            <DialogDescription>This key will power any app that supports infernet.</DialogDescription>
+          </DialogHeader>
+
+          <div className="mt-3 flex gap-2">
+            <div className="relative flex-1">
+              <Input
+                type="password"
+                value={apiKey ?? ""}
+                onChange={() => {}}
+                className="w-full bg-background pl-9"
+              />
+              <div className="absolute top-0 left-0 h-full z-2 p-2.5 flex items-center justify-center text-muted-foreground">
+                <KeySquareIcon size={18} />
+              </div>
+            </div>
+            <Button className="w-25" onClick={handleCopy}>
+              {copied ? (
+                <>Copied <CheckIcon /></>
+              ) : (
+                <>Copy <CopyIcon /></>
+              )}
+            </Button>
+          </div>
+          <DialogFooter grid={false}>
+            <Button
+              className="w-full bg-background"
+              variant="secondary"
+              loading={finishing}
+              onClick={handleFinish}
+            >
+              I have copied the key
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Button
+        disabled={!providerId}
+        className="w-full"
+        size="lg"
+        loading={creating}
+        onClick={handleContinue}
+      >
+        Continue
+      </Button>
+
     </div>
   );
 }
