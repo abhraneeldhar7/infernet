@@ -1,7 +1,8 @@
 from typing import Any
 
-from sqlalchemy import delete, select
+from sqlalchemy import delete, select, update as sql_update
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm.attributes import set_committed_value
 from sqlmodel import SQLModel
 
 from app.core.schema import Card, SystemLog, UsageLog, User, UserProvider, Workspace, WorkspaceMember
@@ -10,8 +11,9 @@ from app.core.schema import Card, SystemLog, UsageLog, User, UserProvider, Works
 class Repository[Entity: SQLModel]:
     entity: type[Entity]
 
-    def __init__(self, entity: type[Entity]) -> None:
+    def __init__(self, entity: type[Entity], *primary_keys: str) -> None:
         self.entity = entity
+        self.primary_keys = primary_keys
 
     async def get(self, db: AsyncSession, **keys: Any) -> Entity | None:
         return (await db.execute(select(self.entity).filter_by(**keys).limit(1))).scalar_one_or_none()
@@ -27,9 +29,18 @@ class Repository[Entity: SQLModel]:
         await db.flush()
         return entity
 
-    def update(self, entity: Entity, changes: dict[str, Any]) -> Entity:
+    async def update(self, db: AsyncSession, entity: Entity, changes: dict[str, Any]) -> Entity:
+        if not changes:
+            return entity
+        statement = (
+            sql_update(self.entity)
+            .where(*[getattr(self.entity, key) == getattr(entity, key) for key in self.primary_keys])
+            .values(**changes)
+            .execution_options(synchronize_session=False)
+        )
+        await db.execute(statement)
         for name, value in changes.items():
-            setattr(entity, name, value)
+            set_committed_value(entity, name, value)
         return entity
 
     async def delete(self, db: AsyncSession, **keys: Any) -> int:
@@ -38,10 +49,10 @@ class Repository[Entity: SQLModel]:
         return result.rowcount or 0
 
 
-user_repository = Repository(User)
-workspace_repository = Repository(Workspace)
-workspace_member_repository = Repository(WorkspaceMember)
-user_provider_repository = Repository(UserProvider)
-card_repository = Repository(Card)
-usage_log_repository = Repository(UsageLog)
-system_log_repository = Repository(SystemLog)
+user_repository = Repository(User, "user_id")
+workspace_repository = Repository(Workspace, "workspace_id")
+workspace_member_repository = Repository(WorkspaceMember, "workspace_id", "user_id")
+user_provider_repository = Repository(UserProvider, "provider_id")
+card_repository = Repository(Card, "card_id")
+usage_log_repository = Repository(UsageLog, "usage_id")
+system_log_repository = Repository(SystemLog, "log_id")
