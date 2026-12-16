@@ -1,12 +1,13 @@
 from __future__ import annotations
 
 import json
+from collections.abc import Iterable
 from typing import TYPE_CHECKING
 
 from app.core.redis import get_redis_client
 
 if TYPE_CHECKING:
-    from app.core.schema import User, Model
+    from app.core.schema import User, Model, Workspace, Card
     from app.services.provider_service import ProviderCatalogueResponse
 
 
@@ -34,8 +35,17 @@ class Cache:
     def _providers_catalog_key(self) -> str:
         return "providers_catalog"
 
+    def _workspace_key(self, workspace_id: str) -> str:
+        return f"workspace:{workspace_id}"
+
+    def _card_id_key(self, card_id: str) -> str:
+        return f"card:id:{card_id}"
+
+    def _card_key_hash_key(self, key_hash: str) -> str:
+        return f"card:key:{key_hash}"
+
     # Generic serialization
-    def _serialize(self, obj: User | Model | ProviderCatalogueResponse | list) -> str:
+    def _serialize(self, obj: User | Model | Workspace | Card | ProviderCatalogueResponse | list) -> str:
         if hasattr(obj, "model_dump"):
             return json.dumps(obj.model_dump(mode="json"))
         if isinstance(obj, list):
@@ -73,6 +83,11 @@ class Cache:
     async def set_model(self, provider_key: str, model_id: str, model: Model) -> None:
         await self._redis.set(self._model_key(provider_key, model_id), self._serialize(model), ex=self._ttl)
 
+    async def invalidate_models(self, provider_key: str, model_ids: Iterable[str]) -> None:
+        keys = [self._model_key(provider_key, model_id) for model_id in model_ids]
+        if keys:
+            await self._redis.delete(*keys)
+
     # Providers catalog cache (providers + model counts)
     async def get_providers_catalog(self) -> list[ProviderCatalogueResponse] | None:
         from app.services.provider_service import ProviderCatalogueResponse
@@ -88,6 +103,46 @@ class Cache:
 
     async def invalidate_providers_catalog(self) -> None:
         await self._redis.delete(self._providers_catalog_key())
+
+    # Workspace cache
+    async def get_workspace(self, workspace_id: str) -> Workspace | None:
+        from app.core.schema import Workspace
+
+        data = await self._redis.get(self._workspace_key(workspace_id))
+        if data is None:
+            return None
+        return self._deserialize(data, Workspace)
+
+    async def set_workspace(self, workspace_id: str, workspace: Workspace) -> None:
+        await self._redis.set(self._workspace_key(workspace_id), self._serialize(workspace), ex=self._ttl)
+
+    async def invalidate_workspace(self, workspace_id: str) -> None:
+        await self._redis.delete(self._workspace_key(workspace_id))
+
+    # Card cache (same card stored under id key and key_hash key)
+    async def get_card_by_id(self, card_id: str) -> Card | None:
+        from app.core.schema import Card
+
+        data = await self._redis.get(self._card_id_key(card_id))
+        if data is None:
+            return None
+        return self._deserialize(data, Card)
+
+    async def get_card_by_key_hash(self, key_hash: str) -> Card | None:
+        from app.core.schema import Card
+
+        data = await self._redis.get(self._card_key_hash_key(key_hash))
+        if data is None:
+            return None
+        return self._deserialize(data, Card)
+
+    async def set_card(self, card: Card) -> None:
+        data = self._serialize(card)
+        await self._redis.set(self._card_id_key(str(card.card_id)), data, ex=self._ttl)
+        await self._redis.set(self._card_key_hash_key(card.key_hash), data, ex=self._ttl)
+
+    async def invalidate_card(self, card_id: str, key_hash: str) -> None:
+        await self._redis.delete(self._card_id_key(card_id), self._card_key_hash_key(key_hash))
 
 
 _cache: Cache | None = None

@@ -98,6 +98,8 @@ async def _deprecate_missing(db, provider_key: str, records: list[dict], skip_re
             .where(Model.provider_key == provider_key, Model.model_id.in_(missing))
             .values(is_deprecated=True)
         )
+        await get_cache().invalidate_models(provider_key, missing)
+
 
 
 async def _list_recent(db, provider_key: str, cutoff) -> list[Model]:

@@ -84,8 +84,10 @@ class ModelService:
             )
             await db.execute(statement)
         
-        await get_cache().invalidate_providers_catalog()
-        
+        cache = get_cache()
+        await cache.invalidate_models(provider_key, unique)
+        await cache.invalidate_providers_catalog()
+
         return len(rows)
 
 

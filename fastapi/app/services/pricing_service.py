@@ -4,7 +4,9 @@ from typing import Any
 from sqlalchemy import Numeric, String, column, update, values
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.cache import get_cache
 from app.core.schema import Model
+from app.services.model_service import model_service
 from utils.helpers import chunks, utcnow
 
 _TOKENS_PER_MILLION = Decimal(1000000)
@@ -121,7 +123,7 @@ def cost_of(price: Model, tokens: dict[str, Any]) -> Decimal:
 class PricingService:
     async def resolve_price(self, db: AsyncSession, model_id: str, provider_key: str) -> Model | None:
         """the price for a catalogue model. missing row means unpriced, not an error."""
-        return await db.get(Model, (provider_key, model_id))
+        return await model_service.get(db, provider_key, model_id)
 
     async def upsert_prices(self, db: AsyncSession, provider_key: str, rows: list[dict]) -> int:
         """update price columns on existing catalog models only"""
@@ -136,6 +138,10 @@ class PricingService:
         for chunk in chunks(list(unique.values())):
             result = await db.execute(_bulk_price_update(provider_key, chunk, now))
             updated += result.rowcount or 0
+        if updated:
+            cache = get_cache()
+            await cache.invalidate_models(provider_key, unique)
+            await cache.invalidate_providers_catalog()
         return updated
 
 
