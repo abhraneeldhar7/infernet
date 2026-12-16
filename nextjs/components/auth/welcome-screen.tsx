@@ -6,6 +6,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { toast } from "sonner";
 
 import { UserDetails } from "@/components/onboarding/user-details";
+import CreateCard from "@/components/onboarding/create-card";
 import { userService, type User } from "@/lib/services/user";
 import { providerService, type Provider, type ProviderInfo } from "@/lib/services/provider";
 import { workspaceService, type Workspace } from "@/lib/services/workspace";
@@ -35,7 +36,7 @@ async function retryRequest<T>(fn: () => Promise<T>, retries = 5, delay = 2000):
       return await fn();
     } catch {
       tries += 1;
-      if (tries >= retries) throw new Error(`request failed after ${retries} retries`);
+      if (tries >= retries) throw new Error(`request failed after ${tries} retries`);
       await new Promise((resolve) => setTimeout(resolve, delay));
     }
   }
@@ -48,9 +49,21 @@ export function WelcomeScreen() {
   const redirectUrl = normalizeRedirect(searchParams.get("redirect_url"));
   const [screen, setScreen] = useState<Screen>("sso-visual");
   const [user, setUser] = useState<User | null>(null);
-  const [providers, setProviders] = useState<ProviderInfo[] | null>(null);
+  const [providersCatalog, setProvidersCatalog] = useState<ProviderInfo[] | null>(null);
+  const [userProviders, setUserProviders] = useState<Provider[]>([]);
   const [workspace, setWorkspace] = useState<Workspace | null>(null);
-  const [workspaceProviders, setWorkspaceProviders] = useState<Provider[]>([]);
+
+  async function finishOnboarding() {
+    toast.info("Onboarding done");
+    return;
+    try {
+      await userService.completeOnboarding();
+      await getToken({ skipCache: true });
+      router.push(redirectUrl);
+    } catch {
+      notifyServerProblem();
+    }
+  }
 
   useEffect(() => {
     if (!isLoaded || !isSignedIn || user) return;
@@ -59,16 +72,6 @@ export function WelcomeScreen() {
 
     const stop = () => {
       cancelled = true;
-    };
-
-    const finishOnboarding = async () => {
-      try {
-        await userService.completeOnboarding();
-        await getToken({ skipCache: true });
-        router.push(redirectUrl);
-      } catch {
-        notifyServerProblem();
-      }
     };
 
     const initialize = async () => {
@@ -81,7 +84,7 @@ export function WelcomeScreen() {
         if (cancelled) return;
 
         setUser(me.user);
-        setProviders(catalogue);
+        setProvidersCatalog(catalogue);
         setWorkspace(active.active);
 
         const activeWorkspace = active.active;
@@ -89,7 +92,7 @@ export function WelcomeScreen() {
           const list = await retryRequest(() =>
             providerService.list(activeWorkspace.workspace_id),
           );
-          setWorkspaceProviders(list);
+          setUserProviders(list);
         }
 
         if (cancelled) return;
@@ -128,12 +131,25 @@ export function WelcomeScreen() {
           />
         )}
 
-        {screen === "connect-provider" && providers && workspace && (
+        {screen === "connect-provider" && providersCatalog && workspace && (
           <ConnectProvider
-            providers={providers}
+            providers={providersCatalog}
             workspaceId={workspace.workspace_id}
-            linkedProviders={workspaceProviders}
-            onLinkedChange={(updated) => setWorkspaceProviders(updated)}
+            userProviders={userProviders}
+            onUserProvidersChange={(updated) => setUserProviders(updated)}
+            onDone={() => setScreen("create-card")}
+          />
+        )}
+
+        {screen === "create-card" && user && workspace && providersCatalog && (
+          <CreateCard
+            workspace={workspace}
+            user={user}
+            userProviders={userProviders}
+            providersCatalog={providersCatalog}
+            onComplete={() => {
+              finishOnboarding();
+            }}
           />
         )}
       </div>

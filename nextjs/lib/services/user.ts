@@ -28,6 +28,8 @@ export type UpdateUserInput = {
 export const userService = {
   me: (): Promise<MeResponse> => apiRequest<MeResponse>(ENDPOINTS.user.me()),
 
+  getById: (userId: string): Promise<User> => apiRequest<User>(ENDPOINTS.user.get(userId)),
+
   update: (input: UpdateUserInput): Promise<User> => {
     const form = new FormData();
     if (input.name !== undefined) {

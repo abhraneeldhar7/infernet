@@ -1,5 +1,6 @@
 import { apiRequest } from "@/lib/api";
 import { ENDPOINTS } from "@/lib/endpoints";
+import type { User } from "@/lib/services/user";
 
 export type WorkspaceMemberRole = "owner" | "admin" | "member";
 
@@ -31,4 +32,7 @@ export const workspaceService = {
 
   update: (workspaceId: string, input: UpdateWorkspaceInput): Promise<Workspace> =>
     apiRequest<Workspace>(ENDPOINTS.workspace.update(workspaceId), "PATCH", input),
+
+  members: (workspaceId: string): Promise<User[]> =>
+    apiRequest<User[]>(ENDPOINTS.workspace.members(workspaceId)),
 };

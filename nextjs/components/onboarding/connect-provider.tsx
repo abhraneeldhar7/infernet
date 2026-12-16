@@ -1,6 +1,6 @@
 import Image from "next/image";
 import { useState } from "react";
-import Link from "next/link";
+import { toast } from "sonner";
 
 import { providerLogos, type ProviderLogoKey } from "@/lib/provider-logos";
 import { providerService, type Provider, type ProviderInfo } from "@/lib/services/provider";
@@ -16,14 +16,15 @@ import {
 } from "../ui/dialog";
 import { Input } from "../ui/input";
 import { ClipboardListIcon, XIcon } from "lucide-react";
-import { toast } from "sonner";
 import { AppLogo } from "../appLogo";
+import Link from "next/link";
 
 type ConnectProviderProps = {
   providers: ProviderInfo[];
   workspaceId: string;
-  linkedProviders: Provider[];
-  onLinkedChange: (providers: Provider[]) => void;
+  userProviders: Provider[];
+  onUserProvidersChange: (providers: Provider[]) => void;
+  onDone: () => void;
 };
 
 const providerLinks: Record<string, { url: string; label: string }> = {
@@ -41,23 +42,29 @@ const providerLinks: Record<string, { url: string; label: string }> = {
 export default function ConnectProvider({
   providers,
   workspaceId,
-  linkedProviders,
-  onLinkedChange,
+  userProviders,
+  onUserProvidersChange,
+  onDone,
 }: ConnectProviderProps) {
   const [openConnectKey, setOpenConnectKey] = useState<string | null>(null);
   const [connectApiKey, setConnectApiKey] = useState("");
   const [connectLoading, setConnectLoading] = useState<string | null>(null);
+  const [continuing, setContinuing] = useState(false);
 
   const [openDisconnectConfirmKey, setOpenDisconnectConfirmKey] = useState<string | null>(null);
   const [disconnectLoading, setDisconnectLoading] = useState<string | null>(null);
 
   const [connectError, setConnectError] = useState<string | null>(null);
 
-
   const upsertProvider = (list: Provider[], updated: Provider) =>
-    list.map((p) => (p.provider_key === updated.provider_key ? updated : p));
+    list.some((p) => p.provider_id === updated.provider_id)
+      ? list.map((p) => (p.provider_id === updated.provider_id ? updated : p))
+      : [...list, updated];
 
-  const removeProvider = (list: Provider[], key: string) => list.filter((p) => p.provider_key !== key);
+  const isConnected = (providerKey: string) =>
+    userProviders.some((p) => p.provider_key === providerKey && p.encrypted_key !== null);
+
+  const connectedCount = userProviders.filter((p) => p.encrypted_key !== null).length;
 
   const handleConnect = async (key: string, event: React.FormEvent) => {
     event.preventDefault();
@@ -68,38 +75,53 @@ export default function ConnectProvider({
     try {
       const result = await providerService.connect(workspaceId, {
         provider_key: key,
-        encrypted_key: connectApiKey,
+        api_key: connectApiKey,
         name: providers.find((p) => p.provider_data.key === key)?.provider_data.label ?? key
       });
 
-      setConnectLoading(null);
       setOpenConnectKey(null);
       setConnectApiKey("");
-
-      const exists = linkedProviders.some((p) => p.provider_key === key);
-      const updated = exists ? upsertProvider(linkedProviders, result) : [...linkedProviders, result];
-      onLinkedChange(updated);
+      onUserProvidersChange(upsertProvider(userProviders, result));
     } catch (caught) {
-      setConnectLoading(null);
       const message = caught instanceof Error ? caught.message : "Failed to connect provider";
       setConnectError(message);
+    } finally {
+      setConnectLoading(null);
     }
   };
 
-  const handleDisconnect = (key: string) => {
+  const handleDisconnect = async (key: string) => {
     if (disconnectLoading === key) return;
 
-    const linked = linkedProviders.find((p) => p.provider_key === key);
+    const linked = userProviders.find((p) => p.provider_key === key && p.encrypted_key !== null);
     if (!linked) return;
 
     setDisconnectLoading(key);
-    setOpenDisconnectConfirmKey(null);
-    onLinkedChange(removeProvider(linkedProviders, key));
-    setDisconnectLoading(null);
+    try {
+      await providerService.remove(linked.provider_id);
+      onUserProvidersChange(
+        userProviders.filter((provider) => provider.provider_id !== linked.provider_id),
+      );
+      setOpenDisconnectConfirmKey(null);
+    } catch (caught) {
+      toast.error(caught instanceof Error ? caught.message : "Failed to disconnect provider");
+    } finally {
+      setDisconnectLoading(null);
+    }
+  };
 
-    void providerService.remove(linked.provider_id).catch(() => {
-      // fire and forget
-    });
+  const handleRefreshAndDone = async () => {
+    if (connectedCount === 0 || continuing) return;
+    setContinuing(true);
+    try {
+      const fresh = await providerService.list(workspaceId);
+      onUserProvidersChange(fresh);
+      onDone();
+    } catch (caught) {
+      toast.error(caught instanceof Error ? caught.message : "Failed to refresh providers");
+    } finally {
+      setContinuing(false);
+    }
   };
 
   return (
@@ -108,13 +130,13 @@ export default function ConnectProvider({
         <h1 className="text-xl fadeInUp leading-none">
           Connect your providers
         </h1>
-        <p className="text-sm text-foreground/80">Add at-least one provider to begin using infernet. Your api keys are encrypted in database, don't worry.</p>
+        <p className="text-sm text-foreground/80">Add at-least one provider to begin using infernet. Your api keys are encrypted in database, don&apos;t worry.</p>
       </div>
 
       <div className="flex flex-col gap-1 w-full">
         {providers.map(({ provider_data, models_count }) => {
           const logo = providerLogos[provider_data.key as ProviderLogoKey];
-          const isLinked = linkedProviders.some((p) => p.provider_key === provider_data.key);
+          const isLinked = isConnected(provider_data.key);
           const link = providerLinks[provider_data.key];
 
           return (
@@ -221,7 +243,6 @@ export default function ConnectProvider({
                               {connectError}
                             </p>
                           }
-
                         </div>
                         <DialogFooter grid={false}>
                           <form onSubmit={(event) => handleConnect(provider_data.key, event)} className="w-full flex gap-2">
@@ -241,15 +262,22 @@ export default function ConnectProvider({
                   </>
                 )}
               </div>
-
             </div>
           );
         })}
       </div>
 
-      <div className={cn("fixed transition-all left-0 w-full py-5 backdrop-blur-[30px]", linkedProviders.length > 0 ? "bottom-0" : "bottom-[-100%]")}>
+      <div className="fixed transition-all left-0 w-full py-5 backdrop-blur-[30px] bottom-0 w-full">
         <div className="mx-auto max-w-[450px]">
-          <Button className="w-full" size="lg">Continue</Button>
+          <Button
+            disabled={connectedCount === 0}
+            className="w-full"
+            size="lg"
+            loading={continuing}
+            onClick={handleRefreshAndDone}
+          >
+            Continue
+          </Button>
         </div>
       </div>
 

@@ -44,6 +44,7 @@ async function send<T>(
   headers: Record<string, string>,
   method: Method,
   body?: unknown,
+  cache: RequestCache = "no-store",
 ): Promise<T> {
   const response = await fetch(url, {
     method,
@@ -52,7 +53,7 @@ async function send<T>(
       ...(body === undefined || body instanceof FormData ? {} : { "Content-Type": "application/json" }),
     },
     body: body === undefined ? undefined : body instanceof FormData ? body : JSON.stringify(body),
-    cache: "no-store",
+    cache,
   });
 
   if (!response.ok) {
@@ -70,9 +71,10 @@ export async function apiRequest<T>(
   url: string,
   method: Method = "GET",
   body?: unknown,
+  cache: RequestCache = "no-store",
 ): Promise<T> {
   const token = await getToken();
-  return send<T>(url, token ? { Authorization: `Bearer ${token}` } : {}, method, body);
+  return send<T>(url, token ? { Authorization: `Bearer ${token}` } : {}, method, body, cache);
 }
 
 export async function apiKeyRequest<T>(

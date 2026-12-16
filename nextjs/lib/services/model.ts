@@ -1,7 +1,8 @@
 import { apiRequest } from "@/lib/api";
 import { ENDPOINTS } from "@/lib/endpoints";
+import type { Model } from "@/lib/schema";
 
 export const modelService = {
-  forProvider: (providerId: string): Promise<string[]> =>
-    apiRequest<string[]>(ENDPOINTS.provider.models(providerId)),
+  get: (providerKey: string, modelId: string): Promise<Model> =>
+    apiRequest<Model>(ENDPOINTS.model.get(providerKey, modelId)),
 };

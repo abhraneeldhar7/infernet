@@ -1,5 +1,6 @@
 import { apiRequest } from "@/lib/api";
 import { ENDPOINTS } from "@/lib/endpoints";
+import type { Model } from "@/lib/schema";
 
 export type Provider = {
   provider_id: string;
@@ -17,6 +18,8 @@ export type ProviderCatalogueEntry = {
   label: string;
   base_url: string;
   home_url: string;
+  default_model: string | null;
+  models_url: string | null;
 };
 
 export type ProviderInfo = {
@@ -60,6 +63,6 @@ export const providerService = {
   remove: (providerId: string): Promise<void> =>
     apiRequest<void>(ENDPOINTS.provider.get(providerId), "DELETE"),
 
-  models: (providerId: string): Promise<string[]> =>
-    apiRequest<string[]>(ENDPOINTS.provider.models(providerId)),
+  models: (providerId: string): Promise<Model[]> =>
+    apiRequest<Model[]>(ENDPOINTS.provider.models(providerId), "GET", undefined, "default"),
 };

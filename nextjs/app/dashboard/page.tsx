@@ -5,8 +5,13 @@ import StatCard from "@/components/shared/stat-card";
 import { UsageChart } from "@/components/shared/usage-chart";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
+import { useUser } from "@/components/providers/user-provider";
+import { useWorkspaces } from "@/components/providers/workspace-provider";
 
 export default function Dashboard() {
+    const { user } = useUser();
+    const { activeWorkspace, cards, userProviders, usageLogs } = useWorkspaces();
+
     return (<div className="content-max mx-auto">
         <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
             <StatCard />
@@ -35,11 +40,23 @@ export default function Dashboard() {
                 <Button>Create Card</Button>
             </div>
             <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-                <AccessCard className="flex-1" />
-                <AccessCard />
-                <AccessCard />
-                <AccessCard />
-                <AccessCard />
+                {activeWorkspace && user && cards.map((card, index) => {
+                    const userProvider = userProviders?.find((entry) => entry.provider.provider_id === card.provider_id)?.provider;
+                    const usedTokens = usageLogs
+                        .filter((log) => log.card_id === card.card_id)
+                        .reduce((total, log) => total + log.total_tokens, 0);
+
+                    return (
+                        <AccessCard
+                            key={card.card_id}
+                            user={user}
+                            provider={userProvider}
+                            card={card}
+                            usage={{ usedTokens }}
+                            className={index === 0 ? "flex-1" : undefined}
+                        />
+                    );
+                })}
             </div>
         </div>
     </div>

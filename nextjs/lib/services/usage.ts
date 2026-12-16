@@ -1,7 +1,7 @@
 import { apiRequest } from "@/lib/api";
 import { ENDPOINTS } from "@/lib/endpoints";
 
-export type UsageRange = "1h" | "today" | "7d" | "30d";
+export type UsageRange = "1h" | "today" | "day" | "month" | "7d" | "30d";
 
 export type CostSource = "calculated" | "reported" | "unpriced";
 
@@ -83,7 +83,7 @@ function params(filters: UsageFilters): Record<string, string> {
 
 export const usageService = {
   summary: (filters: UsageFilters): Promise<UsageSummary> =>
-    apiRequest<UsageSummary>(ENDPOINTS.usage.summary(params(filters))),
+    apiRequest<UsageSummary>(ENDPOINTS.usage.summary(params(filters)), "GET", undefined, "default"),
 
   logs: (filters: UsageFilters & { limit?: number }): Promise<UsageLog[]> =>
     apiRequest<UsageLog[]>(

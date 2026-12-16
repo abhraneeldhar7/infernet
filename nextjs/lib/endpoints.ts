@@ -27,6 +27,7 @@ export const ENDPOINTS = {
   ping: () => build("/ping"),
   user: {
     me: () => build("/api/users/me"),
+    get: (userId: string) => build("/api/users/:userId", { userId }),
     update: () => build("/api/users/me"),
     completeOnboarding: () => build("/api/users/me/onboarding"),
   },
@@ -35,6 +36,11 @@ export const ENDPOINTS = {
     active: (workspaceId?: string) => build("/api/workspaces/active", { workspace_id: workspaceId }),
     get: (workspaceId: string) => build("/api/workspaces/:workspaceId", { workspaceId }),
     update: (workspaceId: string) => build("/api/workspaces/:workspaceId", { workspaceId }),
+    members: (workspaceId: string) => build("/api/workspaces/:workspaceId/members", { workspaceId }),
+  },
+  model: {
+    get: (providerKey: string, modelId: string) =>
+      build("/api/models", { provider_key: providerKey, model_id: modelId }),
   },
   provider: {
     list: (workspaceId?: string) => build("/api/providers/", { workspace_id: workspaceId }),

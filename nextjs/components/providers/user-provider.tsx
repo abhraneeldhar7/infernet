@@ -3,14 +3,14 @@
 import { useClerk } from "@clerk/nextjs";
 import { createContext, useContext, useEffect, useState } from "react";
 
-import { userService } from "@/lib/services/user";
-import type { User, Membership } from "@/lib/services/user";
+import { userService, type UpdateUserInput, type User, type Membership } from "@/lib/services/user";
 
 type UserContextValue = {
   user: User | null;
   membership: Membership[];
   loading: boolean;
   logout: () => Promise<void>;
+  updateUser: (input: UpdateUserInput) => Promise<User>;
 };
 
 const UserContext = createContext<UserContextValue | null>(null);
@@ -46,8 +46,14 @@ export function UserProvider({ children }: { children: React.ReactNode }) {
     await signOut({ redirectUrl: "/login" });
   };
 
+  const updateUser = async (input: UpdateUserInput) => {
+    const updated = await userService.update(input);
+    setUser(updated);
+    return updated;
+  };
+
   return (
-    <UserContext.Provider value={{ user, membership, loading, logout }}>
+    <UserContext.Provider value={{ user, membership, loading, logout, updateUser }}>
       {children}
     </UserContext.Provider>
   );
