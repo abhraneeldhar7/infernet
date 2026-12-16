@@ -21,7 +21,7 @@ export type MeResponse = {
 };
 
 export type UpdateUserInput = {
-  name?: string | null;
+  name?: string;
   image?: File;
 };
 
@@ -31,7 +31,7 @@ export const userService = {
   update: (input: UpdateUserInput): Promise<User> => {
     const form = new FormData();
     if (input.name !== undefined) {
-      form.set("name", input.name ?? "");
+      form.set("name", input.name);
     }
     if (input.image) {
       form.set("image", input.image);

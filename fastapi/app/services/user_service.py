@@ -4,6 +4,7 @@ from app.core.cache import get_cache
 from app.core.schema import User
 from app.core.storage import get_storage
 from app.repositories.base import user_repository
+from app.services.card_service import card_service
 
 
 class UserService:
@@ -24,16 +25,16 @@ class UserService:
         )
 
     async def update(self, db: AsyncSession, user: User, changes: dict) -> User:
-        updated = user_repository.update(user, changes)
-        await get_cache().invalidate_user(user.user_id)
+        updated = await user_repository.update(db, user, changes)
+        await get_cache().invalidate_user(updated.user_id)
         return updated
 
-    async def update_avatar(self, db: AsyncSession, user: User, content: bytes, content_type: str) -> User:
-        avatar_url = await get_storage().put_avatar(user.user_id, content, content_type)
-        return await self.update(db, user, {"avatar_url": avatar_url})
+    async def upload_avatar(self, user: User, content: bytes, content_type: str) -> str:
+        return await get_storage().put_avatar(user.user_id, content, content_type)
 
     async def delete_by_id(self, db: AsyncSession, user_id: str) -> bool:
         await get_storage().delete_avatar(user_id)
+        await card_service.invalidate_for_owner(db, user_id)
         result = await user_repository.delete(db, user_id=user_id) > 0
         if result:
             await get_cache().invalidate_user(user_id)

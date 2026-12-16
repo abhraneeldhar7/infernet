@@ -45,8 +45,7 @@ async def update_me(
     image: UploadFile | None = File(default=None),
 ) -> User:
     user = await current_user(auth, db)
-    if name is not None:
-        user = await user_service.update(db, user, {"name": name})
+    changes: dict = {}
     if image is not None:
         raw = await image.read()
         if not raw or not (image.content_type or "").startswith("image/"):
@@ -59,8 +58,12 @@ async def update_me(
                 content_type = AVATAR_MIME.get(opened.format or "", "application/octet-stream")
         except Exception:
             raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="avatar is not a readable image")
-        user = await user_service.update_avatar(db, user, content, content_type)
-    return user
+        changes["avatar_url"] = await user_service.upload_avatar(user, content, content_type)
+    if name is not None:
+        changes["name"] = name
+    if not changes:
+        return user
+    return await user_service.update(db, user, changes)
 
 
 @router.post("/me/onboarding", status_code=status.HTTP_204_NO_CONTENT)
