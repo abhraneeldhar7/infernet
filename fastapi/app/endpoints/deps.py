@@ -47,7 +47,7 @@ async def get_gateway_caller(
     if not api_key:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="missing api-key header")
 
-    card = await card_service.find_active_card(db, card_keys().hash(api_key))
+    card = await card_service.get_card_by_key(db, card_keys().hash(api_key))
     if card is None:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="unknown or paused api-key")
 
