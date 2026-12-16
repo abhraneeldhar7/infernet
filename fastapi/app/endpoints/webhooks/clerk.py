@@ -2,6 +2,7 @@ from fastapi import APIRouter, Depends, Header, HTTPException, Request, status
 
 from app.core.clerk import WebhookError, verify_webhook
 from app.core.database import get_db
+from app.core.schema import WorkspaceMemberRole
 from app.core.security import clerk_client
 from app.services.user_service import user_service
 from app.services.workspace_service import workspace_service
@@ -46,7 +47,10 @@ async def clerk_webhook(
         user = await user_service.create(
             db, user_id, data["email_addresses"][0]["email_address"], name, data.get("image_url")
         )
-        await workspace_service.create(db, user.user_id)
+        workspace = await workspace_service.create(db)
+        await workspace_service.add_member(
+            db, workspace.workspace_id, user.user_id, WorkspaceMemberRole.OWNER
+        )
 
     elif event["type"] == "user.deleted":
         try:

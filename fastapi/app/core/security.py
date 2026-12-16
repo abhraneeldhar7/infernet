@@ -5,6 +5,7 @@ from clerk_backend_api import AuthenticateRequestOptions, Clerk
 from fastapi import Request
 
 from app.core.config import get_settings
+from app.core.schema import WorkspaceMemberRole
 
 clerk_client = Clerk(bearer_auth=get_settings().CLERK_SECRET_KEY)
 
@@ -14,7 +15,7 @@ class Membership:
     """one workspace the signed in user belongs to"""
 
     workspace_id: str
-    role: str
+    role: WorkspaceMemberRole
 
 
 @dataclass
@@ -54,7 +55,12 @@ def _parse_membership(raw: object) -> list[Membership]:
         workspace_id = item.get("workspaceId")
         role = item.get("role")
         if workspace_id and role:
-            entries.append(Membership(workspace_id=str(workspace_id), role=str(role)))
+            try:
+                entries.append(
+                    Membership(workspace_id=str(workspace_id), role=WorkspaceMemberRole(str(role)))
+                )
+            except ValueError:
+                continue
     return entries
 
 
