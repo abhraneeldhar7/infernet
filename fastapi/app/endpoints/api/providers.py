@@ -6,20 +6,22 @@ from pydantic import BaseModel
 
 from app.endpoints.deps import Auth, Session
 from app.core.schema import UserProvider
+from app.providers.openai_compatible import OpenAICompatibleAdapter, ProviderError
+from app.providers.providers import get_provider
 from app.services.access_control import require_access
-from app.services.errors import NotFound
+from app.services.errors import InvalidProvider, NotFound
 from app.services.model_service import model_service
 from app.services.provider_service import ProviderCatalogueResponse, provider_service
 
 
 class ProviderUpdate(BaseModel):
     name: Optional[str] = None
-    encrypted_key: Optional[str] = None
+    api_key: Optional[str] = None
 
 
-class ConnectProviderPayload(BaseModel):
+class ProviderCreatePayload(BaseModel):
     provider_key: str
-    encrypted_key: str
+    api_key: str
     name: Optional[str] = None
 
 router = APIRouter(prefix="/providers", tags=["providers"])
@@ -36,31 +38,40 @@ async def list_providers(
     return await provider_service.list_for_workspace(db, workspace_id)
 
 
-@router.post("", status_code=status.HTTP_201_CREATED)
-# create a provider account (connect an API key) in a workspace
-async def create_provider(
-    payload: UserProvider, auth: Auth, db: Session, workspace_id: uuid.UUID
-) -> UserProvider:
-    require_access(auth, str(workspace_id), "create-provider")
-    return await provider_service.create(db, workspace_id, auth.user_id, payload)
-
-
 @router.post("/connect", status_code=status.HTTP_201_CREATED)
-# connect (upsert) a provider account by validating the api key
 async def connect_provider(
-    payload: ConnectProviderPayload,
+    payload: ProviderCreatePayload,
     auth: Auth,
     db: Session,
     workspace_id: uuid.UUID,
 ) -> UserProvider:
     require_access(auth, str(workspace_id), "create-provider")
-    return await provider_service.connect(
+    provider = get_provider(payload.provider_key)
+    if provider is None:
+        raise InvalidProvider(f"unsupported provider {payload.provider_key}")
+
+    adapter = OpenAICompatibleAdapter(provider.base_url)
+    try:
+        await adapter.chat(
+            payload.api_key,
+            {
+                "model": provider.default_model,
+                "messages": [{"role": "user", "content": "hello this is a test message"}],
+                "max_tokens": 1,
+            },
+        )
+    except ProviderError as exc:
+        raise InvalidProvider(f"invalid api key for {provider.label}: {exc.message}")
+    except Exception as exc:
+        raise InvalidProvider(f"could not reach {provider.label}: {exc}")
+
+    return await provider_service.create(
         db,
         workspace_id,
         auth.user_id,
         payload.provider_key,
-        payload.encrypted_key,
         payload.name,
+        payload.api_key,
     )
 
 
@@ -75,7 +86,7 @@ async def disconnect_provider(
     if provider is None:
         raise NotFound("provider not found")
     require_access(auth, str(provider.workspace_id), "edit-provider")
-    return await provider_service.disconnect(db, provider_id)
+    return await provider_service.disconnect(db, provider)
 
 
 @router.get("/{provider_id}")

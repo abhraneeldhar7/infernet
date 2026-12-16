@@ -38,7 +38,6 @@ export const ENDPOINTS = {
   },
   provider: {
     list: (workspaceId?: string) => build("/api/providers/", { workspace_id: workspaceId }),
-    create: (workspaceId: string) => build("/api/providers", { workspace_id: workspaceId }),
     connect: (workspaceId: string) => build("/api/providers/connect", { workspace_id: workspaceId }),
     get: (providerId: string) => build("/api/providers/:providerId", { providerId }),
     disconnect: (providerId: string) => build("/api/providers/:providerId/disconnect", { providerId }),
