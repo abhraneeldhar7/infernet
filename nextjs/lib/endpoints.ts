@@ -55,8 +55,6 @@ export const ENDPOINTS = {
     get: (cardId: string) => build("/api/cards/:cardId", { cardId }),
   },
   usage: {
-    summary: (filters: Params) => build("/api/usage", filters),
-    series: (filters: Params) => build("/api/usage/series", filters),
     logs: (filters: Params) => build("/api/logs", filters),
   },
   gateway: {

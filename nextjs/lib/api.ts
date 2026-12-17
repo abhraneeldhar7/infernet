@@ -44,7 +44,7 @@ async function send<T>(
   headers: Record<string, string>,
   method: Method,
   body?: unknown,
-  cache: RequestCache = "no-store",
+  cache: RequestCache = "default",
 ): Promise<T> {
   const response = await fetch(url, {
     method,
@@ -71,7 +71,7 @@ export async function apiRequest<T>(
   url: string,
   method: Method = "GET",
   body?: unknown,
-  cache: RequestCache = "no-store",
+  cache: RequestCache = "default",
 ): Promise<T> {
   const token = await getToken();
   return send<T>(url, token ? { Authorization: `Bearer ${token}` } : {}, method, body, cache);
