@@ -1,22 +1,67 @@
 import uuid
 
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.cache import get_cache
 from app.core.crypto import card_keys
-from app.core.schema import Card, CardStatus, TokenLimitWindow, UserProvider
+from app.core.schema import Card, CardStatus, Model, TokenLimitWindow, User, UserProvider
 from app.repositories.base import card_repository
 from app.services.errors import NotFound
 from utils.helpers import utcnow
 
 
+class CardWithNames(Card):
+    owner_name: str
+    provider_name: str
+    model_name: str | None = None
+
+
 class CardService:
-    async def list_for_workspace(self, db: AsyncSession, workspace_id: uuid.UUID) -> list[Card]:
-        cards = await card_repository.list(db, workspace_id=workspace_id)
-        cache = get_cache()
-        for card in cards:
-            await cache.set_card(card)
-        return cards
+    def _with_names_statement(self):
+        return (
+            select(
+                Card,
+                User.name.label("owner_name"),
+                UserProvider.name.label("provider_name"),
+                Model.display_name.label("model_name"),
+            )
+            .join(User, User.user_id == Card.owner_id)
+            .join(UserProvider, UserProvider.provider_id == Card.provider_id)
+            .outerjoin(
+                Model,
+                (Model.provider_key == UserProvider.provider_key) & (Model.model_id == Card.model_id),
+            )
+        )
+
+    def _with_names(
+        self,
+        card: Card,
+        owner_name: str,
+        provider_name: str,
+        model_name: str | None,
+    ) -> CardWithNames:
+        return CardWithNames(
+            **card.model_dump(),
+            owner_name=owner_name,
+            provider_name=provider_name,
+            model_name=model_name,
+        )
+
+    async def list_for_workspace(
+        self,
+        db: AsyncSession,
+        workspace_id: uuid.UUID,
+        provider_id: uuid.UUID | None = None,
+    ) -> list[CardWithNames]:
+        statement = self._with_names_statement().where(Card.workspace_id == workspace_id)
+        if provider_id is not None:
+            statement = statement.where(Card.provider_id == provider_id)
+        rows = (await db.execute(statement)).all()
+        return [
+            self._with_names(card, owner_name, provider_name, model_name)
+            for card, owner_name, provider_name, model_name in rows
+        ]
 
     async def get_card_by_id(self, db: AsyncSession, card_id: uuid.UUID) -> Card:
         cache = get_cache()
@@ -29,13 +74,21 @@ class CardService:
         await cache.set_card(card)
         return card
 
+    async def get_card_with_names(self, db: AsyncSession, card_id: uuid.UUID) -> CardWithNames:
+        statement = self._with_names_statement().where(Card.card_id == card_id)
+        row = (await db.execute(statement)).first()
+        if row is None:
+            raise NotFound("card not found")
+
+        card, owner_name, provider_name, model_name = row
+        return self._with_names(card, owner_name, provider_name, model_name)
+
     async def get_card_by_key(self, db: AsyncSession, key_hash: str) -> Card | None:
-        cache = get_cache()
-        card = await cache.get_card_by_key_hash(key_hash)
+        card = await get_cache().get_card_by_key_hash(key_hash)
         if card is None:
             card = await card_repository.get(db, key_hash=key_hash)
             if card is not None:
-                await cache.set_card(card)
+                await get_cache().set_card(card)
         if card is None or card.status != CardStatus.ACTIVE:
             return None
         return card
