@@ -132,8 +132,6 @@ class Card(SQLModel, table=True):
 
 
 
-
-
 class UsageStatus(StrEnum):
     OK = "ok"
     ERROR = "error"

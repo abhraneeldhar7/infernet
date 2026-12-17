@@ -140,8 +140,7 @@ class PricingService:
             updated += result.rowcount or 0
         if updated:
             cache = get_cache()
-            await cache.invalidate_models(provider_key, unique)
-            await cache.invalidate_providers_catalog()
+            await cache.invalidate_models(provider_key, unique.keys())
         return updated
 
 

@@ -70,7 +70,6 @@ async def sync_models(local: bool = True, skip_recent_synced: bool = False) -> l
                     written = await model_service.upsert_models(db, provider.key, records)
                     await _deprecate_missing(db, provider.key, records, skip_recent_synced, cutoff)
                     await db.commit()
-                    await get_cache().invalidate_providers_catalog()
                     results.append(Result(provider.key, written))
             except Exception as exc:  # noqa: BLE001, one provider down must not stop the rest
                 if db is not None:

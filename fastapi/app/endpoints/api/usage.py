@@ -8,7 +8,7 @@ from app.core.schema import UsageLog
 from app.services.access_control import require_access
 from app.services.usage_service import usage_service
 
-router = APIRouter(tags=["usage"])
+router = APIRouter(prefix="/usage", tags=["usage"])
 
 
 @router.get("/logs")

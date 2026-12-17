@@ -9,6 +9,7 @@ from app.core.schema import User, Workspace, WorkspaceMember, WorkspaceMemberRol
 from app.repositories.base import user_repository, workspace_member_repository, workspace_repository
 from app.services.card_service import card_service
 from app.services.errors import NotFound
+from app.services.provider_service import provider_service
 from utils.helpers import utcnow
 
 
@@ -61,6 +62,7 @@ class WorkspaceService:
 
     async def delete(self, db: AsyncSession, workspace_id: uuid.UUID) -> None:
         await card_service.invalidate_for_workspace(db, workspace_id)
+        await provider_service.invalidate_for_workspace(db, workspace_id)
         for member in await self.list_members(db, workspace_id):
             await self.remove_member(db, workspace_id, member.user_id)
         await workspace_repository.delete(db, workspace_id=workspace_id)

@@ -7,7 +7,7 @@ from app.endpoints.deps import Auth, Session
 from app.core.schema import Card, CardStatus, TokenLimitWindow
 from app.providers.providers import get_provider
 from app.services.access_control import require_access
-from app.services.card_service import card_service
+from app.services.card_service import CardWithNames, card_service
 from app.services.errors import InvalidProvider, NotFound
 from app.services.model_service import model_service
 from app.services.provider_service import provider_service
@@ -40,10 +40,15 @@ router = APIRouter(prefix="/cards", tags=["cards"])
 
 
 @router.get("")
-# list all cards in a workspace
-async def list_cards(workspace_id: uuid.UUID, auth: Auth, db: Session) -> list[Card]:
+# list all cards in a workspace, optionally filtered by provider
+async def list_cards(
+    workspace_id: uuid.UUID,
+    auth: Auth,
+    db: Session,
+    provider_id: uuid.UUID | None = None,
+) -> list[CardWithNames]:
     require_access(auth, str(workspace_id), "view-card")
-    return await card_service.list_for_workspace(db, workspace_id)
+    return await card_service.list_for_workspace(db, workspace_id, provider_id)
 
 
 @router.post("", status_code=status.HTTP_201_CREATED)
@@ -79,8 +84,8 @@ async def create_card(
 
 @router.get("/{card_id}")
 # get a single card by id
-async def read_card(card_id: uuid.UUID, auth: Auth, db: Session) -> Card:
-    card = await card_service.get_card_by_id(db, card_id)
+async def read_card(card_id: uuid.UUID, auth: Auth, db: Session) -> CardWithNames:
+    card = await card_service.get_card_with_names(db, card_id)
     require_access(auth, str(card.workspace_id), "view-card")
     return card
 

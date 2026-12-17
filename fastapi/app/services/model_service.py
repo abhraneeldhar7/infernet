@@ -8,6 +8,10 @@ from utils.helpers import chunks, utcnow
 
 
 class ModelService:
+    async def list_all(self, db: AsyncSession) -> list[Model]:
+        statement = select(Model).order_by(Model.provider_key, Model.model_id)
+        return list((await db.execute(statement)).scalars().all())
+
     async def list_for_provider(self, db: AsyncSession, provider_key: str) -> list[Model]:
         statement = (
             select(Model)
@@ -85,8 +89,7 @@ class ModelService:
             await db.execute(statement)
         
         cache = get_cache()
-        await cache.invalidate_models(provider_key, unique)
-        await cache.invalidate_providers_catalog()
+        await cache.invalidate_models(provider_key, unique.keys())
 
         return len(rows)
 

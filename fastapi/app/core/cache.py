@@ -8,7 +8,6 @@ from app.core.redis import get_redis_client
 
 if TYPE_CHECKING:
     from app.core.schema import User, Model, Workspace, Card, UserProvider
-    from app.services.provider_service import ProviderCatalogueResponse
 
 
 # Cache TTL - 10 minutes
@@ -32,9 +31,6 @@ class Cache:
     def _model_key(self, provider_key: str, model_id: str) -> str:
         return f"model:{provider_key}:{model_id}"
 
-    def _providers_catalog_key(self) -> str:
-        return "providers_catalog"
-
     def _provider_id_key(self, provider_id: str) -> str:
         return f"provider:id:{provider_id}"
 
@@ -48,7 +44,7 @@ class Cache:
         return f"card:key:{key_hash}"
 
     # Generic serialization
-    def _serialize(self, obj: User | Model | Workspace | Card | UserProvider | ProviderCatalogueResponse | list) -> str:
+    def _serialize(self, obj: User | Model | Workspace | Card | UserProvider | list) -> str:
         if hasattr(obj, "model_dump"):
             return json.dumps(obj.model_dump(mode="json"))
         if isinstance(obj, list):
@@ -107,22 +103,6 @@ class Cache:
 
     async def invalidate_provider(self, provider_id: str) -> None:
         await self._redis.delete(self._provider_id_key(provider_id))
-
-    # Providers catalog cache (providers + model counts)
-    async def get_providers_catalog(self) -> list[ProviderCatalogueResponse] | None:
-        from app.services.provider_service import ProviderCatalogueResponse
-
-        data = await self._redis.get(self._providers_catalog_key())
-        if data is None:
-            return None
-        parsed = json.loads(data)
-        return [ProviderCatalogueResponse.model_validate(item) for item in parsed]
-
-    async def set_providers_catalog(self, catalog: list[ProviderCatalogueResponse]) -> None:
-        await self._redis.set(self._providers_catalog_key(), self._serialize(catalog), ex=self._ttl)
-
-    async def invalidate_providers_catalog(self) -> None:
-        await self._redis.delete(self._providers_catalog_key())
 
     # Workspace cache
     async def get_workspace(self, workspace_id: str) -> Workspace | None:

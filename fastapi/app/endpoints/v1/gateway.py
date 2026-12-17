@@ -1,10 +1,10 @@
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Response
 from fastapi.responses import JSONResponse, StreamingResponse
 from pydantic import BaseModel, ConfigDict
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.endpoints.deps import GatewayCaller, get_gateway_caller
-from app.core.database import AsyncSessionLocal, get_db
+from app.core.database import get_db
 from app.providers.openai_compatible import ProviderError
 from app.services import gateway_service
 from app.services.model_service import model_service
@@ -26,16 +26,23 @@ def _error(status: int, message: str, code: str, error_type: str = "invalid_requ
     )
 
 
-async def _catalogue(db: AsyncSession, provider_key: str) -> list[str]:
-    return [model.model_id for model in await model_service.list_for_provider(db, provider_key)]
-
-
 @router.get("/models")
-# list models available to the caller's card (openai-compatible format)
-async def list_models(caller: GatewayCaller = Depends(get_gateway_caller)) -> dict:
-    async with AsyncSessionLocal() as db:
-        models = await _catalogue(db, caller.provider.provider_key)
-    data = [{"id": model_id, "object": "model", "created": 0, "owned_by": caller.provider.provider_key} for model_id in models]
+# public openai-compatible catalogue of every indexed model with full model info
+async def list_models(response: Response, db: AsyncSession = Depends(get_db)) -> dict:
+    models = await model_service.list_all(db)
+    data = []
+    for model in models:
+        entry = model.model_dump(mode="json")
+        entry.update(
+            {
+                "id": model.model_id,
+                "object": "model",
+                "created": int(model.created_at.timestamp()),
+                "owned_by": model.provider_key,
+            }
+        )
+        data.append(entry)
+    response.headers["Cache-Control"] = "public, max-age=86400"
     return {"object": "list", "data": data}
 
 
