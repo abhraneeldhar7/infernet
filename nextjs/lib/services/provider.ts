@@ -3,7 +3,6 @@ import "server-only";
 import { apiRequest } from "@/lib/api/server";
 import type {
   ConnectProviderInput,
-  ProviderCatalogueEntry,
   ProviderInfo,
   UpdateProviderInput,
 } from "@/lib/api/types";

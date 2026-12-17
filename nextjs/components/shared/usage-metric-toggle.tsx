@@ -1,8 +1,9 @@
 ﻿"use client";
 
 import { Button } from "@/components/ui/button";
+import type { UsageMetric } from "@/lib/api/types";
 
-export type UsageMetric = "tokens" | "usd";
+export type { UsageMetric };
 
 type UsageMetricToggleProps = {
     value: UsageMetric;

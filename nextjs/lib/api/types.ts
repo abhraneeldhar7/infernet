@@ -89,6 +89,8 @@ export type UpdateCardInput = {
   token_limit_window?: TokenLimitWindow | null;
 };
 
+export type UsageMetric = "tokens" | "usd";
+
 export type UsageRangePreset = "1h" | "today" | "7d" | "month";
 
 export type UsageRange = UsageRangePreset | "custom";
