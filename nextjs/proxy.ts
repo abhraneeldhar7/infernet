@@ -6,12 +6,12 @@ import { APP_HOME_ROUTE, normalizeRedirect } from "@/lib/redirect";
 const loginPath = "/login";
 const ssoPath = "/sso";
 const onboardingPath = "/welcome";
-const protectedPath = "/dashboard";
+const protectedPaths = ["/dashboard", "/card", "/pool", "/settings"];
 
 const authPaths = new Set([loginPath, ssoPath]);
 
 function isProtectedPath(pathname: string) {
-  return pathname === protectedPath || pathname.startsWith(`${protectedPath}/`);
+  return protectedPaths.some((path) => pathname === path || pathname.startsWith(`${path}/`));
 }
 
 function redirectTo(path: string, request: NextRequest, redirectUrl?: string) {
