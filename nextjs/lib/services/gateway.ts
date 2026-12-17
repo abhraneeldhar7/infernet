@@ -1,4 +1,6 @@
-import { apiKeyRequest } from "@/lib/api";
+import "server-only";
+
+import { apiKeyRequest } from "@/lib/api/server";
 import { ENDPOINTS } from "@/lib/endpoints";
 
 export type GatewayModel = {

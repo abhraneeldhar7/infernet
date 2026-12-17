@@ -1,14 +1,8 @@
-﻿import { apiRequest } from "@/lib/api";
+﻿import "server-only";
+
+import { apiRequest } from "@/lib/api/server";
 import { ENDPOINTS } from "@/lib/endpoints";
 import type { UsageLog } from "@/lib/schema";
-
-export type UsageRangePreset = "1h" | "today" | "7d" | "month";
-
-export type UsageRange = UsageRangePreset | "custom";
-
-export type UsageRangeSelection =
-  | { kind: "preset"; range: UsageRangePreset }
-  | { kind: "custom"; from: Date; to: Date };
 
 export type UsageFilters = {
   workspaceId: string;

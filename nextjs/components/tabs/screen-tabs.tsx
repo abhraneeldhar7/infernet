@@ -1,11 +1,18 @@
 "use client";
 
-import { type ScreenTab, useActiveTab } from "@/hooks/use-active-tab";
+import { usePathname, useRouter } from "next/navigation";
 
 import { Button } from "../ui/button";
 
+export type ScreenTab = {
+    label: string;
+    href: string;
+};
+
 export default function ScreenTabs({ tabs }: { tabs: ScreenTab[] }) {
-    const { activeTab, setActiveTab } = useActiveTab(tabs);
+    const router = useRouter();
+    const pathname = usePathname();
+    const activeTab = tabs.find((tab) => tab.href === pathname) ?? tabs[0] ?? null;
 
     return (
         <div className="w-full flex items-center gap-1.5 py-1.5 px-3 md:px-3 border-b bg-background">
@@ -14,7 +21,7 @@ export default function ScreenTabs({ tabs }: { tabs: ScreenTab[] }) {
                     key={tab.href}
                     size="sm"
                     variant={tab.href === activeTab?.href ? "secondary" : "ghost"}
-                    onClick={() => setActiveTab(tab)}
+                    onClick={() => router.push(tab.href)}
                 >
                     {tab.label}
                 </Button>

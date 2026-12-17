@@ -1,4 +1,6 @@
-import { getToken } from "@clerk/nextjs";
+import "server-only";
+
+import { auth } from "@clerk/nextjs/server";
 
 export class ApiError extends Error {
   status: number;
@@ -44,7 +46,6 @@ async function send<T>(
   headers: Record<string, string>,
   method: Method,
   body?: unknown,
-  cache: RequestCache = "default",
 ): Promise<T> {
   const response = await fetch(url, {
     method,
@@ -53,7 +54,7 @@ async function send<T>(
       ...(body === undefined || body instanceof FormData ? {} : { "Content-Type": "application/json" }),
     },
     body: body === undefined ? undefined : body instanceof FormData ? body : JSON.stringify(body),
-    cache,
+    cache: "no-store",
   });
 
   if (!response.ok) {
@@ -71,10 +72,10 @@ export async function apiRequest<T>(
   url: string,
   method: Method = "GET",
   body?: unknown,
-  cache: RequestCache = "default",
 ): Promise<T> {
+  const { getToken } = await auth();
   const token = await getToken();
-  return send<T>(url, token ? { Authorization: `Bearer ${token}` } : {}, method, body, cache);
+  return send<T>(url, token ? { Authorization: `Bearer ${token}` } : {}, method, body);
 }
 
 export async function apiKeyRequest<T>(

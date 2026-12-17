@@ -1,12 +1,14 @@
-import { apiRequest } from "@/lib/api";
-import { ENDPOINTS } from "@/lib/endpoints";
-import type { Card, CardStatus, TokenLimitWindow } from "@/lib/schema";
+import "server-only";
 
-export interface CardWithNames extends Card {
+import { apiRequest } from "@/lib/api/server";
+import { ENDPOINTS } from "@/lib/endpoints";
+import type { Card, TokenLimitWindow } from "@/lib/schema";
+
+export type CardWithNames = Card & {
   owner_name: string;
   provider_name: string;
   model_name: string | null;
-}
+};
 
 export type CreateCardResponse = {
   card: Card;
@@ -18,7 +20,7 @@ export type CreateCardInput = {
   provider_id: string;
   name: string;
   model_id?: string | null;
-  status?: CardStatus;
+  status?: Card["status"];
   token_limit?: number | null;
   token_limit_window?: TokenLimitWindow | null;
 };
@@ -26,7 +28,7 @@ export type CreateCardInput = {
 export type UpdateCardInput = {
   name?: string;
   model_id?: string | null;
-  status?: CardStatus;
+  status?: Card["status"];
   token_limit?: number | null;
   token_limit_window?: TokenLimitWindow | null;
 };
@@ -42,8 +44,8 @@ export const cardService = {
     apiRequest<CardWithNames>(ENDPOINTS.card.get(cardId)),
 
   update: (cardId: string, input: UpdateCardInput): Promise<Card> =>
-    apiRequest<Card>(ENDPOINTS.card.get(cardId), "PATCH", input),
+    apiRequest<Card>(ENDPOINTS.card.update(cardId), "PATCH", input),
 
   remove: (cardId: string): Promise<void> =>
-    apiRequest<void>(ENDPOINTS.card.get(cardId), "DELETE"),
+    apiRequest<void>(ENDPOINTS.card.remove(cardId), "DELETE"),
 };

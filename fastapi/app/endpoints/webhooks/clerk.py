@@ -47,7 +47,9 @@ async def clerk_webhook(
         user = await user_service.create(
             db, user_id, data["email_addresses"][0]["email_address"], name, data.get("image_url")
         )
-        workspace = await workspace_service.create(db)
+        workspace = await workspace_service.create(
+            db, name=f"{first_name}'s Workspace" if first_name else "Personal"
+        )
         await workspace_service.add_member(
             db, workspace.workspace_id, user.user_id, WorkspaceMemberRole.OWNER
         )

@@ -1,4 +1,6 @@
-import { apiRequest } from "@/lib/api";
+import "server-only";
+
+import { apiRequest } from "@/lib/api/server";
 import { ENDPOINTS } from "@/lib/endpoints";
 import type { User, Workspace } from "@/lib/schema";
 

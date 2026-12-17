@@ -1,4 +1,6 @@
-import { apiRequest } from "@/lib/api";
+import "server-only";
+
+import { apiRequest } from "@/lib/api/server";
 import { ENDPOINTS } from "@/lib/endpoints";
 import type { Model, UserProvider } from "@/lib/schema";
 
@@ -47,10 +49,10 @@ export const providerService = {
     apiRequest<UserProvider>(ENDPOINTS.provider.get(providerId)),
 
   update: (providerId: string, input: UpdateProviderInput): Promise<UserProvider> =>
-    apiRequest<UserProvider>(ENDPOINTS.provider.get(providerId), "PATCH", input),
+    apiRequest<UserProvider>(ENDPOINTS.provider.update(providerId), "PATCH", input),
 
   remove: (providerId: string): Promise<void> =>
-    apiRequest<void>(ENDPOINTS.provider.get(providerId), "DELETE"),
+    apiRequest<void>(ENDPOINTS.provider.remove(providerId), "DELETE"),
 
   models: (providerId: string): Promise<Model[]> =>
     apiRequest<Model[]>(ENDPOINTS.provider.models(providerId)),

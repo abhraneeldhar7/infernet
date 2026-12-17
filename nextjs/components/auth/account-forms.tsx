@@ -9,13 +9,9 @@ import { InputOTP, InputOTPGroup, InputOTPSlot } from "@/components/ui/input-otp
 import { Field, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { AUTH_CODE_LENGTH, AUTH_PASSWORD_MIN, USER_NAME_MIN } from "@/lib/limits";
 
-function clerkMessage(err: unknown): string | null {
+export function firstClerkError(err: unknown): string | null {
   const errors = (err as { errors?: Array<{ message?: string }> })?.errors;
   return errors?.[0]?.message ?? null;
-}
-
-export function firstClerkError(err: unknown): string | null {
-  return clerkMessage(err);
 }
 
 type SignUpFormProps = {
@@ -74,7 +70,7 @@ export function SignUpForm({
       onScreenChange("verify");
       toast.success("Verification code sent to your email");
     } catch (err) {
-      toast.error(clerkMessage(err) ?? "Failed to create the account");
+      toast.error(firstClerkError(err) ?? "Failed to create the account");
     } finally {
       setLoading(false);
     }
@@ -196,7 +192,7 @@ export function SignInForm({
 
       toast.error("Sign in did not finish. Try again.");
     } catch (err) {
-      toast.error(clerkMessage(err) ?? "Invalid email or password");
+      toast.error(firstClerkError(err) ?? "Invalid email or password");
     } finally {
       setLoading(false);
     }
@@ -276,7 +272,7 @@ export function VerifyForm({ email, mode, redirectUrl, globalLoading, loading, s
       }
       await clerk.setActive({ session: result.createdSessionId, redirectUrl });
     } catch (err) {
-      toast.error(clerkMessage(err) ?? "Invalid code");
+      toast.error(firstClerkError(err) ?? "Invalid code");
     } finally {
       setLoading(false);
     }
@@ -291,7 +287,7 @@ export function VerifyForm({ email, mode, redirectUrl, globalLoading, loading, s
         toast.success("Code resent");
       }
     } catch (err) {
-      toast.error(clerkMessage(err) ?? "Failed to resend the code");
+      toast.error(firstClerkError(err) ?? "Failed to resend the code");
     } finally {
       setResending(false);
     }

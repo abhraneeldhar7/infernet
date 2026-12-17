@@ -1,12 +1,19 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
+import { useAuth } from "@clerk/nextjs";
+import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 
-import { cardService } from "@/lib/services/card";
+import {
+  completeOnboardingAction,
+  createCardAction,
+  loadProviderModelsAction,
+} from "@/features/onboarding/actions";
 import type { Model, TokenLimitWindow, User, UserProvider, Workspace } from "@/lib/schema";
-import { providerService, type ProviderInfo } from "@/lib/services/provider";
 import { buildPreviewCard, NEW_CARD_DEFAULTS } from "@/lib/card-defaults";
+import { getErrorMessage } from "@/lib/errors";
+import type { ProviderInfo } from "@/lib/services/provider";
 import { copyToClipboard } from "@/lib/utils";
 import AccessCard from "@/components/access-card/access-card";
 import { Field, FieldGroup, FieldLabel } from "../ui/field";
@@ -24,7 +31,7 @@ type CreateCardProps = {
   user: User;
   userProviders: UserProvider[];
   providersCatalog: ProviderInfo[];
-  onComplete: () => void | Promise<void>;
+  redirectUrl: string;
 };
 
 export default function CreateCard({
@@ -32,9 +39,14 @@ export default function CreateCard({
   user,
   userProviders,
   providersCatalog,
-  onComplete,
+  redirectUrl,
 }: CreateCardProps) {
-  const initialProvider = userProviders[0];
+  const router = useRouter();
+  const { getToken } = useAuth();
+  const connectedProviders = userProviders.filter(
+    (provider) => provider.encrypted_key !== null,
+  );
+  const initialProvider = connectedProviders[0];
   const initialCatalog = providersCatalog.find(
     (entry) => entry.provider_data.key === initialProvider?.provider_key,
   );
@@ -55,34 +67,32 @@ export default function CreateCard({
   const [apiKey, setApiKey] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
   const [finishing, setFinishing] = useState(false);
-  const modelsRequestRef = useRef<{ providerId: string; seq: number } | null>(null);
-  const modelsSeqRef = useRef(0);
-
-  const loadModels = useCallback(async () => {
-    if (!providerId) return;
-    if (modelsRequestRef.current?.providerId === providerId) return;
-    const seq = ++modelsSeqRef.current;
-    modelsRequestRef.current = { providerId, seq };
-    setModelsLoading(true);
-    try {
-      const list = await providerService.models(providerId);
-      if (modelsSeqRef.current !== seq) return;
-      setModels(list);
-    } catch {
-      if (modelsSeqRef.current === seq) setModels([]);
-    } finally {
-      if (modelsSeqRef.current === seq) {
-        modelsRequestRef.current = null;
-        setModelsLoading(false);
-      }
-    }
-  }, [providerId]);
 
   useEffect(() => {
     if (!providerId) return;
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- loads models when provider changes
-    void loadModels();
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- rerun on provider change only
+    let cancelled = false;
+
+    const load = async () => {
+      try {
+        const result = await loadProviderModelsAction(providerId);
+        if (!cancelled) {
+          setModels(result.ok ? result.data : []);
+        }
+      } catch {
+        if (!cancelled) {
+          setModels([]);
+        }
+      } finally {
+        if (!cancelled) {
+          setModelsLoading(false);
+        }
+      }
+    };
+
+    void load();
+    return () => {
+      cancelled = true;
+    };
   }, [providerId]);
 
   const handleProviderChange = (nextProviderId: string | null) => {
@@ -108,18 +118,21 @@ export default function CreateCard({
     if (creating || !providerId) return;
     setCreating(true);
     try {
-      const response = await cardService.create(workspace.workspace_id, {
-        owner_id: user.user_id,
+      const result = await createCardAction({
         provider_id: providerId,
         name: cardName,
         model_id: modelId,
         token_limit: tokenLimit,
         token_limit_window: tokenLimit === null ? null : tokenWindow,
       });
+      if (!result.ok) {
+        toast.error(result.error);
+        return;
+      }
       setCopied(false);
-      setApiKey(response.api_key);
+      setApiKey(result.data.api_key);
     } catch (caught) {
-      toast.error(caught instanceof Error ? caught.message : "Failed to create card");
+      toast.error(getErrorMessage(caught, "Failed to create card"));
     } finally {
       setCreating(false);
     }
@@ -134,13 +147,21 @@ export default function CreateCard({
     if (finishing) return;
     setFinishing(true);
     try {
-      await onComplete();
+      const result = await completeOnboardingAction();
+      if (!result.ok) {
+        toast.error(result.error);
+        return;
+      }
+      await getToken({ skipCache: true });
+      router.push(redirectUrl);
+    } catch (caught) {
+      toast.error(getErrorMessage(caught, "Failed to complete onboarding"));
     } finally {
       setFinishing(false);
     }
   };
 
-  const selectedProvider = userProviders.find(
+  const selectedProvider = connectedProviders.find(
     (provider) => provider.provider_id === providerId,
   ) ?? null;
   const selectedModel = models.find((model) => model.model_id === modelId) ?? null;
@@ -155,7 +176,7 @@ export default function CreateCard({
     tokenWindow,
   });
 
-  const providerItems = userProviders.map((provider) => ({
+  const providerItems = connectedProviders.map((provider) => ({
     value: provider.provider_id,
     label: provider.name,
   }));
@@ -181,10 +202,7 @@ export default function CreateCard({
       </div>
 
       <div className="fadeInUp w-full" style={{ animationDelay: "100ms" }}>
-        <AccessCard
-          card={previewCard}
-          usage={{ usedTokens: 0 }}
-        />
+        <AccessCard card={previewCard} usage={{ usedTokens: 0 }} />
       </div>
 
       <FieldGroup className="mt-2">
