@@ -9,7 +9,6 @@ import { CARD_NAME_MAX, CARD_NAME_MIN, USER_NAME_MAX, USER_NAME_MIN } from "@/li
 import type { Model, User, UserProvider } from "@/lib/schema";
 import {
   cardService,
-  type CardWithNames,
   type CreateCardInput,
   type CreateCardResponse,
 } from "@/lib/services/card";
@@ -125,19 +124,5 @@ export async function completeOnboardingAction(): Promise<ActionResult<void>> {
     return { ok: true, data: undefined };
   } catch (caught) {
     return { ok: false, error: getErrorMessage(caught, "Failed to complete onboarding") };
-  }
-}
-
-export async function listOnboardingCardsAction(): Promise<ActionResult<CardWithNames[]>> {
-  await requireUserId();
-  try {
-    const { active } = await getActiveWorkspace();
-    if (!active) {
-      return { ok: true, data: [] };
-    }
-    const cards = await cardService.list(active.workspace_id);
-    return { ok: true, data: cards };
-  } catch (caught) {
-    return { ok: false, error: getErrorMessage(caught, "Failed to load cards") };
   }
 }

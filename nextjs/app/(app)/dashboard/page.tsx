@@ -1,6 +1,6 @@
 ﻿import { Suspense } from "react";
 
-import DashboardView from "@/features/dashboard/components/dashboard-view";
+import DashboardView from "@/components/dashboard/dashboard-view";
 import { getDashboardData, type DashboardSearchParams } from "@/features/usage/queries";
 import { DEFAULT_USAGE_RANGE } from "@/features/usage/range";
 
