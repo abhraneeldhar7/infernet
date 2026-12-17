@@ -2,20 +2,23 @@
 
 import { useRef, useState, type FormEvent } from "react";
 import Image from "next/image";
+import { useRouter } from "next/navigation";
 
 import { Button } from "@/components/ui/button";
 import { Field, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import { updateProfileAction } from "@/features/onboarding/actions";
+import { onboardingHref } from "@/features/onboarding/steps";
 import { USER_NAME_MAX, USER_NAME_MIN } from "@/lib/limits";
-import { userService } from "@/lib/services/user";
 import type { User } from "@/lib/schema";
 
 type UserDetailsProps = {
   user: User;
-  onComplete: (user: User) => void;
+  redirectUrl: string;
 };
 
-export function UserDetails({ user, onComplete }: UserDetailsProps) {
+export function UserDetails({ user, redirectUrl }: UserDetailsProps) {
+  const router = useRouter();
   const [name, setName] = useState(user.name);
   const [image, setImage] = useState<File | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -33,8 +36,18 @@ export function UserDetails({ user, onComplete }: UserDetailsProps) {
     }
     setLoading(true);
     try {
-      const updated = await userService.update({ name: trimmed, image: image ?? undefined });
-      onComplete(updated);
+      const form = new FormData();
+      form.set("name", trimmed);
+      if (image) {
+        form.set("image", image);
+      }
+      const result = await updateProfileAction(form);
+      if (!result.ok) {
+        setError(result.error);
+        setLoading(false);
+        return;
+      }
+      router.push(onboardingHref("connect-provider", redirectUrl));
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "Failed to update your name");
       setLoading(false);

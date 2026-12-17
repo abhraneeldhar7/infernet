@@ -1,11 +1,17 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useAuth } from "@clerk/nextjs";
+import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 
-import { cardService } from "@/lib/services/card";
+import {
+  completeOnboardingAction,
+  createCardAction,
+  loadProviderModelsAction,
+} from "@/features/onboarding/actions";
+import type { ProviderInfo } from "@/lib/api/types";
 import type { Model, TokenLimitWindow, User, UserProvider, Workspace } from "@/lib/schema";
-import { providerService, type ProviderInfo } from "@/lib/services/provider";
 import { buildPreviewCard, NEW_CARD_DEFAULTS } from "@/lib/card-defaults";
 import { copyToClipboard } from "@/lib/utils";
 import AccessCard from "@/components/access-card/access-card";
@@ -24,7 +30,7 @@ type CreateCardProps = {
   user: User;
   userProviders: UserProvider[];
   providersCatalog: ProviderInfo[];
-  onComplete: () => void | Promise<void>;
+  redirectUrl: string;
 };
 
 export default function CreateCard({
@@ -32,9 +38,14 @@ export default function CreateCard({
   user,
   userProviders,
   providersCatalog,
-  onComplete,
+  redirectUrl,
 }: CreateCardProps) {
-  const initialProvider = userProviders[0];
+  const router = useRouter();
+  const { getToken } = useAuth();
+  const connectedProviders = userProviders.filter(
+    (provider) => provider.encrypted_key !== null,
+  );
+  const initialProvider = connectedProviders[0];
   const initialCatalog = providersCatalog.find(
     (entry) => entry.provider_data.key === initialProvider?.provider_key,
   );
@@ -62,9 +73,9 @@ export default function CreateCard({
 
     const load = async () => {
       try {
-        const result = await providerService.models(providerId);
+        const result = await loadProviderModelsAction(providerId);
         if (!cancelled) {
-          setModels(result);
+          setModels(result.ok ? result.data : []);
         }
       } catch {
         if (!cancelled) {
@@ -106,16 +117,19 @@ export default function CreateCard({
     if (creating || !providerId) return;
     setCreating(true);
     try {
-      const response = await cardService.create(workspace.workspace_id, {
-        owner_id: user.user_id,
+      const result = await createCardAction({
         provider_id: providerId,
         name: cardName,
         model_id: modelId,
         token_limit: tokenLimit,
         token_limit_window: tokenLimit === null ? null : tokenWindow,
       });
+      if (!result.ok) {
+        toast.error(result.error);
+        return;
+      }
       setCopied(false);
-      setApiKey(response.api_key);
+      setApiKey(result.data.api_key);
     } catch (caught) {
       toast.error(caught instanceof Error ? caught.message : "Failed to create card");
     } finally {
@@ -132,13 +146,21 @@ export default function CreateCard({
     if (finishing) return;
     setFinishing(true);
     try {
-      await onComplete();
+      const result = await completeOnboardingAction();
+      if (!result.ok) {
+        toast.error(result.error);
+        return;
+      }
+      await getToken({ skipCache: true });
+      router.push(redirectUrl);
+    } catch (caught) {
+      toast.error(caught instanceof Error ? caught.message : "Failed to complete onboarding");
     } finally {
       setFinishing(false);
     }
   };
 
-  const selectedProvider = userProviders.find(
+  const selectedProvider = connectedProviders.find(
     (provider) => provider.provider_id === providerId,
   ) ?? null;
   const selectedModel = models.find((model) => model.model_id === modelId) ?? null;
@@ -148,11 +170,12 @@ export default function CreateCard({
     provider: selectedProvider,
     name: cardName,
     modelId,
+    modelName: selectedModel?.display_name ?? null,
     tokenLimit,
     tokenWindow,
   });
 
-  const providerItems = userProviders.map((provider) => ({
+  const providerItems = connectedProviders.map((provider) => ({
     value: provider.provider_id,
     label: provider.name,
   }));
@@ -178,13 +201,7 @@ export default function CreateCard({
       </div>
 
       <div className="fadeInUp w-full" style={{ animationDelay: "100ms" }}>
-        <AccessCard
-          user={user}
-          provider={selectedProvider}
-          model={selectedModel}
-          card={previewCard}
-          usage={{ usedTokens: 0 }}
-        />
+        <AccessCard card={previewCard} usage={{ usedTokens: 0 }} />
       </div>
 
       <FieldGroup className="mt-2">

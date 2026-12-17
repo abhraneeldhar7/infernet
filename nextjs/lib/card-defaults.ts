@@ -1,5 +1,5 @@
+import type { CardWithNames } from "@/lib/api/types";
 import type { TokenLimitWindow, User, UserProvider, Workspace } from "@/lib/schema";
-import type { CardWithNames } from "@/lib/services/card";
 
 export const NEW_CARD_DEFAULTS = {
   name: "Card Name",

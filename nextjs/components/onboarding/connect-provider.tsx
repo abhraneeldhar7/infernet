@@ -1,9 +1,14 @@
+"use client";
+
 import Image from "next/image";
 import { useState } from "react";
+import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 
+import { connectProviderAction, disconnectProviderAction } from "@/features/onboarding/actions";
+import { onboardingHref } from "@/features/onboarding/steps";
+import type { ProviderInfo } from "@/lib/api/types";
 import { providerLogos, type ProviderLogoKey } from "@/lib/provider-logos";
-import { providerService, type ProviderInfo } from "@/lib/services/provider";
 import type { UserProvider } from "@/lib/schema";
 import { cn } from "@/lib/utils";
 import { Button } from "../ui/button";
@@ -22,10 +27,8 @@ import Link from "next/link";
 
 type ConnectProviderProps = {
   providers: ProviderInfo[];
-  workspaceId: string;
   userProviders: UserProvider[];
-  onUserProvidersChange: (providers: UserProvider[]) => void;
-  onDone: () => void;
+  redirectUrl: string;
 };
 
 const providerLinks: Record<string, { url: string; label: string }> = {
@@ -42,11 +45,10 @@ const providerLinks: Record<string, { url: string; label: string }> = {
 
 export default function ConnectProvider({
   providers,
-  workspaceId,
   userProviders,
-  onUserProvidersChange,
-  onDone,
+  redirectUrl,
 }: ConnectProviderProps) {
+  const router = useRouter();
   const [openConnectKey, setOpenConnectKey] = useState<string | null>(null);
   const [connectApiKey, setConnectApiKey] = useState("");
   const [connectLoading, setConnectLoading] = useState<string | null>(null);
@@ -56,11 +58,6 @@ export default function ConnectProvider({
   const [disconnectLoading, setDisconnectLoading] = useState<string | null>(null);
 
   const [connectError, setConnectError] = useState<string | null>(null);
-
-  const upsertProvider = (list: UserProvider[], updated: UserProvider) =>
-    list.some((p) => p.provider_id === updated.provider_id)
-      ? list.map((p) => (p.provider_id === updated.provider_id ? updated : p))
-      : [...list, updated];
 
   const isConnected = (providerKey: string) =>
     userProviders.some((p) => p.provider_key === providerKey && p.encrypted_key !== null);
@@ -74,15 +71,20 @@ export default function ConnectProvider({
 
     setConnectLoading(key);
     try {
-      const result = await providerService.connect(workspaceId, {
+      const result = await connectProviderAction({
         provider_key: key,
         api_key: connectApiKey,
-        name: providers.find((p) => p.provider_data.key === key)?.provider_data.label ?? key
+        name: providers.find((p) => p.provider_data.key === key)?.provider_data.label ?? key,
       });
+
+      if (!result.ok) {
+        setConnectError(result.error);
+        return;
+      }
 
       setOpenConnectKey(null);
       setConnectApiKey("");
-      onUserProvidersChange(upsertProvider(userProviders, result));
+      router.refresh();
     } catch (caught) {
       const message = caught instanceof Error ? caught.message : "Failed to connect provider";
       setConnectError(message);
@@ -99,11 +101,13 @@ export default function ConnectProvider({
 
     setDisconnectLoading(key);
     try {
-      await providerService.remove(linked.provider_id);
-      onUserProvidersChange(
-        userProviders.filter((provider) => provider.provider_id !== linked.provider_id),
-      );
+      const result = await disconnectProviderAction(linked.provider_id);
+      if (!result.ok) {
+        toast.error(result.error);
+        return;
+      }
       setOpenDisconnectConfirmKey(null);
+      router.refresh();
     } catch (caught) {
       toast.error(caught instanceof Error ? caught.message : "Failed to disconnect provider");
     } finally {
@@ -111,18 +115,10 @@ export default function ConnectProvider({
     }
   };
 
-  const handleRefreshAndDone = async () => {
+  const handleRefreshAndDone = () => {
     if (connectedCount === 0 || continuing) return;
     setContinuing(true);
-    try {
-      const fresh = await providerService.list(workspaceId);
-      onUserProvidersChange(fresh);
-      onDone();
-    } catch (caught) {
-      toast.error(caught instanceof Error ? caught.message : "Failed to refresh providers");
-    } finally {
-      setContinuing(false);
-    }
+    router.push(onboardingHref("create-card", redirectUrl));
   };
 
   return (
