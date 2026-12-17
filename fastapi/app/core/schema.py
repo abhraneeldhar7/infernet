@@ -15,7 +15,7 @@ class User(SQLModel, table=True):
 
     user_id: str = Field(sa_column=Column(String(255), primary_key=True))
     email: EmailStr = Field(sa_column=Column(String(320)))
-    name: str | None = Field(default=None, sa_column=Column(String(160)))
+    name: str = Field(sa_column=Column(String(160), nullable=False))
     avatar_url: str | None = Field(default=None, sa_column=Column(Text))
     created_at: datetime = Field(default_factory=utcnow, sa_column=Column(DateTime(timezone=True)))
 
@@ -61,7 +61,7 @@ class UserProvider(SQLModel, table=True):
     )
     owner_id: str = Field(sa_column=Column(String(255), ForeignKey("users.user_id", ondelete="CASCADE"), index=True))
     provider_key: str = Field(sa_column=Column(String(40)))
-    name: str | None = Field(default=None, sa_column=Column(String(80)))
+    name: str = Field(sa_column=Column(String(80), nullable=False))
     encrypted_key: str | None = Field(default=None, sa_column=Column(Text))
     created_at: datetime = Field(default_factory=utcnow, sa_column=Column(DateTime(timezone=True)))
     updated_at: datetime = Field(default_factory=utcnow, sa_column=Column(DateTime(timezone=True)))
@@ -72,7 +72,7 @@ class Model(SQLModel, table=True):
 
     provider_key: str = Field(sa_column=Column(String(40), primary_key=True))
     model_id: str = Field(sa_column=Column(String(200), primary_key=True))
-    display_name: str | None = Field(default=None, sa_column=Column(String(200)))
+    display_name: str = Field(sa_column=Column(String(200), nullable=False))
     model_type: str = Field(default="chat", sa_column=Column(String(20), nullable=False))
     context_window: int | None = Field(default=None, sa_column=Column(BigInteger))
     max_output_tokens: int | None = Field(default=None, sa_column=Column(BigInteger))

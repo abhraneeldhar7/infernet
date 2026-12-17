@@ -18,7 +18,7 @@ class UserService:
         return user
 
     async def create(
-        self, db: AsyncSession, user_id: str, email: str, name: str | None = None, avatar_url: str | None = None
+        self, db: AsyncSession, user_id: str, email: str, name: str, avatar_url: str | None = None
     ) -> User:
         return await user_repository.create(
             db, User(user_id=user_id, email=email, name=name, avatar_url=avatar_url)

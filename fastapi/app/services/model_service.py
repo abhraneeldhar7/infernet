@@ -38,7 +38,7 @@ class ModelService:
             {
                 "provider_key": provider_key,
                 "model_id": model_id,
-                "display_name": record.get("display_name"),
+                "display_name": record.get("display_name") or model_id,
                 "model_type": record["model_type"],
                 "context_window": record.get("context_window"),
                 "max_output_tokens": record.get("max_output_tokens"),

@@ -22,7 +22,7 @@ class ProviderUpdate(BaseModel):
 class ProviderCreatePayload(BaseModel):
     provider_key: str
     api_key: str
-    name: Optional[str] = None
+    name: str
 
 router = APIRouter(prefix="/providers", tags=["providers"])
 

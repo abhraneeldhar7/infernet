@@ -40,7 +40,7 @@ class ProviderService:
         workspace_id: uuid.UUID,
         owner_id: str,
         provider_key: str,
-        name: str | None,
+        name: str,
         api_key: str,
     ) -> UserProvider:
         if get_provider(provider_key) is None:

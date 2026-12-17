@@ -1,7 +1,7 @@
 CREATE TABLE IF NOT EXISTS users (
     user_id  varchar(255) PRIMARY KEY,
     email    varchar(320) NOT NULL,
-    name     varchar(160),
+    name     varchar(160) NOT NULL,
     avatar_url text,
     created_at timestamptz NOT NULL
 );
@@ -26,7 +26,7 @@ CREATE TABLE IF NOT EXISTS user_providers (
     workspace_id  uuid        NOT NULL REFERENCES workspaces (workspace_id) ON DELETE CASCADE,
     owner_id     varchar(255) NOT NULL REFERENCES users (user_id) ON DELETE CASCADE,
     provider_key  varchar(40) NOT NULL,
-    name          varchar(80),
+    name          varchar(80) NOT NULL,
     encrypted_key text,
     created_at    timestamptz NOT NULL,
     updated_at    timestamptz NOT NULL
@@ -35,7 +35,7 @@ CREATE TABLE IF NOT EXISTS user_providers (
 CREATE TABLE IF NOT EXISTS models (
     provider_key       varchar(40)  NOT NULL,
     model_id           varchar(200) NOT NULL,
-    display_name       varchar(200),
+    display_name       varchar(200) NOT NULL,
     model_type         varchar(20)  NOT NULL DEFAULT 'chat',
     context_window     bigint,
     max_output_tokens  bigint,
