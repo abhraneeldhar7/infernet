@@ -155,7 +155,7 @@ export default function ConnectProvider({
                     width={200}
                     height={200}
                     preload
-                    className={cn("size-8 object-contain", logo.invert && "invert")}
+                    className={cn("size-8 object-contain", logo.light_invert && "invert dark:invert-0", logo.dark_invert && "invert-0 dark:invert")}
                   />
                   <div className="flex flex-col gap-2">
                     <span className="text-sm leading-none">{models_count.free} <span className="opacity-80 ml-1">free models</span></span>
@@ -236,7 +236,7 @@ export default function ConnectProvider({
                                 width={200}
                                 height={200}
                                 preload
-                                className={cn("size-12 object-contain", logo.invert && "invert")}
+                                className={cn("size-12 object-contain", logo.light_invert && "invert dark:invert-0", logo.dark_invert && "invert-0 dark:invert")}
                               />
                               <div className="absolute bottom-0 translate-y-[50%] left-0 w-full h-10 bg-primary rounded-[50%] blur-[80px]" />
                             </> :
