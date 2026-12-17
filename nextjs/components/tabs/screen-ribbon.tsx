@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
+import { useClerk } from "@clerk/nextjs";
 import {
     ChevronDown,
     ChartColumnIcon,
@@ -17,7 +18,8 @@ import {
 } from "lucide-react";
 import Image from "next/image";
 
-import { useUser } from "@/components/providers/user-provider";
+import { setActiveWorkspaceAction } from "@/features/workspaces/actions";
+import type { User } from "@/lib/schema";
 import { Button } from "@/components/ui/button";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
 import { Kbd } from "@/components/ui/kbd";
@@ -32,10 +34,13 @@ export type RibbonEntity = {
     name: string;
 };
 
+type EntityKind = "workspace" | "card" | "pool";
+
 type ScreenRibbonProps = {
     activeEntity: RibbonEntity | null;
     entities: RibbonEntity[];
-    onSelectEntity: (entity: RibbonEntity) => void;
+    user: User | null;
+    entityKind?: EntityKind;
     loading?: boolean;
     createLabel?: string;
     onCreate?: () => void;
@@ -65,16 +70,22 @@ function initials(name: string) {
 export default function ScreenRibbon({
     activeEntity,
     entities,
-    onSelectEntity,
+    user,
+    entityKind = "workspace",
     loading = false,
     createLabel,
     onCreate,
 }: ScreenRibbonProps) {
 
     const router = useRouter();
-    const { logout } = useUser();
+    const { signOut } = useClerk();
     const [open, setOpen] = useState(false);
     const [commandOpen, setCommandOpen] = useState(false);
+
+    const logout = async () => {
+        await signOut();
+        router.push("/login");
+    };
 
     useEffect(() => {
         const handleKeyDown = (event: KeyboardEvent) => {
@@ -117,6 +128,15 @@ export default function ScreenRibbon({
         command.action?.();
     };
 
+    const selectEntity = async (entity: RibbonEntity) => {
+        setOpen(false);
+        if (entityKind === "workspace") {
+            await setActiveWorkspaceAction(entity.id);
+            router.refresh();
+            return;
+        }
+        router.push(`/${entityKind}/${entity.id}`);
+    };
 
     return (
         <div className="w-full flex items-center justify-between px-3 md:px-3 py-2.5 border-b bg-background">
@@ -142,10 +162,7 @@ export default function ScreenRibbon({
                             {entities.map((entity) => (
                                 <div
                                     key={entity.id}
-                                    onClick={() => {
-                                        onSelectEntity(entity);
-                                        setOpen(false);
-                                    }}
+                                    onClick={() => void selectEntity(entity)}
                                     className={cn(
                                         "flex items-center gap-2 leading-none transition-all rounded-sm hover:bg-muted p-1 pr-2.5 cursor-pointer",
                                         entity.id === activeEntity?.id && "bg-muted/80",
@@ -207,7 +224,7 @@ export default function ScreenRibbon({
                     </Command>
                 </CommandDialog>
 
-                <UserPopover />
+                <UserPopover user={user} />
             </div>
         </div>
     );

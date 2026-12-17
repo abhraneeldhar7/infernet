@@ -1,7 +1,8 @@
 "use client"
 
+import { useClerk } from "@clerk/nextjs";
+import { useRouter } from "next/navigation";
 import { LogOutIcon, SettingsIcon } from "lucide-react";
-import { useUser } from "../providers/user-provider";
 import { Avatar, AvatarFallback, AvatarImage } from "./avatar";
 import { Button } from "./button";
 import { Popover, PopoverContent, PopoverTrigger } from "./popover";
@@ -23,8 +24,15 @@ function UserAvatar({ user }: { user: User }) {
     </Avatar>)
 }
 
-export default function UserPopover() {
-    const { user, logout } = useUser();
+export default function UserPopover({ user }: { user: User | null }) {
+    const { signOut } = useClerk();
+    const router = useRouter();
+
+    const logout = async () => {
+        await signOut();
+        router.push("/login");
+    };
+
     return (<>
         {user != null ?
             <Popover>

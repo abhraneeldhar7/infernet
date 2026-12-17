@@ -1,4 +1,7 @@
+import { Suspense } from "react";
+
 import ScreenShell from "@/components/layout/screen-shell";
+import RibbonFallback from "@/components/tabs/ribbon-fallback";
 import WorkspaceRibbon from "@/components/tabs/workspace-ribbon";
 import type { ScreenTab } from "@/hooks/use-active-tab";
 
@@ -12,7 +15,14 @@ const WORKSPACE_TABS: ScreenTab[] = [
 
 export default function DashboardLayout({ children }: { children: React.ReactNode }) {
     return (
-        <ScreenShell ribbon={<WorkspaceRibbon />} tabs={WORKSPACE_TABS}>
+        <ScreenShell
+            ribbon={
+                <Suspense fallback={<RibbonFallback />}>
+                    <WorkspaceRibbon />
+                </Suspense>
+            }
+            tabs={WORKSPACE_TABS}
+        >
             {children}
         </ScreenShell>
     );

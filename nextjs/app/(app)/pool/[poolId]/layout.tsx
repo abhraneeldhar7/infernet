@@ -1,6 +1,11 @@
+import { Suspense } from "react";
+
 import ScreenShell from "@/components/layout/screen-shell";
 import PoolRibbon from "@/components/tabs/pool-ribbon";
+import RibbonFallback from "@/components/tabs/ribbon-fallback";
 import type { ScreenTab } from "@/hooks/use-active-tab";
+
+export const instant = false;
 
 export default async function PoolLayout({
     children,
@@ -17,7 +22,14 @@ export default async function PoolLayout({
     ];
 
     return (
-        <ScreenShell ribbon={<PoolRibbon poolId={poolId} />} tabs={tabs}>
+        <ScreenShell
+            ribbon={
+                <Suspense fallback={<RibbonFallback />}>
+                    <PoolRibbon poolId={poolId} />
+                </Suspense>
+            }
+            tabs={tabs}
+        >
             {children}
         </ScreenShell>
     );
