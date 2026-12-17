@@ -7,6 +7,8 @@ import { Button } from "./button";
 import { Popover, PopoverContent, PopoverTrigger } from "./popover";
 import { Skeleton } from "./skeleton";
 import { User } from "@/lib/schema";
+import { ThemeSwitcher } from "./theme-switcher";
+import Link from "next/link";
 
 function UserAvatar({ user }: { user: User }) {
     return (<Avatar className="shrink-0">
@@ -22,7 +24,7 @@ function UserAvatar({ user }: { user: User }) {
 }
 
 export default function UserPopover() {
-    const { user } = useUser();
+    const { user, logout } = useUser();
     return (<>
         {user != null ?
             <Popover>
@@ -38,8 +40,14 @@ export default function UserPopover() {
                         </div>
                     </div>
                     <div className="space-y-0.5 flex flex-col">
-                        <Button className="w-full justify-between" variant="secondary" size="sm">Settings <SettingsIcon /></Button>
-                        <Button className="w-full justify-between" variant="secondary" size="sm">Logout <LogOutIcon /></Button>
+                        <div className="group/button inline-flex shrink-0 items-center justify-between rounded-xs border border-transparent bg-clip-padding font-[400] whitespace-nowrap h-7 md:h-8 gap-2 pl-2.5 text-xs">
+                            Theme
+                            <ThemeSwitcher />
+                        </div>
+                        <Link className="w-full" href="/settings">
+                            <Button className="w-full justify-between mt-1.5" variant="secondary" size="sm">Settings <SettingsIcon /></Button>
+                        </Link>
+                        <Button className="w-full justify-between" variant="secondary" size="sm" onClick={() => void logout()}>Logout <LogOutIcon /></Button>
                     </div>
                 </PopoverContent>
             </Popover>

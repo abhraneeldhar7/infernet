@@ -6,7 +6,9 @@ import type { Card, Model, User, UserProvider, Workspace } from "@/lib/schema";
 import { cardService } from "@/lib/services/card";
 import { modelService } from "@/lib/services/model";
 import { providerService } from "@/lib/services/provider";
-import { usageService, type UsageRange } from "@/lib/services/usage";
+import { usageService, type UsagePoint, type UsageRange, type UsageSummary } from "@/lib/services/usage";
+import type { UsageRangeSelection } from "@/lib/usage-range";
+import { usageRangeFilters, usageRangeKey } from "@/lib/usage-range";
 import { userService } from "@/lib/services/user";
 import { workspaceService } from "@/lib/services/workspace";
 
@@ -56,7 +58,9 @@ type WorkspaceContextValue = {
   getUserProviderById: (providerId: string) => Promise<UserProvider>;
   getCards: (workspaceId: string) => Promise<Card[]>;
   getModelById: (providerKey: string, modelId: string) => Promise<Model>;
-  getCardUsage: (workspaceId: string, cardId: string, range: UsageRange) => Promise<CardUsage>;
+  getCardUsage: (workspaceId: string, cardId: string, range: UsageRange | null) => Promise<CardUsage>;
+  getUsageSummary: (workspaceId: string, range: UsageRangeSelection) => Promise<UsageSummary>;
+  getUsageSeries: (workspaceId: string, range: UsageRangeSelection) => Promise<UsagePoint[]>;
   upsertUser: (user: User) => void;
   removeUser: (userId: string) => void;
   upsertUserProvider: (provider: UserProvider) => void;
@@ -64,13 +68,21 @@ type WorkspaceContextValue = {
   upsertCard: (card: Card) => void;
   removeCard: (cardId: string) => void;
   upsertModel: (model: Model) => void;
-  upsertCardUsage: (workspaceId: string, cardId: string, range: UsageRange, usage: CardUsage) => void;
+  upsertCardUsage: (workspaceId: string, cardId: string, range: UsageRange | null, usage: CardUsage) => void;
 };
 
 const WorkspaceContext = createContext<WorkspaceContextValue | null>(null);
 
 function modelCacheKey(providerKey: string, modelId: string) {
   return `${providerKey}:${modelId}`;
+}
+
+function usageCacheKey(workspaceId: string, cardId: string, range: UsageRange | null) {
+  return `${workspaceId}:${cardId}:${range === null ? "all" : range}`;
+}
+
+function rangeCacheKey(workspaceId: string, range: UsageRangeSelection) {
+  return `${workspaceId}:${usageRangeKey(range)}`;
 }
 
 export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
@@ -85,6 +97,8 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
   const cardListsCache = useRef(new Map<string, CacheEntry<Card[]>>());
   const modelsCache = useRef(new Map<string, Model>());
   const usageCache = useRef(new Map<string, CacheEntry<CardUsage>>());
+  const summaryCache = useRef(new Map<string, CacheEntry<UsageSummary>>());
+  const seriesCache = useRef(new Map<string, CacheEntry<UsagePoint[]>>());
 
   useEffect(() => {
     let cancelled = false;
@@ -151,8 +165,8 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const upsertCardUsage = useCallback(
-    (workspaceId: string, cardId: string, range: UsageRange, usage: CardUsage) => {
-      const key = `${workspaceId}:${cardId}:${range}`;
+    (workspaceId: string, cardId: string, range: UsageRange | null, usage: CardUsage) => {
+      const key = usageCacheKey(workspaceId, cardId, range);
       usageCache.current.set(key, { fetchedAt: Date.now(), value: usage });
     },
     [],
@@ -232,8 +246,8 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
   );
 
   const getCardUsage = useCallback(
-    async (workspaceId: string, cardId: string, range: UsageRange): Promise<CardUsage> => {
-      const key = `${workspaceId}:${cardId}:${range}`;
+    async (workspaceId: string, cardId: string, range: UsageRange | null): Promise<CardUsage> => {
+      const key = usageCacheKey(workspaceId, cardId, range);
       const cached = usageCache.current.get(key);
       if (isFresh(cached, CACHE_TTL.usage)) {
         return cached.value;
@@ -244,6 +258,34 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
       return usage;
     },
     [upsertCardUsage],
+  );
+
+  const getUsageSummary = useCallback(
+    async (workspaceId: string, range: UsageRangeSelection): Promise<UsageSummary> => {
+      const key = rangeCacheKey(workspaceId, range);
+      const cached = summaryCache.current.get(key);
+      if (isFresh(cached, CACHE_TTL.usage)) {
+        return cached.value;
+      }
+      const summary = await usageService.summary(usageRangeFilters(workspaceId, range));
+      summaryCache.current.set(key, { fetchedAt: Date.now(), value: summary });
+      return summary;
+    },
+    [],
+  );
+
+  const getUsageSeries = useCallback(
+    async (workspaceId: string, range: UsageRangeSelection): Promise<UsagePoint[]> => {
+      const key = rangeCacheKey(workspaceId, range);
+      const cached = seriesCache.current.get(key);
+      if (isFresh(cached, CACHE_TTL.usage)) {
+        return cached.value;
+      }
+      const points = await usageService.series(usageRangeFilters(workspaceId, range));
+      seriesCache.current.set(key, { fetchedAt: Date.now(), value: points });
+      return points;
+    },
+    [],
   );
 
   return (
@@ -259,6 +301,8 @@ export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
         getCards,
         getModelById,
         getCardUsage,
+        getUsageSummary,
+        getUsageSeries,
         upsertUser,
         removeUser,
         upsertUserProvider,

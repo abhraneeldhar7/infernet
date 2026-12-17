@@ -1,6 +1,7 @@
 "use client";
 
 import { useClerk } from "@clerk/nextjs";
+import { useRouter } from "next/navigation";
 import { createContext, useContext, useEffect, useState } from "react";
 
 import { userService, type UpdateUserInput, type Membership } from "@/lib/services/user";
@@ -18,6 +19,7 @@ const UserContext = createContext<UserContextValue | null>(null);
 
 export function UserProvider({ children }: { children: React.ReactNode }) {
   const { signOut } = useClerk();
+  const router = useRouter();
   const [user, setUser] = useState<User | null>(null);
   const [membership, setMembership] = useState<Membership[]>([]);
   const [loading, setLoading] = useState(true);
@@ -44,7 +46,8 @@ export function UserProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const logout = async () => {
-    await signOut({ redirectUrl: "/login" });
+    await signOut();
+    router.push("/login");
   };
 
   const updateUser = async (input: UpdateUserInput) => {
