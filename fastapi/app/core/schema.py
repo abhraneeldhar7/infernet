@@ -2,7 +2,7 @@ import uuid
 from datetime import datetime
 from enum import StrEnum
 
-from pydantic import EmailStr
+from pydantic import ConfigDict, EmailStr
 from sqlalchemy import ARRAY, BigInteger, Column, DateTime, ForeignKey, Numeric, String, Text
 from sqlalchemy.dialects.postgresql import UUID
 from sqlmodel import Field, SQLModel
@@ -110,6 +110,7 @@ class TokenLimitWindow(StrEnum):
 
 
 class Card(SQLModel, table=True):
+    model_config = ConfigDict(use_enum_values=True)
     __tablename__ = "cards"
 
     card_id: uuid.UUID = Field(default_factory=uuid.uuid4, sa_column=Column(UUID(as_uuid=True), primary_key=True))
@@ -147,6 +148,7 @@ class CostSource(StrEnum):
 
 
 class UsageLog(SQLModel, table=True):
+    model_config = ConfigDict(use_enum_values=True)
     __tablename__ = "usage_logs"
 
     usage_id: uuid.UUID = Field(default_factory=uuid.uuid4, sa_column=Column(UUID(as_uuid=True), primary_key=True))

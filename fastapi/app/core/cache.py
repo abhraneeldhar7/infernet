@@ -7,7 +7,7 @@ from typing import TYPE_CHECKING
 from app.core.redis import get_redis_client
 
 if TYPE_CHECKING:
-    from app.core.schema import User, Model, Workspace, Card
+    from app.core.schema import User, Model, Workspace, Card, UserProvider
     from app.services.provider_service import ProviderCatalogueResponse
 
 
@@ -35,6 +35,9 @@ class Cache:
     def _providers_catalog_key(self) -> str:
         return "providers_catalog"
 
+    def _provider_id_key(self, provider_id: str) -> str:
+        return f"provider:id:{provider_id}"
+
     def _workspace_key(self, workspace_id: str) -> str:
         return f"workspace:{workspace_id}"
 
@@ -45,7 +48,7 @@ class Cache:
         return f"card:key:{key_hash}"
 
     # Generic serialization
-    def _serialize(self, obj: User | Model | Workspace | Card | ProviderCatalogueResponse | list) -> str:
+    def _serialize(self, obj: User | Model | Workspace | Card | UserProvider | ProviderCatalogueResponse | list) -> str:
         if hasattr(obj, "model_dump"):
             return json.dumps(obj.model_dump(mode="json"))
         if isinstance(obj, list):
@@ -87,6 +90,23 @@ class Cache:
         keys = [self._model_key(provider_key, model_id) for model_id in model_ids]
         if keys:
             await self._redis.delete(*keys)
+
+    # UserProvider cache (by id)
+    async def get_provider_by_id(self, provider_id: str) -> UserProvider | None:
+        from app.core.schema import UserProvider
+
+        data = await self._redis.get(self._provider_id_key(provider_id))
+        if data is None:
+            return None
+        return self._deserialize(data, UserProvider)
+
+    async def set_provider(self, provider: UserProvider) -> None:
+        await self._redis.set(
+            self._provider_id_key(str(provider.provider_id)), self._serialize(provider), ex=self._ttl
+        )
+
+    async def invalidate_provider(self, provider_id: str) -> None:
+        await self._redis.delete(self._provider_id_key(provider_id))
 
     # Providers catalog cache (providers + model counts)
     async def get_providers_catalog(self) -> list[ProviderCatalogueResponse] | None:

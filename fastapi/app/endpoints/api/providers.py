@@ -1,10 +1,10 @@
 import uuid
 from typing import Optional
 
-from fastapi import APIRouter, Query, Response, status
+from fastapi import APIRouter, Query, Request, Response, status
 from pydantic import BaseModel
 
-from app.endpoints.deps import Auth, Session
+from app.endpoints.deps import Auth, Session, require_auth
 from app.core.schema import Model, UserProvider
 from app.providers.openai_compatible import OpenAICompatibleAdapter, ProviderError
 from app.providers.providers import get_provider
@@ -30,10 +30,15 @@ router = APIRouter(prefix="/providers", tags=["providers"])
 @router.get("/")
 # list provider accounts in a workspace; without workspace_id returns the public provider catalogue
 async def list_providers(
-    auth: Auth, db: Session, workspace_id: uuid.UUID | None = Query(default=None)
+    request: Request,
+    db: Session,
+    response: Response,
+    workspace_id: uuid.UUID | None = Query(default=None),
 ) -> list[UserProvider] | list[ProviderCatalogueResponse]:
     if workspace_id is None:
+        response.headers["Cache-Control"] = "public, max-age=86400"
         return await provider_service.catalogue(db)
+    auth = await require_auth(request)
     require_access(auth, str(workspace_id), "view-provider")
     return await provider_service.list_for_workspace(db, workspace_id)
 
@@ -131,5 +136,6 @@ async def list_provider_models(
     if provider is None:
         raise NotFound("provider not found")
     require_access(auth, str(provider.workspace_id), "view-provider")
-    response.headers["Cache-Control"] = "private, max-age=600"
+    response.headers["Cache-Control"] = "public, max-age=600"
+    response.headers["Vary"] = "Authorization"
     return await model_service.list_for_provider(db, provider.provider_key)
