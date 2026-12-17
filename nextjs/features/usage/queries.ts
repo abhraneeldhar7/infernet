@@ -4,9 +4,8 @@ import { cache } from "react";
 import { format, startOfDay, startOfMonth } from "date-fns";
 
 import { getShellData } from "@/features/workspaces/queries";
-import type { CardWithNames, UsageMetric } from "@/lib/api/types";
 import type { UsageLog } from "@/lib/schema";
-import { cardService } from "@/lib/services/card";
+import { cardService, type CardWithNames } from "@/lib/services/card";
 import { providerService } from "@/lib/services/provider";
 import { usageService } from "@/lib/services/usage";
 import {
@@ -15,8 +14,12 @@ import {
   usedTokensForCardWindow,
   type UsageSummary,
 } from "./aggregation";
-import { parseUsageRange, usageRangeDates } from "./range";
-import type { UsageRangeSelection } from "@/lib/api/types";
+import {
+  parseUsageRange,
+  usageRangeDates,
+  type UsageMetric,
+  type UsageRangeSelection,
+} from "./range";
 
 export type DashboardCard = CardWithNames & {
   usage?: { usedTokens: number };

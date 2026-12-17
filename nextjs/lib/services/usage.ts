@@ -1,16 +1,17 @@
 ﻿import "server-only";
 
 import { apiRequest } from "@/lib/api/server";
-import type { UsageFilters } from "@/lib/api/types";
 import { ENDPOINTS } from "@/lib/endpoints";
 import type { UsageLog } from "@/lib/schema";
 
-export type {
-  UsageFilters,
-  UsageRange,
-  UsageRangePreset,
-  UsageRangeSelection,
-} from "@/lib/api/types";
+export type UsageFilters = {
+  workspaceId: string;
+  cardId?: string;
+  providerId?: string;
+  modelId?: string;
+  from?: string;
+  to?: string;
+};
 
 function params(filters: UsageFilters): Record<string, string> {
   return {

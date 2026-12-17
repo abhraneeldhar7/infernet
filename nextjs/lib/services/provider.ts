@@ -1,20 +1,36 @@
 import "server-only";
 
 import { apiRequest } from "@/lib/api/server";
-import type {
-  ConnectProviderInput,
-  ProviderInfo,
-  UpdateProviderInput,
-} from "@/lib/api/types";
 import { ENDPOINTS } from "@/lib/endpoints";
 import type { Model, UserProvider } from "@/lib/schema";
 
-export type {
-  ConnectProviderInput,
-  ProviderCatalogueEntry,
-  ProviderInfo,
-  UpdateProviderInput,
-} from "@/lib/api/types";
+export type ProviderCatalogueEntry = {
+  key: string;
+  label: string;
+  base_url: string;
+  home_url: string;
+  default_model: string | null;
+  models_url: string | null;
+};
+
+export type ProviderInfo = {
+  provider_data: ProviderCatalogueEntry;
+  models_count: {
+    total: number;
+    free: number;
+  };
+};
+
+export type UpdateProviderInput = {
+  name?: string;
+  api_key?: string;
+};
+
+export type ConnectProviderInput = {
+  provider_key: string;
+  api_key: string;
+  name: string;
+};
 
 export const providerService = {
   catalogue: (): Promise<ProviderInfo[]> =>

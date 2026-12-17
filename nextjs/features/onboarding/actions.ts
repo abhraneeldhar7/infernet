@@ -3,17 +3,17 @@
 import { auth } from "@clerk/nextjs/server";
 import { revalidatePath } from "next/cache";
 
-import { actionError, type ActionResult } from "@/lib/action-result";
-import type {
-  CardWithNames,
-  ConnectProviderInput,
-  CreateCardInput,
-  CreateCardResponse,
-} from "@/lib/api/types";
+import type { ActionResult } from "@/lib/action-result";
+import { getErrorMessage } from "@/lib/errors";
 import { CARD_NAME_MAX, CARD_NAME_MIN, USER_NAME_MAX, USER_NAME_MIN } from "@/lib/limits";
 import type { Model, User, UserProvider } from "@/lib/schema";
-import { cardService } from "@/lib/services/card";
-import { providerService } from "@/lib/services/provider";
+import {
+  cardService,
+  type CardWithNames,
+  type CreateCardInput,
+  type CreateCardResponse,
+} from "@/lib/services/card";
+import { providerService, type ConnectProviderInput } from "@/lib/services/provider";
 import { userService } from "@/lib/services/user";
 import { getActiveWorkspace } from "@/features/workspaces/queries";
 
@@ -45,7 +45,7 @@ export async function updateProfileAction(formData: FormData): Promise<ActionRes
     revalidatePath("/welcome");
     return { ok: true, data: updated };
   } catch (caught) {
-    return { ok: false, error: actionError(caught, "Failed to update your profile") };
+    return { ok: false, error: getErrorMessage(caught, "Failed to update your profile") };
   }
 }
 
@@ -62,7 +62,7 @@ export async function connectProviderAction(
     revalidatePath("/welcome");
     return { ok: true, data: provider };
   } catch (caught) {
-    return { ok: false, error: actionError(caught, "Failed to connect provider") };
+    return { ok: false, error: getErrorMessage(caught, "Failed to connect provider") };
   }
 }
 
@@ -75,7 +75,7 @@ export async function disconnectProviderAction(
     revalidatePath("/welcome");
     return { ok: true, data: provider };
   } catch (caught) {
-    return { ok: false, error: actionError(caught, "Failed to disconnect provider") };
+    return { ok: false, error: getErrorMessage(caught, "Failed to disconnect provider") };
   }
 }
 
@@ -87,7 +87,7 @@ export async function loadProviderModelsAction(
     const models = await providerService.models(providerId);
     return { ok: true, data: models };
   } catch (caught) {
-    return { ok: false, error: actionError(caught, "Failed to load models") };
+    return { ok: false, error: getErrorMessage(caught, "Failed to load models") };
   }
 }
 
@@ -113,7 +113,7 @@ export async function createCardAction(
     revalidatePath("/welcome");
     return { ok: true, data: response };
   } catch (caught) {
-    return { ok: false, error: actionError(caught, "Failed to create card") };
+    return { ok: false, error: getErrorMessage(caught, "Failed to create card") };
   }
 }
 
@@ -124,7 +124,7 @@ export async function completeOnboardingAction(): Promise<ActionResult<void>> {
     revalidatePath("/", "layout");
     return { ok: true, data: undefined };
   } catch (caught) {
-    return { ok: false, error: actionError(caught, "Failed to complete onboarding") };
+    return { ok: false, error: getErrorMessage(caught, "Failed to complete onboarding") };
   }
 }
 
@@ -138,6 +138,6 @@ export async function listOnboardingCardsAction(): Promise<ActionResult<CardWith
     const cards = await cardService.list(active.workspace_id);
     return { ok: true, data: cards };
   } catch (caught) {
-    return { ok: false, error: actionError(caught, "Failed to load cards") };
+    return { ok: false, error: getErrorMessage(caught, "Failed to load cards") };
   }
 }

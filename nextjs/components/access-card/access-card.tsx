@@ -2,7 +2,7 @@ import { cn } from "cn";
 import Image from "next/image";
 import { CircularProgress } from "@/components/ui/circular-progress";
 import { formatNumber } from "@/lib/utils";
-import type { CardWithNames } from "@/lib/api/types";
+import type { CardWithNames } from "@/lib/services/card";
 
 export interface AccessCardProps {
   card: CardWithNames;

@@ -9,6 +9,7 @@ import { Field, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { updateProfileAction } from "@/features/onboarding/actions";
 import { onboardingHref } from "@/features/onboarding/steps";
+import { getErrorMessage } from "@/lib/errors";
 import { USER_NAME_MAX, USER_NAME_MIN } from "@/lib/limits";
 import type { User } from "@/lib/schema";
 
@@ -49,7 +50,7 @@ export function UserDetails({ user, redirectUrl }: UserDetailsProps) {
       }
       router.push(onboardingHref("connect-provider", redirectUrl));
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "Failed to update your name");
+      setError(getErrorMessage(caught, "Failed to update your name"));
       setLoading(false);
     }
   };

@@ -1,8 +1,7 @@
 import { startOfDay, startOfMonth } from "date-fns";
 
-import type { UsageRangeSelection } from "@/lib/api/types";
 import type { UsageLog, TokenLimitWindow } from "@/lib/schema";
-import { usageRangeDates } from "./range";
+import { usageRangeDates, type UsageRangeSelection } from "./range";
 
 export type UsageSummary = {
   totalTokens: number;

@@ -1,9 +1,12 @@
 import { format, isValid, parse, startOfMonth, subDays } from "date-fns";
 
-import type {
-  UsageRangePreset,
-  UsageRangeSelection,
-} from "@/lib/api/types";
+export type UsageMetric = "tokens" | "usd";
+
+export type UsageRangePreset = "1h" | "today" | "7d" | "month";
+
+export type UsageRangeSelection =
+  | { kind: "preset"; range: UsageRangePreset }
+  | { kind: "custom"; from: Date; to: Date };
 
 export const DEFAULT_USAGE_RANGE: UsageRangeSelection = {
   kind: "preset",

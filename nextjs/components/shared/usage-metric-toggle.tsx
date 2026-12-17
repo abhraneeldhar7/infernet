@@ -1,7 +1,7 @@
 ﻿"use client";
 
 import { Button } from "@/components/ui/button";
-import type { UsageMetric } from "@/lib/api/types";
+import type { UsageMetric } from "@/features/usage/range";
 
 export type { UsageMetric };
 

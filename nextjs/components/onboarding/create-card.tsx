@@ -10,9 +10,10 @@ import {
   createCardAction,
   loadProviderModelsAction,
 } from "@/features/onboarding/actions";
-import type { ProviderInfo } from "@/lib/api/types";
 import type { Model, TokenLimitWindow, User, UserProvider, Workspace } from "@/lib/schema";
 import { buildPreviewCard, NEW_CARD_DEFAULTS } from "@/lib/card-defaults";
+import { getErrorMessage } from "@/lib/errors";
+import type { ProviderInfo } from "@/lib/services/provider";
 import { copyToClipboard } from "@/lib/utils";
 import AccessCard from "@/components/access-card/access-card";
 import { Field, FieldGroup, FieldLabel } from "../ui/field";
@@ -131,7 +132,7 @@ export default function CreateCard({
       setCopied(false);
       setApiKey(result.data.api_key);
     } catch (caught) {
-      toast.error(caught instanceof Error ? caught.message : "Failed to create card");
+      toast.error(getErrorMessage(caught, "Failed to create card"));
     } finally {
       setCreating(false);
     }
@@ -154,7 +155,7 @@ export default function CreateCard({
       await getToken({ skipCache: true });
       router.push(redirectUrl);
     } catch (caught) {
-      toast.error(caught instanceof Error ? caught.message : "Failed to complete onboarding");
+      toast.error(getErrorMessage(caught, "Failed to complete onboarding"));
     } finally {
       setFinishing(false);
     }

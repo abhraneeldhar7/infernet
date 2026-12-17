@@ -2,9 +2,8 @@ import "server-only";
 
 import { cache } from "react";
 
-import type { ProviderInfo } from "@/lib/api/types";
 import type { UserProvider } from "@/lib/schema";
-import { providerService } from "@/lib/services/provider";
+import { providerService, type ProviderInfo } from "@/lib/services/provider";
 import { getShellData } from "@/features/workspaces/queries";
 
 export const getWorkspaceProviders = cache(async (): Promise<UserProvider[]> => {

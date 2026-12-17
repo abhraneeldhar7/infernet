@@ -7,7 +7,8 @@ import { toast } from "sonner";
 
 import { connectProviderAction, disconnectProviderAction } from "@/features/onboarding/actions";
 import { onboardingHref } from "@/features/onboarding/steps";
-import type { ProviderInfo } from "@/lib/api/types";
+import { getErrorMessage } from "@/lib/errors";
+import type { ProviderInfo } from "@/lib/services/provider";
 import { providerLogos, type ProviderLogoKey } from "@/lib/provider-logos";
 import type { UserProvider } from "@/lib/schema";
 import { cn } from "@/lib/utils";
@@ -86,8 +87,7 @@ export default function ConnectProvider({
       setConnectApiKey("");
       router.refresh();
     } catch (caught) {
-      const message = caught instanceof Error ? caught.message : "Failed to connect provider";
-      setConnectError(message);
+      setConnectError(getErrorMessage(caught, "Failed to connect provider"));
     } finally {
       setConnectLoading(null);
     }
@@ -109,7 +109,7 @@ export default function ConnectProvider({
       setOpenDisconnectConfirmKey(null);
       router.refresh();
     } catch (caught) {
-      toast.error(caught instanceof Error ? caught.message : "Failed to disconnect provider");
+      toast.error(getErrorMessage(caught, "Failed to disconnect provider"));
     } finally {
       setDisconnectLoading(null);
     }

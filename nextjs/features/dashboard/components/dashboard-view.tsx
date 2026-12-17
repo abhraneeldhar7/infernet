@@ -10,12 +10,15 @@ import UsageMetricToggle from "@/components/shared/usage-metric-toggle";
 import UsageRangeSelector from "@/components/shared/usage-range-selector";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
-import type { UsageMetric, UsageRangeSelection } from "@/lib/api/types";
 import type { UsageLog } from "@/lib/schema";
 import { formatNumber } from "@/lib/utils";
 import type { UsageSummary } from "@/features/usage/aggregation";
 import type { DashboardCard } from "@/features/usage/queries";
-import { rangeToQuery } from "@/features/usage/range";
+import {
+    rangeToQuery,
+    type UsageMetric,
+    type UsageRangeSelection,
+} from "@/features/usage/range";
 
 type DashboardViewProps = {
     cards: DashboardCard[];

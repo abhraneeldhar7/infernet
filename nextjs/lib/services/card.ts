@@ -1,21 +1,37 @@
 import "server-only";
 
 import { apiRequest } from "@/lib/api/server";
-import type {
-  CardWithNames,
-  CreateCardInput,
-  CreateCardResponse,
-  UpdateCardInput,
-} from "@/lib/api/types";
 import { ENDPOINTS } from "@/lib/endpoints";
-import type { Card } from "@/lib/schema";
+import type { Card, TokenLimitWindow } from "@/lib/schema";
 
-export type {
-  CardWithNames,
-  CreateCardInput,
-  CreateCardResponse,
-  UpdateCardInput,
-} from "@/lib/api/types";
+export type CardWithNames = Card & {
+  owner_name: string;
+  provider_name: string;
+  model_name: string | null;
+};
+
+export type CreateCardResponse = {
+  card: Card;
+  api_key: string;
+};
+
+export type CreateCardInput = {
+  owner_id: string;
+  provider_id: string;
+  name: string;
+  model_id?: string | null;
+  status?: Card["status"];
+  token_limit?: number | null;
+  token_limit_window?: TokenLimitWindow | null;
+};
+
+export type UpdateCardInput = {
+  name?: string;
+  model_id?: string | null;
+  status?: Card["status"];
+  token_limit?: number | null;
+  token_limit_window?: TokenLimitWindow | null;
+};
 
 export const cardService = {
   list: (workspaceId: string, providerId?: string): Promise<CardWithNames[]> =>

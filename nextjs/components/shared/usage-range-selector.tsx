@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Calendar } from "@/components/ui/calendar";
 import { Label } from "@/components/ui/label";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import type { UsageRangePreset, UsageRangeSelection } from "@/lib/api/types";
+import type { UsageRangePreset, UsageRangeSelection } from "@/features/usage/range";
 
 export const DEFAULT_USAGE_RANGE: UsageRangeSelection = { kind: "preset", range: "today" };
 

@@ -2,13 +2,9 @@ import "server-only";
 
 import { cache } from "react";
 
-import type {
-  CardWithNames,
-  ProviderInfo,
-} from "@/lib/api/types";
 import type { User, UserProvider, Workspace } from "@/lib/schema";
-import { cardService } from "@/lib/services/card";
-import { providerService } from "@/lib/services/provider";
+import { cardService, type CardWithNames } from "@/lib/services/card";
+import { providerService, type ProviderInfo } from "@/lib/services/provider";
 import { userService } from "@/lib/services/user";
 import { workspaceService } from "@/lib/services/workspace";
 

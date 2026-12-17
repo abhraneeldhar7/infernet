@@ -1,10 +1,19 @@
 import "server-only";
 
 import { apiKeyRequest } from "@/lib/api/server";
-import type { GatewayModelsResponse } from "@/lib/api/types";
 import { ENDPOINTS } from "@/lib/endpoints";
 
-export type { GatewayModel, GatewayModelsResponse } from "@/lib/api/types";
+export type GatewayModel = {
+  id: string;
+  object: string;
+  created: number;
+  owned_by: string;
+};
+
+export type GatewayModelsResponse = {
+  object: string;
+  data: GatewayModel[];
+};
 
 export const gatewayService = {
   models: (apiKey: string): Promise<GatewayModelsResponse> =>
