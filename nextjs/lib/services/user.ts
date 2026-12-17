@@ -1,21 +1,11 @@
-import { apiRequest } from "@/lib/api";
+import "server-only";
+
+import { apiRequest } from "@/lib/api/server";
+import type { MeResponse, UpdateUserInput } from "@/lib/api/types";
 import { ENDPOINTS } from "@/lib/endpoints";
-import type { User, WorkspaceMemberRole } from "@/lib/schema";
+import type { User } from "@/lib/schema";
 
-export type Membership = {
-  workspace_id: string;
-  role: WorkspaceMemberRole;
-};
-
-export type MeResponse = {
-  user: User;
-  membership: Membership[];
-};
-
-export type UpdateUserInput = {
-  name?: string;
-  image?: File;
-};
+export type { MeResponse, Membership, UpdateUserInput } from "@/lib/api/types";
 
 export const userService = {
   me: (): Promise<MeResponse> => apiRequest<MeResponse>(ENDPOINTS.user.me()),

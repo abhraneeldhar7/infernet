@@ -1,23 +1,16 @@
-﻿import { apiRequest } from "@/lib/api";
+﻿import "server-only";
+
+import { apiRequest } from "@/lib/api/server";
+import type { UsageFilters } from "@/lib/api/types";
 import { ENDPOINTS } from "@/lib/endpoints";
 import type { UsageLog } from "@/lib/schema";
 
-export type UsageRangePreset = "1h" | "today" | "7d" | "month";
-
-export type UsageRange = UsageRangePreset | "custom";
-
-export type UsageRangeSelection =
-  | { kind: "preset"; range: UsageRangePreset }
-  | { kind: "custom"; from: Date; to: Date };
-
-export type UsageFilters = {
-  workspaceId: string;
-  cardId?: string;
-  providerId?: string;
-  modelId?: string;
-  from?: string;
-  to?: string;
-};
+export type {
+  UsageFilters,
+  UsageRange,
+  UsageRangePreset,
+  UsageRangeSelection,
+} from "@/lib/api/types";
 
 function params(filters: UsageFilters): Record<string, string> {
   return {

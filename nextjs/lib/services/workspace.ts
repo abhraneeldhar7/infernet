@@ -1,15 +1,14 @@
-import { apiRequest } from "@/lib/api";
+import "server-only";
+
+import { apiRequest } from "@/lib/api/server";
+import type {
+  UpdateWorkspaceInput,
+  WorkspaceActiveResponse,
+} from "@/lib/api/types";
 import { ENDPOINTS } from "@/lib/endpoints";
 import type { User, Workspace } from "@/lib/schema";
 
-export type UpdateWorkspaceInput = {
-  name?: string;
-};
-
-export type WorkspaceActiveResponse = {
-  active: Workspace | null;
-  workspaces: Workspace[];
-};
+export type { UpdateWorkspaceInput, WorkspaceActiveResponse } from "@/lib/api/types";
 
 export const workspaceService = {
   list: (): Promise<Workspace[]> =>
