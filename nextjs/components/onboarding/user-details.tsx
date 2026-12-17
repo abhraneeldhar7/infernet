@@ -7,7 +7,8 @@ import { Button } from "@/components/ui/button";
 import { Field, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { USER_NAME_MAX, USER_NAME_MIN } from "@/lib/limits";
-import { userService, type User } from "@/lib/services/user";
+import { userService } from "@/lib/services/user";
+import type { User } from "@/lib/schema";
 
 type UserDetailsProps = {
   user: User;
@@ -15,7 +16,7 @@ type UserDetailsProps = {
 };
 
 export function UserDetails({ user, onComplete }: UserDetailsProps) {
-  const [name, setName] = useState(user.name ?? "");
+  const [name, setName] = useState(user.name);
   const [image, setImage] = useState<File | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
@@ -79,7 +80,7 @@ export function UserDetails({ user, onComplete }: UserDetailsProps) {
           </div>
         </div>
         <p className="fadeInUp text-2xl leading-none truncate" style={{ animationDelay: "100ms" }}>
-          {user.name ?? ""}
+          {user.name}
         </p>
       </div>
 

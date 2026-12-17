@@ -1,21 +1,13 @@
-"use client";
-
 import { cn } from "cn";
 import Image from "next/image";
-import { useEffect, useState } from "react";
 import { CircularProgress } from "@/components/ui/circular-progress";
 import { formatNumber } from "@/lib/utils";
-import type { Card } from "@/lib/services/card";
-import type { Model } from "@/lib/schema";
-import type { Provider } from "@/lib/services/provider";
-import type { User } from "@/lib/services/user";
-import { usageService } from "@/lib/services/usage";
-import { useWorkspaces } from "@/components/providers/workspace-provider";
+import type { Card, Model, User, UserProvider } from "@/lib/schema";
 
 export interface AccessCardProps {
-  user?: User;
-  provider?: Provider | null;
-  model?: Model | null;
+  user: User | null;
+  provider: UserProvider | null;
+  model: Model | null;
   card: Card;
   usage?: {
     usedTokens: number;
@@ -23,26 +15,17 @@ export interface AccessCardProps {
   className?: string;
 }
 
-type AccessCardViewProps = {
-  user: User | null;
-  provider: Provider | null;
-  model: Model | null;
-  card: Card;
-  usage: { usedTokens: number } | undefined;
-  className?: string;
-};
-
-function AccessCardView({
+export default function AccessCard({
   user,
   provider,
   model,
   card,
   usage,
   className,
-}: AccessCardViewProps) {
+}: AccessCardProps) {
   const providerModel = [
-    provider?.name ?? provider?.provider_key ?? "",
-    model?.display_name ?? model?.model_id ?? "",
+    provider ? provider.name : "",
+    model ? model.display_name : "",
   ]
     .filter(Boolean)
     .join(" / ");
@@ -69,7 +52,7 @@ function AccessCardView({
             height={100}
             width={100}
           />
-          <p className="text-[4.4cqw]">{user?.name ?? ""}</p>
+          <p className="text-[4.4cqw]">{user?.name}</p>
         </div>
         <div className="flex-1 w-full pt-[10cqw]">
           <div className="px-1 space-y-3">
@@ -90,95 +73,4 @@ function AccessCardView({
       </div>
     </div>
   );
-}
-
-function ResolvedAccessCard({
-  user,
-  provider,
-  model,
-  card,
-  usage,
-  className,
-}: AccessCardProps) {
-  const { getUserById, getUserProviderById, getModelById } = useWorkspaces();
-  const [resolved, setResolved] = useState({
-    user: user ?? null,
-    provider: provider ?? null,
-    model: model ?? null,
-    usage,
-  });
-
-  useEffect(() => {
-    let cancelled = false;
-
-    const load = async () => {
-      try {
-        let nextProvider = provider;
-        if (provider === undefined && card.provider_id) {
-          nextProvider = await getUserProviderById(card.provider_id);
-        }
-
-        let nextModel = model;
-        if (model === undefined && card.model_id && nextProvider) {
-          nextModel = await getModelById(nextProvider.provider_key, card.model_id);
-        }
-
-        let nextUser = user;
-        if (user === undefined) {
-          nextUser = await getUserById(card.owner_id);
-        }
-
-        let nextUsage = usage;
-        if (usage === undefined && card.token_limit !== null && card.card_id) {
-          const summary = await usageService.summary({
-            workspaceId: card.workspace_id,
-            cardId: card.card_id,
-            range: card.token_limit_window ?? "day",
-          });
-          nextUsage = { usedTokens: summary.total_tokens };
-        }
-
-        if (cancelled) return;
-        setResolved({
-          user: nextUser ?? null,
-          provider: nextProvider ?? null,
-          model: nextModel ?? null,
-          usage: nextUsage,
-        });
-      } catch {
-        return;
-      }
-    };
-
-    void load();
-    return () => {
-      cancelled = true;
-    };
-  }, [card, user, provider, model, usage, getUserById, getUserProviderById, getModelById]);
-
-  return <AccessCardView {...resolved} card={card} className={className} />;
-}
-
-export default function AccessCard(props: AccessCardProps) {
-  const { user, provider, model, usage, card } = props;
-  const needsUser = user === undefined;
-  const needsProvider = provider === undefined && Boolean(card.provider_id);
-  const needsModel = model === undefined && Boolean(card.model_id);
-  const needsUsage =
-    usage === undefined && card.token_limit !== null && Boolean(card.card_id);
-
-  if (!needsUser && !needsProvider && !needsModel && !needsUsage) {
-    return (
-      <AccessCardView
-        user={user ?? null}
-        provider={provider ?? null}
-        model={model ?? null}
-        card={card}
-        usage={usage}
-        className={props.className}
-      />
-    );
-  }
-
-  return <ResolvedAccessCard {...props} />;
 }

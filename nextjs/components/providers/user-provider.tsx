@@ -3,7 +3,8 @@
 import { useClerk } from "@clerk/nextjs";
 import { createContext, useContext, useEffect, useState } from "react";
 
-import { userService, type UpdateUserInput, type User, type Membership } from "@/lib/services/user";
+import { userService, type UpdateUserInput, type Membership } from "@/lib/services/user";
+import type { User } from "@/lib/schema";
 
 type UserContextValue = {
   user: User | null;

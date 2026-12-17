@@ -1,24 +1,6 @@
 import { apiRequest } from "@/lib/api";
 import { ENDPOINTS } from "@/lib/endpoints";
-
-export type CardStatus = "active" | "paused";
-
-export type TokenLimitWindow = "day" | "month";
-
-export type Card = {
-  card_id: string;
-  workspace_id: string;
-  owner_id: string;
-  provider_id: string;
-  name: string;
-  model_id: string | null;
-  status: CardStatus;
-  key_hash: string;
-  token_limit: number | null;
-  token_limit_window: TokenLimitWindow | null;
-  created_at: string;
-  updated_at: string;
-};
+import type { Card, CardStatus, TokenLimitWindow } from "@/lib/schema";
 
 export type CreateCardResponse = {
   card: Card;

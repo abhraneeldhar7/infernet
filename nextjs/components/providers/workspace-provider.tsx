@@ -1,31 +1,31 @@
 "use client";
 
-import { createContext, useContext, useEffect, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 
-import { cardService, type Card } from "@/lib/services/card";
-import type { Model } from "@/lib/schema";
+import type { Card, Model, User, UserProvider, Workspace } from "@/lib/schema";
+import { cardService } from "@/lib/services/card";
 import { modelService } from "@/lib/services/model";
-import { providerService, type Provider } from "@/lib/services/provider";
-import { usageService, type UsageLog, type UsageRange } from "@/lib/services/usage";
-import { userService, type User } from "@/lib/services/user";
-import { workspaceService, type Workspace } from "@/lib/services/workspace";
+import { providerService } from "@/lib/services/provider";
+import { usageService, type UsageRange } from "@/lib/services/usage";
+import { userService } from "@/lib/services/user";
+import { workspaceService } from "@/lib/services/workspace";
 
 const WORKSPACE_STORAGE_KEY = "infernet.last_accessed_workspace_id";
 
 const CACHE_TTL = {
   user: 10 * 60 * 1000,
   provider: 10 * 60 * 1000,
-  usage: 10 * 60 * 1000,
+  card: 10 * 60 * 1000,
+  usage: 60 * 1000,
 };
 
-type CachedUser = {
+type CacheEntry<T> = {
   fetchedAt: number;
-  user: User;
+  value: T;
 };
 
-type CachedProvider = {
-  fetchedAt: number;
-  provider: Provider;
+export type CardUsage = {
+  usedTokens: number;
 };
 
 function readWorkspaceId(): string | null {
@@ -42,251 +42,231 @@ function writeWorkspaceId(workspaceId: string): void {
   window.localStorage.setItem(WORKSPACE_STORAGE_KEY, workspaceId);
 }
 
+function isFresh<T>(entry: CacheEntry<T> | undefined, ttl: number): entry is CacheEntry<T> {
+  return entry !== undefined && Date.now() - entry.fetchedAt < ttl;
+}
+
 type WorkspaceContextValue = {
   activeWorkspace: Workspace | null;
-  workspaces: Workspace[];
+  availableWorkspaces: Workspace[];
   loading: boolean;
   setActiveWorkspace: (workspace: Workspace) => void;
-  cards: Card[];
-  userProviders: CachedProvider[] | null;
-  usageRange: UsageRange;
-  setUsageRange: (range: UsageRange) => void;
-  usageLogs: UsageLog[];
   getUserById: (userId: string) => Promise<User>;
-  getUserProviderById: (providerId: string) => Promise<Provider>;
+  getUserProviders: (workspaceId: string) => Promise<UserProvider[]>;
+  getUserProviderById: (providerId: string) => Promise<UserProvider>;
+  getCards: (workspaceId: string) => Promise<Card[]>;
   getModelById: (providerKey: string, modelId: string) => Promise<Model>;
+  getCardUsage: (workspaceId: string, cardId: string, range: UsageRange) => Promise<CardUsage>;
   upsertUser: (user: User) => void;
   removeUser: (userId: string) => void;
-  upsertUserProvider: (provider: Provider) => void;
+  upsertUserProvider: (provider: UserProvider) => void;
   removeUserProvider: (providerId: string) => void;
+  upsertCard: (card: Card) => void;
+  removeCard: (cardId: string) => void;
   upsertModel: (model: Model) => void;
-  removeModel: (providerKey: string, modelId: string) => void;
+  upsertCardUsage: (workspaceId: string, cardId: string, range: UsageRange, usage: CardUsage) => void;
 };
 
 const WorkspaceContext = createContext<WorkspaceContextValue | null>(null);
 
+function modelCacheKey(providerKey: string, modelId: string) {
+  return `${providerKey}:${modelId}`;
+}
+
 export function WorkspaceProvider({ children }: { children: React.ReactNode }) {
   const [activeWorkspace, setActiveWorkspaceState] = useState<Workspace | null>(null);
-  const [workspaces, setWorkspaces] = useState<Workspace[]>([]);
+  const [availableWorkspaces, setAvailableWorkspaces] = useState<Workspace[]>([]);
   const [loading, setLoading] = useState(true);
-  const [cards, setCards] = useState<Card[]>([]);
-  const [workspaceMembers, setWorkspaceMembers] = useState<CachedUser[] | null>(null);
-  const [userProviders, setUserProviders] = useState<CachedProvider[] | null>(null);
-  const [modelsCache, setModelsCache] = useState<Model[]>([]);
-  const [usageRange, setUsageRange] = useState<UsageRange>("day");
-  const [usageLogs, setUsageLogs] = useState<UsageLog[]>([]);
 
-  const init = async () => {
-    if (!loading) {
-      return;
-    }
-    try {
-      const result = await workspaceService.active(readWorkspaceId());
-      setWorkspaces(result.workspaces);
-      setActiveWorkspaceState(result.active);
-      if (result.active) {
-        writeWorkspaceId(result.active.workspace_id);
-      }
-    } catch {
-      // keep the current workspace when the load fails
-    } finally {
-      setLoading(false);
-    }
-  };
+  const usersCache = useRef(new Map<string, CacheEntry<User>>());
+  const providersCache = useRef(new Map<string, CacheEntry<UserProvider>>());
+  const providerListsCache = useRef(new Map<string, CacheEntry<UserProvider[]>>());
+  const cardsCache = useRef(new Map<string, CacheEntry<Card>>());
+  const cardListsCache = useRef(new Map<string, CacheEntry<Card[]>>());
+  const modelsCache = useRef(new Map<string, Model>());
+  const usageCache = useRef(new Map<string, CacheEntry<CardUsage>>());
 
   useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- init runs once on mount
+    let cancelled = false;
+
+    const init = async () => {
+      try {
+        const result = await workspaceService.active(readWorkspaceId());
+        if (cancelled) return;
+        setAvailableWorkspaces(result.workspaces);
+        setActiveWorkspaceState(result.active);
+        if (result.active) {
+          writeWorkspaceId(result.active.workspace_id);
+        }
+      } catch {
+        // keep the current workspace when the load fails
+      } finally {
+        if (!cancelled) {
+          setLoading(false);
+        }
+      }
+    };
+
     void init();
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- run once on mount
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
-  const workspaceId = activeWorkspace?.workspace_id ?? null;
-
-  useEffect(() => {
-    let cancelled = false;
-
-    const load = async () => {
-      if (!workspaceId) {
-        setCards([]);
-        setWorkspaceMembers(null);
-        setUserProviders(null);
-        setModelsCache([]);
-        return;
-      }
-      try {
-        const [cardsResult, providersResult] = await Promise.all([
-          cardService.list(workspaceId),
-          providerService.list(workspaceId),
-        ]);
-        if (cancelled) return;
-        const fetchedAt = Date.now();
-        setCards(cardsResult);
-        setUserProviders(providersResult.map((provider) => ({ fetchedAt, provider })));
-      } catch {
-        if (cancelled) return;
-        setCards([]);
-        setUserProviders(null);
-      }
-    };
-
-    void load();
-    return () => {
-      cancelled = true;
-    };
-  }, [workspaceId]);
-
-  useEffect(() => {
-    let cancelled = false;
-
-    const load = async () => {
-      if (!workspaceId) {
-        setUsageLogs([]);
-        return;
-      }
-      try {
-        const logs = await usageService.logs({ workspaceId, range: usageRange, limit: 200 });
-        if (cancelled) return;
-        setUsageLogs(logs);
-      } catch {
-        if (cancelled) return;
-        setUsageLogs([]);
-      }
-    };
-
-    void load();
-    return () => {
-      cancelled = true;
-    };
-  }, [workspaceId, usageRange]);
-
-  const setActiveWorkspace = (workspace: Workspace) => {
+  const setActiveWorkspace = useCallback((workspace: Workspace) => {
     setActiveWorkspaceState(workspace);
     writeWorkspaceId(workspace.workspace_id);
-  };
+  }, []);
 
-  const upsertUser = (user: User) => {
-    const entry = { fetchedAt: Date.now(), user };
-    setWorkspaceMembers((current) => {
-      const list = current ?? [];
-      return list.some((item) => item.user.user_id === user.user_id)
-        ? list.map((item) => (item.user.user_id === user.user_id ? entry : item))
-        : [...list, entry];
-    });
-  };
+  const upsertUser = useCallback((user: User) => {
+    usersCache.current.set(user.user_id, { fetchedAt: Date.now(), value: user });
+  }, []);
 
-  const removeUser = (userId: string) => {
-    setWorkspaceMembers((current) =>
-      current ? current.filter((item) => item.user.user_id !== userId) : current,
-    );
-  };
+  const removeUser = useCallback((userId: string) => {
+    usersCache.current.delete(userId);
+  }, []);
 
-  const upsertUserProvider = (provider: Provider) => {
-    const entry = { fetchedAt: Date.now(), provider };
-    setUserProviders((current) => {
-      const list = current ?? [];
-      return list.some((item) => item.provider.provider_id === provider.provider_id)
-        ? list.map((item) =>
-            item.provider.provider_id === provider.provider_id ? entry : item,
-          )
-        : [...list, entry];
-    });
-  };
+  const upsertUserProvider = useCallback((provider: UserProvider) => {
+    providersCache.current.set(provider.provider_id, { fetchedAt: Date.now(), value: provider });
+    providerListsCache.current.clear();
+  }, []);
 
-  const removeUserProvider = (providerId: string) => {
-    setUserProviders((current) =>
-      current
-        ? current.filter((item) => item.provider.provider_id !== providerId)
-        : current,
-    );
-  };
+  const removeUserProvider = useCallback((providerId: string) => {
+    providersCache.current.delete(providerId);
+    providerListsCache.current.clear();
+  }, []);
 
-  const upsertModel = (model: Model) => {
-    setModelsCache((current) =>
-      current.some(
-        (item) =>
-          item.provider_key === model.provider_key && item.model_id === model.model_id,
-      )
-        ? current.map((item) =>
-            item.provider_key === model.provider_key && item.model_id === model.model_id
-              ? model
-              : item,
-          )
-        : [...current, model],
-    );
-  };
+  const upsertCard = useCallback((card: Card) => {
+    cardsCache.current.set(card.card_id, { fetchedAt: Date.now(), value: card });
+    cardListsCache.current.clear();
+  }, []);
 
-  const removeModel = (providerKey: string, modelId: string) => {
-    setModelsCache((current) =>
-      current.filter(
-        (item) => !(item.provider_key === providerKey && item.model_id === modelId),
-      ),
-    );
-  };
+  const removeCard = useCallback((cardId: string) => {
+    cardsCache.current.delete(cardId);
+    cardListsCache.current.clear();
+  }, []);
 
-  const getUserById = async (userId: string): Promise<User> => {
-    const cached = workspaceMembers?.find((entry) => entry.user.user_id === userId);
-    if (cached && Date.now() - cached.fetchedAt < CACHE_TTL.user) {
-      return cached.user;
-    }
-    const user = await userService.getById(userId);
-    upsertUser(user);
-    return user;
-  };
+  const upsertModel = useCallback((model: Model) => {
+    modelsCache.current.set(modelCacheKey(model.provider_key, model.model_id), model);
+  }, []);
 
-  const getUserProviderById = async (providerId: string): Promise<Provider> => {
-    if (userProviders === null && workspaceId) {
+  const upsertCardUsage = useCallback(
+    (workspaceId: string, cardId: string, range: UsageRange, usage: CardUsage) => {
+      const key = `${workspaceId}:${cardId}:${range}`;
+      usageCache.current.set(key, { fetchedAt: Date.now(), value: usage });
+    },
+    [],
+  );
+
+  const getUserById = useCallback(
+    async (userId: string): Promise<User> => {
+      const cached = usersCache.current.get(userId);
+      if (isFresh(cached, CACHE_TTL.user)) {
+        return cached.value;
+      }
+      const user = await userService.getById(userId);
+      upsertUser(user);
+      return user;
+    },
+    [upsertUser],
+  );
+
+  const getUserProviders = useCallback(
+    async (workspaceId: string): Promise<UserProvider[]> => {
+      const cached = providerListsCache.current.get(workspaceId);
+      if (isFresh(cached, CACHE_TTL.provider)) {
+        return cached.value;
+      }
       const providers = await providerService.list(workspaceId);
       const fetchedAt = Date.now();
-      setUserProviders(providers.map((provider) => ({ fetchedAt, provider })));
-      const match = providers.find((provider) => provider.provider_id === providerId);
-      if (match) {
-        return match;
+      for (const provider of providers) {
+        providersCache.current.set(provider.provider_id, { fetchedAt, value: provider });
       }
-    }
-    const cached = userProviders?.find(
-      (entry) => entry.provider.provider_id === providerId,
-    );
-    if (cached && Date.now() - cached.fetchedAt < CACHE_TTL.provider) {
-      return cached.provider;
-    }
-    const provider = await providerService.get(providerId);
-    upsertUserProvider(provider);
-    return provider;
-  };
+      providerListsCache.current.set(workspaceId, { fetchedAt, value: providers });
+      return providers;
+    },
+    [],
+  );
 
-  const getModelById = async (providerKey: string, modelId: string): Promise<Model> => {
-    const cached = modelsCache.find(
-      (model) => model.provider_key === providerKey && model.model_id === modelId,
-    );
-    if (cached) {
-      return cached;
-    }
-    const model = await modelService.get(providerKey, modelId);
-    upsertModel(model);
-    return model;
-  };
+  const getUserProviderById = useCallback(
+    async (providerId: string): Promise<UserProvider> => {
+      const cached = providersCache.current.get(providerId);
+      if (isFresh(cached, CACHE_TTL.provider)) {
+        return cached.value;
+      }
+      const provider = await providerService.get(providerId);
+      upsertUserProvider(provider);
+      return provider;
+    },
+    [upsertUserProvider],
+  );
+
+  const getCards = useCallback(
+    async (workspaceId: string): Promise<Card[]> => {
+      const cached = cardListsCache.current.get(workspaceId);
+      if (isFresh(cached, CACHE_TTL.card)) {
+        return cached.value;
+      }
+      const cards = await cardService.list(workspaceId);
+      const fetchedAt = Date.now();
+      for (const card of cards) {
+        cardsCache.current.set(card.card_id, { fetchedAt, value: card });
+      }
+      cardListsCache.current.set(workspaceId, { fetchedAt, value: cards });
+      return cards;
+    },
+    [],
+  );
+
+  const getModelById = useCallback(
+    async (providerKey: string, modelId: string): Promise<Model> => {
+      const cached = modelsCache.current.get(modelCacheKey(providerKey, modelId));
+      if (cached) {
+        return cached;
+      }
+      const model = await modelService.get(providerKey, modelId);
+      upsertModel(model);
+      return model;
+    },
+    [upsertModel],
+  );
+
+  const getCardUsage = useCallback(
+    async (workspaceId: string, cardId: string, range: UsageRange): Promise<CardUsage> => {
+      const key = `${workspaceId}:${cardId}:${range}`;
+      const cached = usageCache.current.get(key);
+      if (isFresh(cached, CACHE_TTL.usage)) {
+        return cached.value;
+      }
+      const summary = await usageService.summary({ workspaceId, cardId, range });
+      const usage = { usedTokens: summary.total_tokens };
+      upsertCardUsage(workspaceId, cardId, range, usage);
+      return usage;
+    },
+    [upsertCardUsage],
+  );
 
   return (
     <WorkspaceContext.Provider
       value={{
         activeWorkspace,
-        workspaces,
+        availableWorkspaces,
         loading,
         setActiveWorkspace,
-        cards,
-        userProviders,
-        usageRange,
-        setUsageRange,
-        usageLogs,
         getUserById,
+        getUserProviders,
         getUserProviderById,
+        getCards,
         getModelById,
+        getCardUsage,
         upsertUser,
         removeUser,
         upsertUserProvider,
         removeUserProvider,
+        upsertCard,
+        removeCard,
         upsertModel,
-        removeModel,
+        upsertCardUsage,
       }}
     >
       {children}

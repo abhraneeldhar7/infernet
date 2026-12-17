@@ -3,11 +3,9 @@
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 
-import { cardService, type TokenLimitWindow } from "@/lib/services/card";
-import type { Model } from "@/lib/schema";
-import { providerService, type Provider, type ProviderInfo } from "@/lib/services/provider";
-import type { User } from "@/lib/services/user";
-import type { Workspace } from "@/lib/services/workspace";
+import { cardService } from "@/lib/services/card";
+import type { Model, TokenLimitWindow, User, UserProvider, Workspace } from "@/lib/schema";
+import { providerService, type ProviderInfo } from "@/lib/services/provider";
 import { buildPreviewCard, NEW_CARD_DEFAULTS } from "@/lib/card-defaults";
 import { copyToClipboard } from "@/lib/utils";
 import AccessCard from "@/components/access-card/access-card";
@@ -24,7 +22,7 @@ import { CheckIcon, CopyIcon, KeySquareIcon } from "lucide-react";
 type CreateCardProps = {
   workspace: Workspace;
   user: User;
-  userProviders: Provider[];
+  userProviders: UserProvider[];
   providersCatalog: ProviderInfo[];
   onComplete: () => void | Promise<void>;
 };
@@ -156,11 +154,11 @@ export default function CreateCard({
 
   const providerItems = userProviders.map((provider) => ({
     value: provider.provider_id,
-    label: provider.name ?? provider.provider_key,
+    label: provider.name,
   }));
   const modelItems = models.map((model) => ({
     value: model.model_id,
-    label: model.display_name ?? model.model_id,
+    label: model.display_name,
   }));
   const windowItems = [
     { value: "day", label: "Day" },

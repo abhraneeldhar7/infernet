@@ -6,7 +6,7 @@ export type WorkspaceMemberRole = "owner" | "admin" | "member";
 export interface User {
   user_id: string;
   email: string;
-  name: string | null;
+  name: string;
   avatar_url: string | null;
   created_at: string; // ISO datetime
 }
@@ -30,7 +30,7 @@ export interface UserProvider {
   workspace_id: string; // UUID
   owner_id: string;
   provider_key: string;
-  name: string | null;
+  name: string;
   encrypted_key: string | null;
   created_at: string; // ISO datetime
   updated_at: string; // ISO datetime
@@ -39,7 +39,7 @@ export interface UserProvider {
 export interface Model {
   provider_key: string;
   model_id: string;
-  display_name: string | null;
+  display_name: string;
   model_type: string;
   context_window: number | null;
   max_output_tokens: number | null;

@@ -7,9 +7,10 @@ import { toast } from "sonner";
 
 import { UserDetails } from "@/components/onboarding/user-details";
 import CreateCard from "@/components/onboarding/create-card";
-import { userService, type User } from "@/lib/services/user";
-import { providerService, type Provider, type ProviderInfo } from "@/lib/services/provider";
-import { workspaceService, type Workspace } from "@/lib/services/workspace";
+import { userService } from "@/lib/services/user";
+import { providerService, type ProviderInfo } from "@/lib/services/provider";
+import { workspaceService } from "@/lib/services/workspace";
+import type { User, UserProvider, Workspace } from "@/lib/schema";
 import { normalizeRedirect } from "@/lib/redirect";
 import { SSOVisuals } from "./SSO-visuals";
 import { AppLogo } from "../appLogo";
@@ -50,7 +51,7 @@ export function WelcomeScreen() {
   const [screen, setScreen] = useState<Screen>("sso-visual");
   const [user, setUser] = useState<User | null>(null);
   const [providersCatalog, setProvidersCatalog] = useState<ProviderInfo[] | null>(null);
-  const [userProviders, setUserProviders] = useState<Provider[]>([]);
+  const [userProviders, setUserProviders] = useState<UserProvider[]>([]);
   const [workspace, setWorkspace] = useState<Workspace | null>(null);
 
   async function finishOnboarding() {

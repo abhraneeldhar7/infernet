@@ -1,14 +1,6 @@
 import { apiRequest } from "@/lib/api";
 import { ENDPOINTS } from "@/lib/endpoints";
-import type { WorkspaceMemberRole } from "@/lib/services/workspace";
-
-export type User = {
-  user_id: string;
-  email: string;
-  name: string | null;
-  avatar_url: string | null;
-  created_at: string;
-};
+import type { User, WorkspaceMemberRole } from "@/lib/schema";
 
 export type Membership = {
   workspace_id: string;

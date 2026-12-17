@@ -1,7 +1,4 @@
-import type { Card, TokenLimitWindow } from "@/lib/services/card";
-import type { Provider } from "@/lib/services/provider";
-import type { User } from "@/lib/services/user";
-import type { Workspace } from "@/lib/services/workspace";
+import type { Card, TokenLimitWindow, User, UserProvider, Workspace } from "@/lib/schema";
 
 export const NEW_CARD_DEFAULTS = {
   name: "Card Name",
@@ -21,7 +18,7 @@ export function buildPreviewCard({
 }: {
   workspace: Workspace;
   user: User;
-  provider: Provider | null;
+  provider: UserProvider | null;
   name: string;
   modelId: string | null;
   tokenLimit: number | null;

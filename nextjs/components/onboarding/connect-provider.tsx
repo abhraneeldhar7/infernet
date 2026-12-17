@@ -3,7 +3,8 @@ import { useState } from "react";
 import { toast } from "sonner";
 
 import { providerLogos, type ProviderLogoKey } from "@/lib/provider-logos";
-import { providerService, type Provider, type ProviderInfo } from "@/lib/services/provider";
+import { providerService, type ProviderInfo } from "@/lib/services/provider";
+import type { UserProvider } from "@/lib/schema";
 import { cn } from "@/lib/utils";
 import { Button } from "../ui/button";
 import {
@@ -22,8 +23,8 @@ import Link from "next/link";
 type ConnectProviderProps = {
   providers: ProviderInfo[];
   workspaceId: string;
-  userProviders: Provider[];
-  onUserProvidersChange: (providers: Provider[]) => void;
+  userProviders: UserProvider[];
+  onUserProvidersChange: (providers: UserProvider[]) => void;
   onDone: () => void;
 };
 
@@ -56,7 +57,7 @@ export default function ConnectProvider({
 
   const [connectError, setConnectError] = useState<string | null>(null);
 
-  const upsertProvider = (list: Provider[], updated: Provider) =>
+  const upsertProvider = (list: UserProvider[], updated: UserProvider) =>
     list.some((p) => p.provider_id === updated.provider_id)
       ? list.map((p) => (p.provider_id === updated.provider_id ? updated : p))
       : [...list, updated];

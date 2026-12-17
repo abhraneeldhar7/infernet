@@ -1,15 +1,6 @@
 import { apiRequest } from "@/lib/api";
 import { ENDPOINTS } from "@/lib/endpoints";
-import type { User } from "@/lib/services/user";
-
-export type WorkspaceMemberRole = "owner" | "admin" | "member";
-
-export type Workspace = {
-  workspace_id: string;
-  name: string;
-  created_at: string;
-  updated_at: string;
-};
+import type { User, Workspace } from "@/lib/schema";
 
 export type UpdateWorkspaceInput = {
   name?: string;
