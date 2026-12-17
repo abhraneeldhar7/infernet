@@ -3,7 +3,7 @@ import { Suspense } from "react";
 import ScreenShell from "@/components/layout/screen-shell";
 import RibbonFallback from "@/components/tabs/ribbon-fallback";
 import WorkspaceRibbon from "@/components/tabs/workspace-ribbon";
-import type { ScreenTab } from "@/hooks/use-active-tab";
+import type { ScreenTab } from "@/components/tabs/screen-tabs";
 
 const WORKSPACE_TABS: ScreenTab[] = [
     { label: "Overview", href: "/dashboard" },

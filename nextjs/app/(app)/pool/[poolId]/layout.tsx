@@ -3,7 +3,7 @@ import { Suspense } from "react";
 import ScreenShell from "@/components/layout/screen-shell";
 import PoolRibbon from "@/components/tabs/pool-ribbon";
 import RibbonFallback from "@/components/tabs/ribbon-fallback";
-import type { ScreenTab } from "@/hooks/use-active-tab";
+import type { ScreenTab } from "@/components/tabs/screen-tabs";
 
 export const instant = false;
 

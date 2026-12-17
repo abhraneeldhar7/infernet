@@ -1,5 +1,4 @@
-import ScreenTabs from "@/components/tabs/screen-tabs";
-import type { ScreenTab } from "@/hooks/use-active-tab";
+import ScreenTabs, { type ScreenTab } from "@/components/tabs/screen-tabs";
 
 type ScreenShellProps = {
     ribbon: React.ReactNode;
