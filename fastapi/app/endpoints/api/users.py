@@ -1,6 +1,6 @@
 import io
 
-from fastapi import APIRouter, File, Form, HTTPException, UploadFile, status
+from fastapi import APIRouter, File, Form, HTTPException, Response, UploadFile, status
 from PIL import Image
 from pydantic import BaseModel
 
@@ -40,7 +40,7 @@ async def read_me(auth: Auth, db: Session) -> MeResponse:
 
 @router.get("/{user_id}")
 # get a single user that shares at least one workspace with the caller
-async def read_user(user_id: str, auth: Auth, db: Session) -> User:
+async def read_user(user_id: str, auth: Auth, db: Session, response: Response) -> User:
     user = await user_service.get(db, user_id)
     if user is None:
         raise NotFound("user not found")
@@ -49,6 +49,8 @@ async def read_user(user_id: str, auth: Auth, db: Session) -> User:
         workspace_ids = set(auth.workspace_ids())
         if not any(str(member.workspace_id) in workspace_ids for member in memberships):
             raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="user not accessible")
+    response.headers["Cache-Control"] = "public, max-age=60"
+    response.headers["Vary"] = "Authorization"
     return user
 
 

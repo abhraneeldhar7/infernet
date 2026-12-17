@@ -12,26 +12,28 @@ import {
   ChartTooltipContent,
   type ChartConfig,
 } from "@/components/ui/chart"
-import type { UsagePoint } from "@/lib/services/usage"
-import type { UsageRangeSelection } from "@/lib/usage-range"
+import type { UsageLog } from "@/lib/schema"
+import type { UsageRangeSelection } from "@/lib/services/usage"
 import type { UsageMetric } from "@/components/shared/usage-metric-toggle"
 
 type UsageChartProps = {
-  data: UsagePoint[]
+  logs: UsageLog[]
   metric: UsageMetric
   range: UsageRangeSelection
 }
 
-export function UsageChart({ data, metric, range }: UsageChartProps) {
+export function UsageChart({ logs, metric, range }: UsageChartProps) {
   const useTime =
     range.kind === "preset"
       ? range.range === "1h" || range.range === "today"
       : differenceInHours(range.to, range.from) <= 48
 
-  const chartData = data.map((point) => ({
-    date: point.bucket,
-    value: metric === "tokens" ? point.total_tokens : Number(point.cost_usd),
-  }))
+  const chartData = [...logs]
+    .sort((a, b) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime())
+    .map((log) => ({
+      date: log.created_at,
+      value: metric === "tokens" ? log.total_tokens : log.cost_usd,
+    }))
 
   const chartConfig = {
     value: {

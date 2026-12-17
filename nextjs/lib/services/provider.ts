@@ -53,5 +53,5 @@ export const providerService = {
     apiRequest<void>(ENDPOINTS.provider.get(providerId), "DELETE"),
 
   models: (providerId: string): Promise<Model[]> =>
-    apiRequest<Model[]>(ENDPOINTS.provider.models(providerId), "GET", undefined, "default"),
+    apiRequest<Model[]>(ENDPOINTS.provider.models(providerId)),
 };
