@@ -2,7 +2,7 @@
 
 import { useClerk } from "@clerk/nextjs";
 import { useRouter } from "next/navigation";
-import { createContext, useContext, useEffect, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 
 import { userService, type UpdateUserInput, type Membership } from "@/lib/services/user";
 import type { User } from "@/lib/schema";
@@ -23,41 +23,52 @@ export function UserProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [membership, setMembership] = useState<Membership[]>([]);
   const [loading, setLoading] = useState(true);
+  const initRef = useRef(false);
 
-  const init = async () => {
-    if (!loading) {
+  const init = useCallback(async () => {
+    if (!loading || initRef.current) {
       return;
     }
+    initRef.current = true;
     try {
       const result = await userService.me();
       setUser(result.user);
       setMembership(result.membership);
     } catch {
+      initRef.current = false;
       // keep the current user when the load fails
     } finally {
       setLoading(false);
     }
-  };
+  }, [loading]);
 
   useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- init runs once on mount
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- runs once on mount
     void init();
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- run once on mount
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- runs once on mount
   }, []);
 
-  const logout = async () => {
+  const logout = useCallback(async () => {
     await signOut();
     router.push("/login");
-  };
+  }, [signOut, router]);
 
-  const updateUser = async (input: UpdateUserInput) => {
+  const updateUser = useCallback(async (input: UpdateUserInput) => {
     const updated = await userService.update(input);
     setUser(updated);
     return updated;
-  };
+  }, []);
+
+  const value = useMemo(() => ({
+    user,
+    membership,
+    loading,
+    logout,
+    updateUser,
+  }), [user, membership, loading, logout, updateUser]);
 
   return (
-    <UserContext.Provider value={{ user, membership, loading, logout, updateUser }}>
+    <UserContext.Provider value={value}>
       {children}
     </UserContext.Provider>
   );

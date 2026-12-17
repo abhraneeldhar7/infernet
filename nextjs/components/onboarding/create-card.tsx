@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 
 import { cardService } from "@/lib/services/card";
@@ -55,32 +55,34 @@ export default function CreateCard({
   const [apiKey, setApiKey] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
   const [finishing, setFinishing] = useState(false);
+  const modelsRequestRef = useRef<{ providerId: string; seq: number } | null>(null);
+  const modelsSeqRef = useRef(0);
+
+  const loadModels = useCallback(async () => {
+    if (!providerId) return;
+    if (modelsRequestRef.current?.providerId === providerId) return;
+    const seq = ++modelsSeqRef.current;
+    modelsRequestRef.current = { providerId, seq };
+    setModelsLoading(true);
+    try {
+      const list = await providerService.models(providerId);
+      if (modelsSeqRef.current !== seq) return;
+      setModels(list);
+    } catch {
+      if (modelsSeqRef.current === seq) setModels([]);
+    } finally {
+      if (modelsSeqRef.current === seq) {
+        modelsRequestRef.current = null;
+        setModelsLoading(false);
+      }
+    }
+  }, [providerId]);
 
   useEffect(() => {
     if (!providerId) return;
-    let cancelled = false;
-
-    const load = async () => {
-      try {
-        const result = await providerService.models(providerId);
-        if (!cancelled) {
-          setModels(result);
-        }
-      } catch {
-        if (!cancelled) {
-          setModels([]);
-        }
-      } finally {
-        if (!cancelled) {
-          setModelsLoading(false);
-        }
-      }
-    };
-
-    void load();
-    return () => {
-      cancelled = true;
-    };
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- loads models when provider changes
+    void loadModels();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- rerun on provider change only
   }, [providerId]);
 
   const handleProviderChange = (nextProviderId: string | null) => {
@@ -148,6 +150,7 @@ export default function CreateCard({
     provider: selectedProvider,
     name: cardName,
     modelId,
+    modelName: selectedModel?.display_name ?? null,
     tokenLimit,
     tokenWindow,
   });
@@ -179,9 +182,6 @@ export default function CreateCard({
 
       <div className="fadeInUp w-full" style={{ animationDelay: "100ms" }}>
         <AccessCard
-          user={user}
-          provider={selectedProvider}
-          model={selectedModel}
           card={previewCard}
           usage={{ usedTokens: 0 }}
         />

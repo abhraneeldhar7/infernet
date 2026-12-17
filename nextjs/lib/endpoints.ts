@@ -50,12 +50,13 @@ export const ENDPOINTS = {
     models: (providerId: string) => build("/api/providers/:providerId/models", { providerId }),
   },
   card: {
-    list: (workspaceId: string) => build("/api/cards", { workspace_id: workspaceId }),
+    list: (workspaceId: string, providerId?: string) =>
+      build("/api/cards", { workspace_id: workspaceId, provider_id: providerId }),
     create: (workspaceId: string) => build("/api/cards", { workspace_id: workspaceId }),
     get: (cardId: string) => build("/api/cards/:cardId", { cardId }),
   },
   usage: {
-    logs: (filters: Params) => build("/api/logs", filters),
+    logs: (filters: Params) => build("/api/usage/logs", filters),
   },
   gateway: {
     models: () => build("/v1/models"),

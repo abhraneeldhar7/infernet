@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useAuth } from "@clerk/nextjs";
 import { useRouter, useSearchParams } from "next/navigation";
 import { toast } from "sonner";
@@ -53,8 +53,9 @@ export function WelcomeScreen() {
   const [providersCatalog, setProvidersCatalog] = useState<ProviderInfo[] | null>(null);
   const [userProviders, setUserProviders] = useState<UserProvider[]>([]);
   const [workspace, setWorkspace] = useState<Workspace | null>(null);
+  const initRef = useRef(false);
 
-  async function finishOnboarding() {
+  const finishOnboarding = useCallback(async () => {
     // toast.info("Onboarding done");
     // return;
     try {
@@ -64,53 +65,46 @@ export function WelcomeScreen() {
     } catch {
       notifyServerProblem();
     }
-  }
+  }, [getToken, router, redirectUrl]);
+
+  const initialize = useCallback(async () => {
+    if (!isLoaded || !isSignedIn || user || initRef.current) return;
+    initRef.current = true;
+    try {
+      const [me, catalogue, active] = await Promise.all([
+        retryRequest(() => userService.me()),
+        retryRequest(() => providerService.catalogue()),
+        retryRequest(() => workspaceService.active()),
+      ]);
+
+      setUser(me.user);
+      setProvidersCatalog(catalogue);
+      setWorkspace(active.active);
+
+      const activeWorkspace = active.active;
+      if (activeWorkspace) {
+        const list = await retryRequest(() =>
+          providerService.list(activeWorkspace.workspace_id),
+        );
+        setUserProviders(list);
+      }
+
+      setScreen("user-details");
+
+    } catch {
+      initRef.current = false;
+      if (user) {
+        await finishOnboarding();
+        return;
+      }
+      notifyServerProblem();
+    }
+  }, [isLoaded, isSignedIn, user, finishOnboarding]);
 
   useEffect(() => {
-    if (!isLoaded || !isSignedIn || user) return;
-
-    let cancelled = false;
-
-    const stop = () => {
-      cancelled = true;
-    };
-
-    const initialize = async () => {
-      try {
-        const [me, catalogue, active] = await Promise.all([
-          retryRequest(() => userService.me()),
-          retryRequest(() => providerService.catalogue()),
-          retryRequest(() => workspaceService.active()),
-        ]);
-        if (cancelled) return;
-
-        setUser(me.user);
-        setProvidersCatalog(catalogue);
-        setWorkspace(active.active);
-
-        const activeWorkspace = active.active;
-        if (activeWorkspace) {
-          const list = await retryRequest(() =>
-            providerService.list(activeWorkspace.workspace_id),
-          );
-          setUserProviders(list);
-        }
-
-        if (cancelled) return;
-        setScreen("user-details");
-
-      } catch {
-        if (cancelled) return;
-        if (user) {
-          await finishOnboarding();
-          return;
-        }
-        notifyServerProblem();
-      }
-    };
-
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- runs once auth is loaded
     void initialize();
-    return stop;
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- only auth/redirect state should retrigger
   }, [isLoaded, isSignedIn, redirectUrl]);
 
   return (
