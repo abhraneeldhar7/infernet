@@ -5,7 +5,7 @@ import DashboardView from "@/components/dashboard/dashboard-view";
 import { cardService } from "@/lib/services/card";
 import { providerService } from "@/lib/services/provider";
 import { usageService } from "@/lib/services/usage";
-import { getActiveWorkspace } from "@/lib/server/active-workspace";
+import { workspaceService } from "@/lib/services/workspace";
 import type { UsageLog } from "@/lib/schema";
 import {
   summarizeUsage,
@@ -14,7 +14,7 @@ import {
 } from "@/lib/usage/aggregation";
 import { usageRangeDates, type UsageMetric, type UsageRangeSelection } from "@/lib/usage/range";
 
-export const dynamic = "force-dynamic";
+// export const dynamic = "force-dynamic";
 
 export default async function DashboardPage({
   searchParams,
@@ -22,7 +22,7 @@ export default async function DashboardPage({
   searchParams: Promise<{ range?: string; metric?: string }>;
 }) {
   const { range: rangeParam, metric: metricParam } = await searchParams;
-  const { active: workspace } = await getActiveWorkspace();
+  const { active: workspace } = await workspaceService.active();
   if (!workspace) {
     notFound();
   }
