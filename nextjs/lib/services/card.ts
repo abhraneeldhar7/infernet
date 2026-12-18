@@ -6,6 +6,7 @@ export type CardWithNames = Card & {
   owner_name: string;
   provider_name: string;
   model_name: string | null;
+  used_tokens: number | null;
 };
 
 export type CreateCardResponse = {

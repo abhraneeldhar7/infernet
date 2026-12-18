@@ -3,23 +3,6 @@ import { startOfDay, startOfMonth } from "date-fns";
 import type { UsageLog, TokenLimitWindow } from "@/lib/schema";
 import { usageRangeDates, type UsageRangeSelection } from "./range";
 
-export type UsageSummary = {
-  totalTokens: number;
-  totalCost: number;
-  requestCount: number;
-};
-
-export function summarizeUsage(logs: UsageLog[]): UsageSummary {
-  return logs.reduce(
-    (summary, log) => ({
-      totalTokens: summary.totalTokens + log.total_tokens,
-      totalCost: summary.totalCost + log.cost_usd,
-      requestCount: summary.requestCount + 1,
-    }),
-    { totalTokens: 0, totalCost: 0, requestCount: 0 },
-  );
-}
-
 export function filterUsageForSelection(
   logs: UsageLog[],
   selection: UsageRangeSelection,
@@ -55,21 +38,6 @@ export function cardLimitUsageDates(
     from: start.toISOString().slice(0, 10),
     to: now.toISOString().slice(0, 10),
   };
-}
-
-export function usedTokensForCardWindow(
-  logs: UsageLog[],
-  cardId: string,
-  window: TokenLimitWindow | null,
-  now: Date = new Date(),
-): number {
-  const start = window === "month" ? startOfMonth(now) : startOfDay(now);
-  const startMs = start.getTime();
-  return logs.reduce((total, log) => {
-    if (log.card_id !== cardId) return total;
-    if (new Date(log.created_at).getTime() < startMs) return total;
-    return total + log.total_tokens;
-  }, 0);
 }
 
 export function dashboardUsageDates(

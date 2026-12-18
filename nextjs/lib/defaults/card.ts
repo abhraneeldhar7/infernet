@@ -9,7 +9,7 @@ export const NEW_CARD_DEFAULTS = {
 };
 
 export function buildPreviewCard({
-  workspace,
+  activeWorkspace,
   user,
   provider,
   name,
@@ -18,7 +18,7 @@ export function buildPreviewCard({
   tokenLimit,
   tokenWindow,
 }: {
-  workspace: Workspace;
+  activeWorkspace: Workspace;
   user: User;
   provider: UserProvider | null;
   name: string;
@@ -30,7 +30,7 @@ export function buildPreviewCard({
   const now = new Date().toISOString();
   return {
     card_id: "",
-    workspace_id: workspace.workspace_id,
+    workspace_id: activeWorkspace.workspace_id,
     owner_id: user.user_id,
     owner_name: user.name,
     provider_id: provider?.provider_id ?? "",
@@ -38,6 +38,7 @@ export function buildPreviewCard({
     name,
     model_id: modelId,
     model_name: modelName,
+    used_tokens: 0,
     status: NEW_CARD_DEFAULTS.status,
     key_hash: "",
     token_limit: tokenLimit,
