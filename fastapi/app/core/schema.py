@@ -11,9 +11,9 @@ from sqlmodel import Field, SQLModel
 
 from utils.helpers import utcnow
 
-PriceFloat = Annotated[
-    float,
-    PlainSerializer(lambda v: float(v) if isinstance(v, Decimal) else v, return_type=float),
+NumericFloat = Annotated[
+    Decimal,
+    PlainSerializer(lambda v: float(v), return_type=float, when_used="json"),
 ]
 
 
@@ -88,19 +88,19 @@ class Model(SQLModel, table=True):
     supports_streaming: bool = Field(default=True)
     supports_tools: bool = Field(default=False)
     is_deprecated: bool = Field(default=False)
-    input_per_1m: PriceFloat = Field(default=0, sa_column=Column(Numeric(18, 8), nullable=False))
-    output_per_1m: PriceFloat = Field(default=0, sa_column=Column(Numeric(18, 8), nullable=False))
-    cached_input_per_1m: PriceFloat = Field(default=0, sa_column=Column(Numeric(18, 8), nullable=False))
-    cache_write_per_1m: PriceFloat = Field(default=0, sa_column=Column(Numeric(18, 8), nullable=False))
-    reasoning_per_1m: PriceFloat = Field(default=0, sa_column=Column(Numeric(18, 8), nullable=False))
-    audio_input_token_per_1m: PriceFloat = Field(default=0, sa_column=Column(Numeric(18, 8), nullable=False))
-    audio_output_token_per_1m: PriceFloat = Field(default=0, sa_column=Column(Numeric(18, 8), nullable=False))
-    image_input_token_per_1m: PriceFloat = Field(default=0, sa_column=Column(Numeric(18, 8), nullable=False))
-    image_output_token_per_1m: PriceFloat = Field(default=0, sa_column=Column(Numeric(18, 8), nullable=False))
-    image_per_unit: PriceFloat = Field(default=0, sa_column=Column(Numeric(18, 8), nullable=False))
-    audio_per_second: PriceFloat = Field(default=0, sa_column=Column(Numeric(18, 8), nullable=False))
-    video_per_second: PriceFloat = Field(default=0, sa_column=Column(Numeric(18, 8), nullable=False))
-    per_request: PriceFloat = Field(default=0, sa_column=Column(Numeric(18, 8), nullable=False))
+    input_per_1m: NumericFloat = Field(default=0, sa_column=Column(Numeric(18, 8), nullable=False))
+    output_per_1m: NumericFloat = Field(default=0, sa_column=Column(Numeric(18, 8), nullable=False))
+    cached_input_per_1m: NumericFloat = Field(default=0, sa_column=Column(Numeric(18, 8), nullable=False))
+    cache_write_per_1m: NumericFloat = Field(default=0, sa_column=Column(Numeric(18, 8), nullable=False))
+    reasoning_per_1m: NumericFloat = Field(default=0, sa_column=Column(Numeric(18, 8), nullable=False))
+    audio_input_token_per_1m: NumericFloat = Field(default=0, sa_column=Column(Numeric(18, 8), nullable=False))
+    audio_output_token_per_1m: NumericFloat = Field(default=0, sa_column=Column(Numeric(18, 8), nullable=False))
+    image_input_token_per_1m: NumericFloat = Field(default=0, sa_column=Column(Numeric(18, 8), nullable=False))
+    image_output_token_per_1m: NumericFloat = Field(default=0, sa_column=Column(Numeric(18, 8), nullable=False))
+    image_per_unit: NumericFloat = Field(default=0, sa_column=Column(Numeric(18, 8), nullable=False))
+    audio_per_second: NumericFloat = Field(default=0, sa_column=Column(Numeric(18, 8), nullable=False))
+    video_per_second: NumericFloat = Field(default=0, sa_column=Column(Numeric(18, 8), nullable=False))
+    per_request: NumericFloat = Field(default=0, sa_column=Column(Numeric(18, 8), nullable=False))
     last_synced_price_at: datetime | None = Field(default=None, sa_column=Column(DateTime(timezone=True)))
     indexed_at: datetime = Field(default_factory=utcnow, sa_column=Column(DateTime(timezone=True)))
     created_at: datetime = Field(default_factory=utcnow, sa_column=Column(DateTime(timezone=True)))
@@ -182,11 +182,11 @@ class UsageLog(SQLModel, table=True):
     image_input_tokens: int = Field(default=0, sa_column=Column(BigInteger))
     image_output_tokens: int = Field(default=0, sa_column=Column(BigInteger))
     image_count: int = Field(default=0, sa_column=Column(BigInteger))
-    audio_seconds: float = Field(default=0, sa_column=Column(Numeric(18, 8)))
-    video_seconds: float = Field(default=0, sa_column=Column(Numeric(18, 8)))
+    audio_seconds: NumericFloat = Field(default=0, sa_column=Column(Numeric(18, 8)))
+    video_seconds: NumericFloat = Field(default=0, sa_column=Column(Numeric(18, 8)))
     request_count: int = Field(default=0, sa_column=Column(BigInteger))
     total_tokens: int = Field(default=0, sa_column=Column(BigInteger))
-    cost_usd: float = Field(default=0, sa_column=Column(Numeric(18, 8)))
+    cost_usd: NumericFloat = Field(default=0, sa_column=Column(Numeric(18, 8)))
     cost_source: CostSource = Field(default=CostSource.CALCULATED, sa_column=Column(String(16)))
     latency_ms: int | None = None
     created_at: datetime = Field(
