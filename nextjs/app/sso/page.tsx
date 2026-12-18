@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import { Suspense } from "react";
 
 import { SSOVisuals } from "@/components/auth/SSO-visuals";
 
@@ -9,9 +8,6 @@ export const metadata: Metadata = {
 
 export default function SSOCallbackPage() {
   return (
-    <Suspense
-    >
-      <SSOVisuals enable/>
-    </Suspense>
+    <SSOVisuals enable />
   );
 }

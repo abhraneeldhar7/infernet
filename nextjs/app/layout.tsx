@@ -41,7 +41,6 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
             afterSignOutUrl="/login"
             signInForceRedirectUrl={process.env.NEXT_PUBLIC_APP_HOME_ROUTE!}
             signUpForceRedirectUrl={process.env.NEXT_PUBLIC_APP_HOME_ROUTE!}
-            appearance={{ theme: shadcn }}
           >
             {children}
           </ClerkProvider>

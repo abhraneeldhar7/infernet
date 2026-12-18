@@ -1,3 +1,3 @@
 export default function UsagePage() {
-    return null;
+  return null;
 }

@@ -1,3 +1,3 @@
 export default function PoolsPage() {
-    return null;
+  return null;
 }
