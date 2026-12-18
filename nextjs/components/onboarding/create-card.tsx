@@ -1,19 +1,12 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { useAuth } from "@clerk/nextjs";
-import { useRouter } from "next/navigation";
-import { toast } from "sonner";
 
-import {
-  completeOnboardingAction,
-  createCardAction,
-  loadProviderModelsAction,
-} from "@/features/onboarding/actions";
+import { cardService } from "@/lib/services/card";
+import { providerService, type ProviderInfo } from "@/lib/services/provider";
 import type { Model, TokenLimitWindow, User, UserProvider, Workspace } from "@/lib/schema";
-import { buildPreviewCard, NEW_CARD_DEFAULTS } from "@/lib/card-defaults";
+import { buildPreviewCard, NEW_CARD_DEFAULTS } from "@/lib/defaults/card";
 import { getErrorMessage } from "@/lib/errors";
-import type { ProviderInfo } from "@/lib/services/provider";
 import { copyToClipboard } from "@/lib/utils";
 import AccessCard from "@/components/access-card/access-card";
 import { Field, FieldGroup, FieldLabel } from "../ui/field";
@@ -26,161 +19,81 @@ import { Button } from "../ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "../ui/dialog";
 import { CheckIcon, CopyIcon, KeySquareIcon } from "lucide-react";
 
-type CreateCardProps = {
+type CreateCardScreenProps = {
   workspace: Workspace;
   user: User;
-  userProviders: UserProvider[];
-  providersCatalog: ProviderInfo[];
-  redirectUrl: string;
+  catalogue: ProviderInfo[];
+  connectedUserProviders: UserProvider[];
+  onFinishOnboarding: () => Promise<void>;
 };
 
-export default function CreateCard({
+export default function CreateCardScreen({
   workspace,
   user,
-  userProviders,
-  providersCatalog,
-  redirectUrl,
-}: CreateCardProps) {
-  const router = useRouter();
-  const { getToken } = useAuth();
-  const connectedProviders = userProviders.filter(
-    (provider) => provider.encrypted_key !== null,
-  );
-  const initialProvider = connectedProviders[0];
-  const initialCatalog = providersCatalog.find(
-    (entry) => entry.provider_data.key === initialProvider?.provider_key,
-  );
-
+  catalogue,
+  connectedUserProviders,
+  onFinishOnboarding,
+}: CreateCardScreenProps) {
   const [cardName, setCardName] = useState(NEW_CARD_DEFAULTS.name);
-  const [providerId, setProviderId] = useState(initialProvider?.provider_id ?? "");
-  const [modelId, setModelId] = useState<string | null>(
-    initialCatalog?.provider_data.default_model ?? null,
+  const [selectedProvider, setSelectedProvider] = useState<UserProvider | null>(
+    connectedUserProviders[0] ?? null,
   );
-  const [models, setModels] = useState<Model[]>([]);
-  const [modelsLoading, setModelsLoading] = useState(Boolean(providerId));
+  const [selectedModel, setSelectedModel] = useState<Model | null>(null);
+  const [providerModels, setProviderModels] = useState<Model[] | null>(null);
   const [tokenLimit, setTokenLimit] = useState<number | null>(NEW_CARD_DEFAULTS.token_limit);
-  const [lastTokenLimit, setLastTokenLimit] = useState<number>(NEW_CARD_DEFAULTS.token_limit);
-  const [tokenWindow, setTokenWindow] = useState<TokenLimitWindow>(
-    NEW_CARD_DEFAULTS.token_limit_window,
-  );
-  const [creating, setCreating] = useState(false);
-  const [apiKey, setApiKey] = useState<string | null>(null);
+  const [tokenWindow, setTokenWindow] = useState<TokenLimitWindow>(NEW_CARD_DEFAULTS.token_limit_window);
   const [copied, setCopied] = useState(false);
+  const [apiKey, setApiKey] = useState<string | null>(null);
+  const [loading, setLoading] = useState(false);
   const [finishing, setFinishing] = useState(false);
 
   useEffect(() => {
-    if (!providerId) return;
-    let cancelled = false;
-
-    const load = async () => {
-      try {
-        const result = await loadProviderModelsAction(providerId);
-        if (!cancelled) {
-          setModels(result.ok ? result.data : []);
-        }
-      } catch {
-        if (!cancelled) {
-          setModels([]);
-        }
-      } finally {
-        if (!cancelled) {
-          setModelsLoading(false);
-        }
-      }
-    };
-
-    void load();
-    return () => {
-      cancelled = true;
-    };
-  }, [providerId]);
-
-  const handleProviderChange = (nextProviderId: string | null) => {
-    if (!nextProviderId || nextProviderId === providerId) return;
-    setProviderId(nextProviderId);
-    setModelId(null);
-    setModels([]);
-    setModelsLoading(true);
-  };
-
-  const handleTokenLimitToggle = (checked: boolean) => {
-    if (checked) {
-      setTokenLimit(lastTokenLimit);
+    if (!selectedProvider) {
+      setProviderModels([]);
+      setSelectedModel(null);
       return;
     }
-    if (tokenLimit !== null) {
-      setLastTokenLimit(tokenLimit);
-    }
-    setTokenLimit(null);
-  };
+    let cancelled = false;
+    setProviderModels(null);
+    setSelectedModel(null);
 
-  const handleContinue = async () => {
-    if (creating || !providerId) return;
-    setCreating(true);
-    try {
-      const result = await createCardAction({
-        provider_id: providerId,
-        name: cardName,
-        model_id: modelId,
-        token_limit: tokenLimit,
-        token_limit_window: tokenLimit === null ? null : tokenWindow,
-      });
-      if (!result.ok) {
-        toast.error(result.error);
-        return;
+    void (async () => {
+      try {
+        const data = await providerService.models(selectedProvider.provider_id);
+        if (cancelled) return;
+        setProviderModels(data);
+        const defaultModelId = catalogue.find(
+          (item) => item.provider_data.key === selectedProvider.provider_key,
+        )?.provider_data.default_model;
+        setSelectedModel(data.find((model) => model.model_id === defaultModelId) ?? data[0] ?? null);
+      } catch {
+        if (!cancelled) {
+          setProviderModels([]);
+          setSelectedModel(null);
+        }
       }
-      setCopied(false);
-      setApiKey(result.data.api_key);
-    } catch (caught) {
-      toast.error(getErrorMessage(caught, "Failed to create card"));
-    } finally {
-      setCreating(false);
-    }
-  };
+    })();
 
-  const handleCopy = async () => {
-    if (!apiKey) return;
-    setCopied(await copyToClipboard(apiKey));
-  };
+    return () => { cancelled = true; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedProvider]);
 
-  const handleFinish = async () => {
-    if (finishing) return;
-    setFinishing(true);
-    try {
-      const result = await completeOnboardingAction();
-      if (!result.ok) {
-        toast.error(result.error);
-        return;
-      }
-      await getToken({ skipCache: true });
-      router.push(redirectUrl);
-    } catch (caught) {
-      toast.error(getErrorMessage(caught, "Failed to complete onboarding"));
-    } finally {
-      setFinishing(false);
-    }
-  };
-
-  const selectedProvider = connectedProviders.find(
-    (provider) => provider.provider_id === providerId,
-  ) ?? null;
-  const selectedModel = models.find((model) => model.model_id === modelId) ?? null;
   const previewCard = buildPreviewCard({
     workspace,
     user,
     provider: selectedProvider,
     name: cardName,
-    modelId,
+    modelId: selectedModel?.model_id ?? null,
     modelName: selectedModel?.display_name ?? null,
     tokenLimit,
     tokenWindow,
   });
 
-  const providerItems = connectedProviders.map((provider) => ({
+  const providerItems = connectedUserProviders.map((provider) => ({
     value: provider.provider_id,
     label: provider.name,
   }));
-  const modelItems = models.map((model) => ({
+  const modelItems = (providerModels ?? []).map((model) => ({
     value: model.model_id,
     label: model.display_name,
   }));
@@ -190,11 +103,9 @@ export default function CreateCard({
   ];
 
   return (
-    <div className="w-full flex flex-col gap-5 relative overflow-hidden">
+    <div className="w-full flex flex-col gap-5 relative overflow-hidden pt-30">
       <div className="space-y-2">
-        <h1 className="text-xl fadeInUp leading-none">
-          Create your access card
-        </h1>
+        <h1 className="text-xl fadeInUp leading-none">Create your access card</h1>
         <p className="text-sm text-foreground/80">
           Connect a provider and start using inference. Your card will have a default model
           from the selected provider.
@@ -221,8 +132,12 @@ export default function CreateCard({
               <FieldLabel htmlFor="provider-select">Provider</FieldLabel>
               <Select
                 items={providerItems}
-                value={providerId}
-                onValueChange={handleProviderChange}
+                value={selectedProvider?.provider_id ?? ""}
+                onValueChange={(value) =>
+                  setSelectedProvider(
+                    connectedUserProviders.find((provider) => provider.provider_id === value) ?? null,
+                  )
+                }
               >
                 <SelectTrigger id="provider-select" className="w-full">
                   <SelectValue placeholder="Select provider" />
@@ -241,14 +156,16 @@ export default function CreateCard({
             </div>
             <div className="space-y-1.5 flex-1">
               <FieldLabel htmlFor="model-select">Model</FieldLabel>
-              {modelsLoading ? (
-                <Skeleton className="h-7 w-full" />
+              {providerModels === null ? (
+                <Skeleton className="h-[33px] w-full" />
               ) : (
                 <Select
                   items={modelItems}
-                  value={modelId}
-                  onValueChange={(value) => setModelId(value)}
-                  disabled={!providerId}
+                  value={selectedModel?.model_id ?? ""}
+                  onValueChange={(value) =>
+                    setSelectedModel(providerModels.find((model) => model.model_id === value) ?? null)
+                  }
+                  disabled={!selectedProvider}
                 >
                   <SelectTrigger id="model-select" className="w-full truncate">
                     <SelectValue placeholder="Select model" className="truncate" />
@@ -278,7 +195,9 @@ export default function CreateCard({
                 <Switch
                   id="token-limit-switch"
                   checked={tokenLimit !== null}
-                  onCheckedChange={handleTokenLimitToggle}
+                  onCheckedChange={(checked) =>
+                    setTokenLimit(checked ? NEW_CARD_DEFAULTS.token_limit : null)
+                  }
                 />
               </div>
               {tokenLimit !== null && (
@@ -326,7 +245,7 @@ export default function CreateCard({
         </Field>
       </FieldGroup>
 
-      <Dialog open={apiKey !== null} onOpenChange={() => {}}>
+      <Dialog open={apiKey !== null} onOpenChange={() => { }}>
         <DialogContent showCloseButton={false}>
           <DialogHeader>
             <DialogTitle>Save your key</DialogTitle>
@@ -338,14 +257,20 @@ export default function CreateCard({
               <Input
                 type="password"
                 value={apiKey ?? ""}
-                onChange={() => {}}
+                onChange={() => { }}
                 className="w-full bg-background pl-9"
               />
               <div className="absolute top-0 left-0 h-full z-2 p-2.5 flex items-center justify-center text-muted-foreground">
                 <KeySquareIcon size={18} />
               </div>
             </div>
-            <Button className="w-25" onClick={handleCopy}>
+            <Button
+              className="w-25"
+              onClick={async () => {
+                if (!apiKey) return;
+                setCopied(await copyToClipboard(apiKey));
+              }}
+            >
               {copied ? (
                 <>Copied <CheckIcon /></>
               ) : (
@@ -358,7 +283,17 @@ export default function CreateCard({
               className="w-full bg-background"
               variant="secondary"
               loading={finishing}
-              onClick={handleFinish}
+              disabled={finishing}
+              onClick={async () => {
+                if (finishing) return;
+                setFinishing(true);
+                try {
+                  await onFinishOnboarding();
+                } catch {
+                  setApiKey(null);
+                  setFinishing(false);
+                }
+              }}
             >
               I have copied the key
             </Button>
@@ -367,15 +302,32 @@ export default function CreateCard({
       </Dialog>
 
       <Button
-        disabled={!providerId}
+        disabled={!selectedProvider || loading}
         className="w-full"
         size="lg"
-        loading={creating}
-        onClick={handleContinue}
+        loading={loading}
+        onClick={async () => {
+          if (loading || !selectedProvider) return;
+          setLoading(true);
+          try {
+            const res = await cardService.create(workspace.workspace_id, {
+              provider_id: selectedProvider.provider_id,
+              name: cardName,
+              model_id: selectedModel?.model_id ?? null,
+              owner_id: user.user_id,
+              token_limit: tokenLimit,
+              token_limit_window: tokenLimit === null ? null : tokenWindow,
+            });
+            setApiKey(res.api_key);
+          } catch {
+            // error shown by screen component
+          } finally {
+            setLoading(false);
+          }
+        }}
       >
         Continue
       </Button>
-
     </div>
   );
 }

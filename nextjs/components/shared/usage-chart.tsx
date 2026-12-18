@@ -13,7 +13,7 @@ import {
   type ChartConfig,
 } from "@/components/ui/chart"
 import type { UsageLog } from "@/lib/schema"
-import type { UsageMetric, UsageRangeSelection } from "@/features/usage/range"
+import type { UsageMetric, UsageRangeSelection } from "@/lib/usage/range"
 
 type UsageChartProps = {
   logs: UsageLog[]

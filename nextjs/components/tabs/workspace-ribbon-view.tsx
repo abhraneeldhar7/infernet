@@ -13,7 +13,7 @@ export default function WorkspaceRibbonView({
     activeWorkspace,
     workspaces,
 }: {
-    user: User;
+    user: User | null;
     activeWorkspace: Workspace | null;
     workspaces: Workspace[];
 }) {

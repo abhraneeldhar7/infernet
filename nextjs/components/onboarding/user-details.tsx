@@ -1,25 +1,38 @@
 "use client";
 
-import { useRef, useState, type FormEvent } from "react";
+import { useRef, useState, type Dispatch, type FormEvent, type SetStateAction } from "react";
 import Image from "next/image";
-import { useRouter } from "next/navigation";
+import { useAuth } from "@clerk/nextjs";
+
+import { providerService } from "@/lib/services/provider";
+import type { ProviderInfo } from "@/lib/services/provider";
+import { userService } from "@/lib/services/user";
 
 import { Button } from "@/components/ui/button";
 import { Field, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
-import { updateProfileAction } from "@/features/onboarding/actions";
-import { onboardingHref } from "@/features/onboarding/steps";
 import { getErrorMessage } from "@/lib/errors";
 import { USER_NAME_MAX, USER_NAME_MIN } from "@/lib/limits";
-import type { User } from "@/lib/schema";
+import type { User, UserProvider, Workspace } from "@/lib/schema";
 
-type UserDetailsProps = {
+type UserDetailsScreenProps = {
   user: User;
-  redirectUrl: string;
+  workspace: Workspace;
+  setUser: (user: User) => void;
+  setCatalogue: Dispatch<SetStateAction<ProviderInfo[]>>;
+  setConnectedUserProviders: Dispatch<SetStateAction<UserProvider[]>>;
+  setCurrentScreen: (screen: "user-details" | "connect-provider" | "create-card") => void;
 };
 
-export function UserDetails({ user, redirectUrl }: UserDetailsProps) {
-  const router = useRouter();
+export function UserDetailsScreen({
+  user,
+  workspace,
+  setUser,
+  setCatalogue,
+  setConnectedUserProviders,
+  setCurrentScreen,
+}: UserDetailsScreenProps) {
+  const { getToken } = useAuth();
   const [name, setName] = useState(user.name);
   const [image, setImage] = useState<File | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -37,20 +50,19 @@ export function UserDetails({ user, redirectUrl }: UserDetailsProps) {
     }
     setLoading(true);
     try {
-      const form = new FormData();
-      form.set("name", trimmed);
-      if (image) {
-        form.set("image", image);
-      }
-      const result = await updateProfileAction(form);
-      if (!result.ok) {
-        setError(result.error);
-        setLoading(false);
-        return;
-      }
-      router.push(onboardingHref("connect-provider", redirectUrl));
+      await getToken({ skipCache: true });
+      const updated = await userService.update({ name: trimmed, image: image ?? undefined });
+      setUser(updated);
+      const [catalogue, userProviders] = await Promise.all([
+        providerService.catalogue(),
+        providerService.list(workspace.workspace_id),
+      ]);
+      setCatalogue(catalogue);
+      setConnectedUserProviders(userProviders);
+      setCurrentScreen("connect-provider");
     } catch (caught) {
       setError(getErrorMessage(caught, "Failed to update your name"));
+    } finally {
       setLoading(false);
     }
   };
@@ -58,13 +70,10 @@ export function UserDetails({ user, redirectUrl }: UserDetailsProps) {
   const avatarSrc = image ? URL.createObjectURL(image) : user.avatar_url;
 
   return (
-    <div className="w-full flex flex-col gap-5">
-
+    <div className="w-full flex flex-col gap-5 pt-40">
       <div className="space-y-2.5">
         <div className="flex justify-between items-end w-full">
-          <p className="text-xl fadeInUp leading-none">
-            Welcome
-          </p>
+          <p className="text-xl fadeInUp leading-none">Welcome</p>
           <div className="fadeInUp flex justify-center" style={{ animationDelay: "150ms" }}>
             {avatarSrc ? (
               <Image
@@ -94,11 +103,9 @@ export function UserDetails({ user, redirectUrl }: UserDetailsProps) {
           </div>
         </div>
         <p className="fadeInUp text-2xl leading-none truncate" style={{ animationDelay: "100ms" }}>
-          {user.name}
+          {name}
         </p>
       </div>
-
-
 
       <form onSubmit={handleSubmit} className="w-full">
         <FieldGroup>
@@ -113,12 +120,14 @@ export function UserDetails({ user, redirectUrl }: UserDetailsProps) {
               disabled={loading}
               autoFocus
             />
-            {error && <p className="text-sm text-[red]">{error}</p>}
           </Field>
 
+          <div className="space-y-3 w-full">
           <Button type="submit" size="lg" className="w-full fadeInUp" style={{ animationDelay: "200ms" }} loading={loading}>
             Continue
           </Button>
+            {error && <p className="text-sm text-[red]">{error}</p>}
+          </div>
         </FieldGroup>
       </form>
     </div>
