@@ -5,13 +5,13 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.cache import get_cache
 from app.core.clerk import ClerkError, patch_user_metadata
+from app.core.redis import get_redis_client
 from app.core.schema import User, Workspace, WorkspaceMember, WorkspaceMemberRole
 from app.repositories.base import user_repository, workspace_member_repository, workspace_repository
 from app.services.card_service import card_service
 from app.services.errors import NotFound
 from app.services.provider_service import provider_service
 from utils.helpers import utcnow
-
 
 def membership_claim(members: list[WorkspaceMember]) -> list[dict]:
     return [{"workspaceId": str(member.workspace_id), "role": str(member.role)} for member in members]
@@ -54,6 +54,12 @@ class WorkspaceService:
 
     async def create(self, db: AsyncSession, name: str = "Personal") -> Workspace:
         return await workspace_repository.create(db, Workspace(name=name))
+
+    async def get_last_workspace_id(self, user_id: str) -> str | None:
+        return await get_redis_client().get(f"last_workspace:{user_id}")
+
+    async def set_last_workspace_id(self, user_id: str, workspace_id: str) -> None:
+        await get_redis_client().set(f"last_workspace:{user_id}", workspace_id)
 
     async def update(self, db: AsyncSession, workspace: Workspace, changes: dict) -> Workspace:
         updated = await workspace_repository.update(db, workspace, {**changes, "updated_at": utcnow()})

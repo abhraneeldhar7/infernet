@@ -1,13 +1,20 @@
 import uuid
 from datetime import datetime
+from decimal import Decimal
 from enum import StrEnum
+from typing import Annotated
 
-from pydantic import ConfigDict, EmailStr
+from pydantic import ConfigDict, EmailStr, PlainSerializer
 from sqlalchemy import ARRAY, BigInteger, Column, DateTime, ForeignKey, Numeric, String, Text
 from sqlalchemy.dialects.postgresql import UUID
 from sqlmodel import Field, SQLModel
 
 from utils.helpers import utcnow
+
+PriceFloat = Annotated[
+    float,
+    PlainSerializer(lambda v: float(v) if isinstance(v, Decimal) else v, return_type=float),
+]
 
 
 class User(SQLModel, table=True):
@@ -81,19 +88,19 @@ class Model(SQLModel, table=True):
     supports_streaming: bool = Field(default=True)
     supports_tools: bool = Field(default=False)
     is_deprecated: bool = Field(default=False)
-    input_per_1m: float = Field(default=0, sa_column=Column(Numeric(18, 8), nullable=False))
-    output_per_1m: float = Field(default=0, sa_column=Column(Numeric(18, 8), nullable=False))
-    cached_input_per_1m: float = Field(default=0, sa_column=Column(Numeric(18, 8), nullable=False))
-    cache_write_per_1m: float = Field(default=0, sa_column=Column(Numeric(18, 8), nullable=False))
-    reasoning_per_1m: float = Field(default=0, sa_column=Column(Numeric(18, 8), nullable=False))
-    audio_input_token_per_1m: float = Field(default=0, sa_column=Column(Numeric(18, 8), nullable=False))
-    audio_output_token_per_1m: float = Field(default=0, sa_column=Column(Numeric(18, 8), nullable=False))
-    image_input_token_per_1m: float = Field(default=0, sa_column=Column(Numeric(18, 8), nullable=False))
-    image_output_token_per_1m: float = Field(default=0, sa_column=Column(Numeric(18, 8), nullable=False))
-    image_per_unit: float = Field(default=0, sa_column=Column(Numeric(18, 8), nullable=False))
-    audio_per_second: float = Field(default=0, sa_column=Column(Numeric(18, 8), nullable=False))
-    video_per_second: float = Field(default=0, sa_column=Column(Numeric(18, 8), nullable=False))
-    per_request: float = Field(default=0, sa_column=Column(Numeric(18, 8), nullable=False))
+    input_per_1m: PriceFloat = Field(default=0, sa_column=Column(Numeric(18, 8), nullable=False))
+    output_per_1m: PriceFloat = Field(default=0, sa_column=Column(Numeric(18, 8), nullable=False))
+    cached_input_per_1m: PriceFloat = Field(default=0, sa_column=Column(Numeric(18, 8), nullable=False))
+    cache_write_per_1m: PriceFloat = Field(default=0, sa_column=Column(Numeric(18, 8), nullable=False))
+    reasoning_per_1m: PriceFloat = Field(default=0, sa_column=Column(Numeric(18, 8), nullable=False))
+    audio_input_token_per_1m: PriceFloat = Field(default=0, sa_column=Column(Numeric(18, 8), nullable=False))
+    audio_output_token_per_1m: PriceFloat = Field(default=0, sa_column=Column(Numeric(18, 8), nullable=False))
+    image_input_token_per_1m: PriceFloat = Field(default=0, sa_column=Column(Numeric(18, 8), nullable=False))
+    image_output_token_per_1m: PriceFloat = Field(default=0, sa_column=Column(Numeric(18, 8), nullable=False))
+    image_per_unit: PriceFloat = Field(default=0, sa_column=Column(Numeric(18, 8), nullable=False))
+    audio_per_second: PriceFloat = Field(default=0, sa_column=Column(Numeric(18, 8), nullable=False))
+    video_per_second: PriceFloat = Field(default=0, sa_column=Column(Numeric(18, 8), nullable=False))
+    per_request: PriceFloat = Field(default=0, sa_column=Column(Numeric(18, 8), nullable=False))
     last_synced_price_at: datetime | None = Field(default=None, sa_column=Column(DateTime(timezone=True)))
     indexed_at: datetime = Field(default_factory=utcnow, sa_column=Column(DateTime(timezone=True)))
     created_at: datetime = Field(default_factory=utcnow, sa_column=Column(DateTime(timezone=True)))

@@ -126,12 +126,4 @@ class ProviderService:
             for info in PROVIDERS.values()
         ]
 
-    async def disconnect(self, db: AsyncSession, provider: UserProvider) -> UserProvider:
-        updated = await user_provider_repository.update(
-            db, provider, {"encrypted_key": None, "updated_at": utcnow()}
-        )
-        await get_cache().invalidate_provider(str(updated.provider_id))
-        return updated
-
-
 provider_service = ProviderService()

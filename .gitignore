@@ -51,3 +51,6 @@ fastapi/app/scripts/output/
 *.local
 *.bak
 *.orig
+
+
+.agents/

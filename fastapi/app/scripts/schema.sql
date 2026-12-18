@@ -119,6 +119,7 @@ CREATE TABLE IF NOT EXISTS system_logs (
     created_at   timestamptz NOT NULL
 );
 
+CREATE INDEX IF NOT EXISTS idx_workspace_members_user_id ON workspace_members (user_id);
 CREATE INDEX IF NOT EXISTS idx_user_providers_workspace_id ON user_providers (workspace_id);
 CREATE INDEX IF NOT EXISTS idx_user_providers_owner_id ON user_providers (owner_id);
 CREATE INDEX IF NOT EXISTS idx_cards_workspace_id ON cards (workspace_id);

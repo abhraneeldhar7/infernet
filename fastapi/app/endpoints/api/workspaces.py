@@ -1,6 +1,6 @@
 import uuid
 
-from fastapi import APIRouter
+from fastapi import APIRouter, HTTPException, status
 from pydantic import BaseModel, Field
 
 from app.endpoints.deps import Auth, Session
@@ -13,6 +13,10 @@ from utils.limits import WORKSPACE_NAME_MAX, WORKSPACE_NAME_MIN
 
 class WorkspaceUpdate(BaseModel):
     name: str | None = Field(default=None, min_length=WORKSPACE_NAME_MIN, max_length=WORKSPACE_NAME_MAX)
+
+
+class WorkspaceSetActive(BaseModel):
+    workspace_id: uuid.UUID
 
 
 class WorkspaceActive(SQLModel):
@@ -31,10 +35,34 @@ async def list_available(auth: Auth, db: Session) -> list[Workspace]:
 
 @router.get("/active")
 # resolve the active workspace, falling back to the first available one
-async def read_active(auth: Auth, db: Session, workspace_id: str | None = None) -> WorkspaceActive:
+async def read_active(
+    auth: Auth,
+    db: Session,
+    new_user: bool = False,
+) -> WorkspaceActive:
+    if new_user:
+        workspaces = await workspace_service.list_for_user(db, auth.user_id)
+        active = workspaces[0] if workspaces else None
+    else:
+        workspaces = await workspace_service.list_by_ids(db, auth.workspace_ids())
+        last_workspace_id = await workspace_service.get_last_workspace_id(auth.user_id)
+        active = next((item for item in workspaces if str(item.workspace_id) == last_workspace_id), None)
+        active = active or (workspaces[0] if workspaces else None)
+        if active is not None:
+            require_access(auth, str(active.workspace_id), "view-workspace")
+    return WorkspaceActive(active=active, workspaces=workspaces)
+
+
+@router.put("/active")
+# remember the workspace the user switched to
+async def set_active(payload: WorkspaceSetActive, auth: Auth, db: Session) -> WorkspaceActive:
+    require_access(auth, str(payload.workspace_id), "view-workspace")
     workspaces = await workspace_service.list_by_ids(db, auth.workspace_ids())
-    active = next((item for item in workspaces if str(item.workspace_id) == workspace_id), None)
-    return WorkspaceActive(active=active or (workspaces[0] if workspaces else None), workspaces=workspaces)
+    active = next((item for item in workspaces if item.workspace_id == payload.workspace_id), None)
+    if active is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="workspace not found")
+    await workspace_service.set_last_workspace_id(auth.user_id, str(active.workspace_id))
+    return WorkspaceActive(active=active, workspaces=workspaces)
 
 
 @router.get("/{workspace_id}")

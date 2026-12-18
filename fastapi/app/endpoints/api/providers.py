@@ -80,20 +80,6 @@ async def connect_provider(
     )
 
 
-@router.post("/{provider_id}/disconnect", status_code=status.HTTP_200_OK)
-# disconnect a provider account by clearing its stored api key (not deleting the row)
-async def disconnect_provider(
-    provider_id: uuid.UUID,
-    auth: Auth,
-    db: Session,
-) -> UserProvider:
-    provider = await provider_service.get(db, provider_id)
-    if provider is None:
-        raise NotFound("provider not found")
-    require_access(auth, str(provider.workspace_id), "edit-provider")
-    return await provider_service.disconnect(db, provider)
-
-
 @router.get("/{provider_id}")
 # get a single provider account by id
 async def read_provider(provider_id: uuid.UUID, auth: Auth, db: Session) -> UserProvider:
