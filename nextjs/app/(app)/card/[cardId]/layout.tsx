@@ -1,5 +1,3 @@
-export const dynamic = "force-dynamic";
-
 import ScreenShell from "@/components/layout/screen-shell";
 import ScreenRibbon from "@/components/tabs/screen-ribbon";
 import type { ScreenTab } from "@/components/tabs/screen-tabs";
