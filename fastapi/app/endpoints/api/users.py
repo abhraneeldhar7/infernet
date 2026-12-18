@@ -49,7 +49,6 @@ async def read_user(user_id: str, auth: Auth, db: Session, response: Response) -
         workspace_ids = set(auth.workspace_ids())
         if not any(str(member.workspace_id) in workspace_ids for member in memberships):
             raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="user not accessible")
-    response.headers["Cache-Control"] = "public, max-age=60"
     response.headers["Vary"] = "Authorization"
     return user
 

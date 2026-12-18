@@ -15,5 +15,4 @@ async def read_model(
     model = await model_service.get(db, provider_key, model_id)
     if model is None:
         raise NotFound("model not found")
-    response.headers["Cache-Control"] = "public, max-age=86400"
     return model

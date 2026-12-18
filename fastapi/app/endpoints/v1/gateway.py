@@ -42,7 +42,6 @@ async def list_models(response: Response, db: AsyncSession = Depends(get_db)) ->
             }
         )
         data.append(entry)
-    response.headers["Cache-Control"] = "public, max-age=86400"
     return {"object": "list", "data": data}
 
 
@@ -66,7 +65,7 @@ async def chat_completions(
         return StreamingResponse(
             gateway_service.stream(db, caller.card, caller.provider, payload, model_id),
             media_type="text/event-stream",
-            headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
+            headers={"X-Accel-Buffering": "no"},
         )
 
     try:

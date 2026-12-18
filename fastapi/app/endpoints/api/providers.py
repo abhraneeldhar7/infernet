@@ -36,7 +36,6 @@ async def list_providers(
     workspace_id: uuid.UUID | None = Query(default=None),
 ) -> list[UserProvider] | list[ProviderCatalogueResponse]:
     if workspace_id is None:
-        response.headers["Cache-Control"] = "public, max-age=86400"
         return await provider_service.catalogue(db)
     auth = await require_auth(request)
     require_access(auth, str(workspace_id), "view-provider")
@@ -122,6 +121,5 @@ async def list_provider_models(
     if provider is None:
         raise NotFound("provider not found")
     require_access(auth, str(provider.workspace_id), "view-provider")
-    response.headers["Cache-Control"] = "public, max-age=600"
     response.headers["Vary"] = "Authorization"
     return await model_service.list_for_provider(db, provider.provider_key)

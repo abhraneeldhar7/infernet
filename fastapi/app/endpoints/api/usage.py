@@ -28,6 +28,5 @@ async def usage_logs(
     logs = await usage_service.logs(
         db, workspace_id, from_, to, card_id, provider_id, model_id
     )
-    response.headers["Cache-Control"] = "public, max-age=60"
     response.headers["Vary"] = "Authorization"
     return logs
