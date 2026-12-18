@@ -11,17 +11,17 @@ export default async function PoolLayout({
   children: React.ReactNode;
   params: Promise<{ poolId: string }>;
 }) {
-  const { poolId } = await params;
+  const { poolId: activePoolId } = await params;
 
   const tabs: ScreenTab[] = [
-    { label: "Overview", href: `/pool/${poolId}` },
-    { label: "Usage", href: `/pool/${poolId}/usage` },
-    { label: "Settings", href: `/pool/${poolId}/settings` },
+    { label: "Overview", href: `/pool/${activePoolId}` },
+    { label: "Usage", href: `/pool/${activePoolId}/usage` },
+    { label: "Settings", href: `/pool/${activePoolId}/settings` },
   ];
 
   return (
     <ScreenShell
-      ribbon={<ScreenRibbon entityKind="pool" activeEntityId={poolId} />}
+      ribbon={<ScreenRibbon entityKind="pool" activeEntityId={activePoolId} />}
       tabs={tabs}
     >
       {children}

@@ -11,18 +11,18 @@ type WelcomeSearchParams = {
 
 type OnboardingData = {
   user: Awaited<ReturnType<typeof userService.me>>["user"];
-  workspace: Awaited<ReturnType<typeof workspaceService.active>>["active"];
+  activeWorkspace: Awaited<ReturnType<typeof workspaceService.active>>["active"];
 };
 
 const getOnboardingData = cache(async (): Promise<OnboardingData> => {
-  const [me, active] = await Promise.all([
+  const [me, { active: activeWorkspace }] = await Promise.all([
     userService.me(),
     workspaceService.active(true),
   ]);
 
   return {
     user: me.user,
-    workspace: active.active,
+    activeWorkspace,
   };
 });
 
@@ -63,7 +63,7 @@ async function WelcomeContent({
   return (
     <WelcomeScreen
       initialUser={data.user}
-      initialWorkspace={data.workspace}
+      initialActiveWorkspace={data.activeWorkspace}
       redirectUrl={redirectUrl}
     />
   );

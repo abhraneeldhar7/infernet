@@ -11,17 +11,17 @@ export default async function CardLayout({
   children: React.ReactNode;
   params: Promise<{ cardId: string }>;
 }) {
-  const { cardId } = await params;
+  const { cardId: activeCardId } = await params;
 
   const tabs: ScreenTab[] = [
-    { label: "Info", href: `/card/${cardId}` },
-    { label: "Usage", href: `/card/${cardId}/usage` },
-    { label: "Settings", href: `/card/${cardId}/settings` },
+    { label: "Info", href: `/card/${activeCardId}` },
+    { label: "Usage", href: `/card/${activeCardId}/usage` },
+    { label: "Settings", href: `/card/${activeCardId}/settings` },
   ];
 
   return (
     <ScreenShell
-      ribbon={<ScreenRibbon entityKind="card" activeEntityId={cardId} />}
+      ribbon={<ScreenRibbon entityKind="card" activeEntityId={activeCardId} />}
       tabs={tabs}
     >
       {children}
