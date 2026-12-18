@@ -1,6 +1,4 @@
-import "server-only";
-
-import { apiRequest } from "@/lib/api/server";
+import { apiRequest } from "@/lib/api/client";
 import { ENDPOINTS } from "@/lib/endpoints";
 import type { User, WorkspaceMemberRole } from "@/lib/schema";
 
@@ -20,11 +18,19 @@ export type UpdateUserInput = {
 };
 
 export const userService = {
-  me: (): Promise<MeResponse> => apiRequest<MeResponse>(ENDPOINTS.user.me()),
+  me: async (): Promise<MeResponse> => {
+    const res = await apiRequest<MeResponse>(ENDPOINTS.user.me());
+    if (!res.ok) throw new Error(res.error);
+    return res.data;
+  },
 
-  getById: (userId: string): Promise<User> => apiRequest<User>(ENDPOINTS.user.get(userId)),
+  getById: async (userId: string): Promise<User> => {
+    const res = await apiRequest<User>(ENDPOINTS.user.get(userId));
+    if (!res.ok) throw new Error(res.error);
+    return res.data;
+  },
 
-  update: (input: UpdateUserInput): Promise<User> => {
+  update: async (input: UpdateUserInput): Promise<User> => {
     const form = new FormData();
     if (input.name !== undefined) {
       form.set("name", input.name);
@@ -32,9 +38,14 @@ export const userService = {
     if (input.image) {
       form.set("image", input.image);
     }
-    return apiRequest<User>(ENDPOINTS.user.update(), "PATCH", form);
+    const res = await apiRequest<User>(ENDPOINTS.user.update(), "PATCH", form);
+    if (!res.ok) throw new Error(res.error);
+    return res.data;
   },
 
-  completeOnboarding: (): Promise<void> =>
-    apiRequest<void>(ENDPOINTS.user.completeOnboarding(), "POST"),
+  completeOnboarding: async (): Promise<void> => {
+    const res = await apiRequest<void>(ENDPOINTS.user.completeOnboarding(), "POST");
+    if (!res.ok) throw new Error(res.error);
+    return res.data;
+  },
 };

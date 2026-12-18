@@ -33,7 +33,7 @@ export const ENDPOINTS = {
   },
   workspace: {
     list: () => build("/api/workspaces/list-available"),
-    active: (workspaceId?: string) => build("/api/workspaces/active", { workspace_id: workspaceId }),
+    active: (newUser?: boolean) => build("/api/workspaces/active", { new_user: newUser }),
     get: (workspaceId: string) => build("/api/workspaces/:workspaceId", { workspaceId }),
     update: (workspaceId: string) => build("/api/workspaces/:workspaceId", { workspaceId }),
     members: (workspaceId: string) => build("/api/workspaces/:workspaceId/members", { workspaceId }),
@@ -48,7 +48,6 @@ export const ENDPOINTS = {
     get: (providerId: string) => build("/api/providers/:providerId", { providerId }),
     update: (providerId: string) => build("/api/providers/:providerId", { providerId }),
     remove: (providerId: string) => build("/api/providers/:providerId", { providerId }),
-    disconnect: (providerId: string) => build("/api/providers/:providerId/disconnect", { providerId }),
     models: (providerId: string) => build("/api/providers/:providerId/models", { providerId }),
   },
   card: {
@@ -61,10 +60,6 @@ export const ENDPOINTS = {
   },
   usage: {
     logs: (filters: Params) => build("/api/usage/logs", filters),
-  },
-  gateway: {
-    models: () => build("/v1/models"),
-    chatCompletions: () => build("/v1/chat/completions"),
   },
   webhook: {
     clerk: () => build("/webhooks/clerk"),

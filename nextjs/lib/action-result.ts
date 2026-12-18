@@ -1,3 +1,1 @@
-export type ActionResult<T = void> =
-  | { ok: true; data: T }
-  | { ok: false; error: string };
+// Removed: ok/error handling absorbed into lib/api/server.ts (ApiResponse).

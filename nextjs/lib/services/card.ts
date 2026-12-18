@@ -1,6 +1,4 @@
-import "server-only";
-
-import { apiRequest } from "@/lib/api/server";
+import { apiRequest } from "@/lib/api/client";
 import { ENDPOINTS } from "@/lib/endpoints";
 import type { Card, TokenLimitWindow } from "@/lib/schema";
 
@@ -34,18 +32,43 @@ export type UpdateCardInput = {
 };
 
 export const cardService = {
-  list: (workspaceId: string, providerId?: string): Promise<CardWithNames[]> =>
-    apiRequest<CardWithNames[]>(ENDPOINTS.card.list(workspaceId, providerId)),
+  list: async (workspaceId: string, providerId?: string): Promise<CardWithNames[]> => {
+    const res = await apiRequest<CardWithNames[]>(
+      ENDPOINTS.card.list(workspaceId, providerId),
+    );
+    if (!res.ok) throw new Error(res.error);
+    return res.data;
+  },
 
-  create: (workspaceId: string, input: CreateCardInput): Promise<CreateCardResponse> =>
-    apiRequest<CreateCardResponse>(ENDPOINTS.card.create(workspaceId), "POST", input),
+  create: async (workspaceId: string, input: CreateCardInput): Promise<CreateCardResponse> => {
+    const res = await apiRequest<CreateCardResponse>(
+      ENDPOINTS.card.create(workspaceId),
+      "POST",
+      input,
+    );
+    if (!res.ok) throw new Error(res.error);
+    return res.data;
+  },
 
-  get: (cardId: string): Promise<CardWithNames> =>
-    apiRequest<CardWithNames>(ENDPOINTS.card.get(cardId)),
+  get: async (cardId: string): Promise<CardWithNames> => {
+    const res = await apiRequest<CardWithNames>(ENDPOINTS.card.get(cardId));
+    if (!res.ok) throw new Error(res.error);
+    return res.data;
+  },
 
-  update: (cardId: string, input: UpdateCardInput): Promise<Card> =>
-    apiRequest<Card>(ENDPOINTS.card.update(cardId), "PATCH", input),
+  update: async (cardId: string, input: UpdateCardInput): Promise<Card> => {
+    const res = await apiRequest<Card>(
+      ENDPOINTS.card.update(cardId),
+      "PATCH",
+      input,
+    );
+    if (!res.ok) throw new Error(res.error);
+    return res.data;
+  },
 
-  remove: (cardId: string): Promise<void> =>
-    apiRequest<void>(ENDPOINTS.card.remove(cardId), "DELETE"),
+  remove: async (cardId: string): Promise<void> => {
+    const res = await apiRequest<void>(ENDPOINTS.card.remove(cardId), "DELETE");
+    if (!res.ok) throw new Error(res.error);
+    return res.data;
+  },
 };

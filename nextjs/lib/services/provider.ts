@@ -1,6 +1,4 @@
-import "server-only";
-
-import { apiRequest } from "@/lib/api/server";
+import { apiRequest } from "@/lib/api/client";
 import { ENDPOINTS } from "@/lib/endpoints";
 import type { Model, UserProvider } from "@/lib/schema";
 
@@ -33,27 +31,53 @@ export type ConnectProviderInput = {
 };
 
 export const providerService = {
-  catalogue: (): Promise<ProviderInfo[]> =>
-    apiRequest<ProviderInfo[]>(ENDPOINTS.provider.list()),
+  catalogue: async (): Promise<ProviderInfo[]> => {
+    const res = await apiRequest<ProviderInfo[]>(ENDPOINTS.provider.list());
+    if (!res.ok) throw new Error(res.error);
+    return res.data;
+  },
 
-  list: (workspaceId: string): Promise<UserProvider[]> =>
-    apiRequest<UserProvider[]>(ENDPOINTS.provider.list(workspaceId)),
+  list: async (workspaceId: string): Promise<UserProvider[]> => {
+    const res = await apiRequest<UserProvider[]>(ENDPOINTS.provider.list(workspaceId));
+    if (!res.ok) throw new Error(res.error);
+    return res.data;
+  },
 
-  connect: (workspaceId: string, input: ConnectProviderInput): Promise<UserProvider> =>
-    apiRequest<UserProvider>(ENDPOINTS.provider.connect(workspaceId), "POST", input),
+  connect: async (workspaceId: string, input: ConnectProviderInput): Promise<UserProvider> => {
+    const res = await apiRequest<UserProvider>(
+      ENDPOINTS.provider.connect(workspaceId),
+      "POST",
+      input,
+    );
+    if (!res.ok) throw new Error(res.error);
+    return res.data;
+  },
 
-  disconnect: (providerId: string): Promise<UserProvider> =>
-    apiRequest<UserProvider>(ENDPOINTS.provider.disconnect(providerId), "POST"),
+  get: async (providerId: string): Promise<UserProvider> => {
+    const res = await apiRequest<UserProvider>(ENDPOINTS.provider.get(providerId));
+    if (!res.ok) throw new Error(res.error);
+    return res.data;
+  },
 
-  get: (providerId: string): Promise<UserProvider> =>
-    apiRequest<UserProvider>(ENDPOINTS.provider.get(providerId)),
+  update: async (providerId: string, input: UpdateProviderInput): Promise<UserProvider> => {
+    const res = await apiRequest<UserProvider>(
+      ENDPOINTS.provider.update(providerId),
+      "PATCH",
+      input,
+    );
+    if (!res.ok) throw new Error(res.error);
+    return res.data;
+  },
 
-  update: (providerId: string, input: UpdateProviderInput): Promise<UserProvider> =>
-    apiRequest<UserProvider>(ENDPOINTS.provider.update(providerId), "PATCH", input),
+  remove: async (providerId: string): Promise<void> => {
+    const res = await apiRequest<void>(ENDPOINTS.provider.remove(providerId), "DELETE");
+    if (!res.ok) throw new Error(res.error);
+    return res.data;
+  },
 
-  remove: (providerId: string): Promise<void> =>
-    apiRequest<void>(ENDPOINTS.provider.remove(providerId), "DELETE"),
-
-  models: (providerId: string): Promise<Model[]> =>
-    apiRequest<Model[]>(ENDPOINTS.provider.models(providerId)),
+  models: async (providerId: string): Promise<Model[]> => {
+    const res = await apiRequest<Model[]>(ENDPOINTS.provider.models(providerId));
+    if (!res.ok) throw new Error(res.error);
+    return res.data;
+  },
 };

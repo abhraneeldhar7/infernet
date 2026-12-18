@@ -1,6 +1,4 @@
-﻿import "server-only";
-
-import { apiRequest } from "@/lib/api/server";
+﻿import { apiRequest } from "@/lib/api/client";
 import { ENDPOINTS } from "@/lib/endpoints";
 import type { UsageLog } from "@/lib/schema";
 
@@ -25,6 +23,9 @@ function params(filters: UsageFilters): Record<string, string> {
 }
 
 export const usageService = {
-  logs: (filters: UsageFilters): Promise<UsageLog[]> =>
-    apiRequest<UsageLog[]>(ENDPOINTS.usage.logs(params(filters))),
+  logs: async (filters: UsageFilters): Promise<UsageLog[]> => {
+    const res = await apiRequest<UsageLog[]>(ENDPOINTS.usage.logs(params(filters)));
+    if (!res.ok) throw new Error(res.error);
+    return res.data;
+  },
 };
