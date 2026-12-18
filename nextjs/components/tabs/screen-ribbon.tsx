@@ -19,7 +19,7 @@ export default function ScreenRibbon({
   entityKind,
 }: ScreenRibbonProps) {
   return (
-    <div className="w-full flex items-center justify-between px-3 md:px-3 py-2.5 border-b bg-background">
+    <div className="w-full flex items-center justify-between px-3 py-2.5 border-b bg-background">
       <div className="flex items-center gap-2.5 md:gap-3">
         <Image src="/logos/infernet_logo_dark_transparent_trimmed.png" className="h-[25px] w-[25px] dark:hidden block object-cover" alt="" height={100} width={100} />
         <Image src="/logos/infernet_logo_light_transparent_trimmed.png" className="h-[25px] w-[25px] hidden dark:block object-cover" alt="" height={100} width={100} />

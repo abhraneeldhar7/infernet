@@ -6,26 +6,27 @@ import { workspaceService } from "@/lib/services/workspace";
 
 type WorkspaceProviderContext = {
   activeWorkspace: Workspace | null;
-  workspaces: Workspace[];
+  availableWorkspaces: Workspace[];
   setActiveWorkspace: (workspaceId: string) => void;
+  setWorkspaceData: (activeWorkspace: Workspace | null, availableWorkspaces: Workspace[]) => void;
 };
 
 const WorkspaceContext = createContext<WorkspaceProviderContext | null>(null);
 
 export function WorkspaceProvider({
-  initialActive,
-  initialWorkspaces,
+  initialActiveWorkspace,
+  initialAvailableWorkspaces,
   children,
 }: {
-  initialActive: Workspace | null;
-  initialWorkspaces: Workspace[];
+  initialActiveWorkspace: Workspace | null;
+  initialAvailableWorkspaces: Workspace[];
   children: ReactNode;
 }) {
-  const [activeWorkspace, setActiveWorkspaceState] = useState<Workspace | null>(initialActive);
-  const [workspaces, setWorkspacesState] = useState<Workspace[]>(initialWorkspaces);
+  const [activeWorkspace, setActiveWorkspaceState] = useState<Workspace | null>(initialActiveWorkspace);
+  const [availableWorkspaces, setAvailableWorkspacesState] = useState<Workspace[]>(initialAvailableWorkspaces);
 
   const setActiveWorkspace = (workspaceId: string) => {
-    const workspace = workspaces.find((w) => w.workspace_id === workspaceId);
+    const workspace = availableWorkspaces.find((w) => w.workspace_id === workspaceId);
     if (workspace) {
       setActiveWorkspaceState(workspace);
     }
@@ -34,8 +35,18 @@ export function WorkspaceProvider({
     });
   };
 
+  const setWorkspaceData = (
+    activeWorkspace: Workspace | null,
+    availableWorkspaces: Workspace[],
+  ) => {
+    setActiveWorkspaceState(activeWorkspace);
+    setAvailableWorkspacesState(availableWorkspaces);
+  };
+
   return (
-    <WorkspaceContext.Provider value={{ activeWorkspace, workspaces, setActiveWorkspace }}>
+    <WorkspaceContext.Provider
+      value={{ activeWorkspace, availableWorkspaces, setActiveWorkspace, setWorkspaceData }}
+    >
       {children}
     </WorkspaceContext.Provider>
   );

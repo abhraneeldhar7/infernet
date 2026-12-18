@@ -16,11 +16,11 @@ type OnboardingScreen = "user-details" | "connect-provider" | "create-card";
 
 export default function WelcomeScreen({
   initialUser,
-  initialWorkspace,
+  initialActiveWorkspace,
   redirectUrl,
 }: {
   initialUser: User;
-  initialWorkspace: Workspace | null;
+  initialActiveWorkspace: Workspace | null;
   redirectUrl: string;
 }) {
   const router = useRouter();
@@ -29,7 +29,7 @@ export default function WelcomeScreen({
   const [user, setUser] = useState<User>(initialUser);
   const [catalogue, setCatalogue] = useState<ProviderInfo[]>([]);
   const [connectedUserProviders, setConnectedUserProviders] = useState<UserProvider[]>([]);
-  const [workspace, setWorkspace] = useState<Workspace | null>(initialWorkspace);
+  const [activeWorkspace] = useState<Workspace | null>(initialActiveWorkspace);
   const [currentScreen, setCurrentScreen] = useState<OnboardingScreen>("user-details");
 
   const handleFinishOnboarding = async () => {
@@ -48,7 +48,7 @@ export default function WelcomeScreen({
       {currentScreen == "user-details" &&
         <UserDetailsScreen
           user={user}
-          workspace={workspace!}
+          activeWorkspace={activeWorkspace!}
           setUser={setUser}
           setCatalogue={setCatalogue}
           setConnectedUserProviders={setConnectedUserProviders}
@@ -57,7 +57,7 @@ export default function WelcomeScreen({
       }
       {currentScreen == "connect-provider" &&
         <ConnectProviderScreen
-          workspace={workspace!}
+          activeWorkspace={activeWorkspace!}
           catalogue={catalogue}
           connectedUserProviders={connectedUserProviders}
           setConnectedUserProviders={setConnectedUserProviders}
@@ -66,7 +66,7 @@ export default function WelcomeScreen({
       }
       {currentScreen == "create-card" &&
         <CreateCardScreen
-          workspace={workspace!}
+          activeWorkspace={activeWorkspace!}
           user={user}
           catalogue={catalogue}
           connectedUserProviders={connectedUserProviders}

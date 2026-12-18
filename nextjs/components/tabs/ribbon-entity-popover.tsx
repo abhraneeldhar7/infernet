@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 
 import RibbonEntityPopoverInteractive from "@/components/tabs/ribbon-entity-popover-interactive";
 import { workspaceService } from "@/lib/services/workspace";
+import { userService } from "@/lib/services/user";
 import { cardService } from "@/lib/services/card";
 import { providerService } from "@/lib/services/provider";
 
@@ -14,10 +15,11 @@ export type RibbonEntity = {
 export type EntityKind = "workspace" | "card" | "pool";
 
 const getActiveWorkspace = cache(() => workspaceService.active());
-const getCard = cache((cardId: string) => cardService.get(cardId));
-const getCards = cache((workspaceId: string) => cardService.list(workspaceId));
-const getProvider = cache((poolId: string) => providerService.get(poolId));
-const getProviders = cache((workspaceId: string) => providerService.list(workspaceId));
+const getMe = cache(() => userService.me());
+const getActiveCard = cache((cardId: string) => cardService.get(cardId));
+const getAvailableCards = cache((workspaceId: string) => cardService.list(workspaceId));
+const getActivePool = cache((poolId: string) => providerService.get(poolId));
+const getAvailablePools = cache((workspaceId: string) => providerService.list(workspaceId));
 
 type RibbonEntityPopoverProps = {
   activeEntityId?: string;
@@ -28,28 +30,34 @@ export default async function RibbonEntityPopover({
   activeEntityId,
   entityKind,
 }: RibbonEntityPopoverProps) {
+  const [
+    { active: activeWorkspace, workspaces: availableWorkspaces },
+    { user },
+  ] = await Promise.all([getActiveWorkspace(), getMe()]);
+
   let activeEntity: RibbonEntity | null = null;
   let entities: RibbonEntity[] = [];
 
   if (entityKind === "workspace") {
-    const { active, workspaces } = await getActiveWorkspace();
-    activeEntity = active ? { id: active.workspace_id, name: active.name } : null;
-    entities = workspaces.map((w) => ({ id: w.workspace_id, name: w.name }));
+    activeEntity = activeWorkspace
+      ? { id: activeWorkspace.workspace_id, name: activeWorkspace.name }
+      : null;
+    entities = availableWorkspaces.map((w) => ({ id: w.workspace_id, name: w.name }));
   } else if (entityKind === "card" && activeEntityId) {
     try {
-      const card = await getCard(activeEntityId);
-      const cards = await getCards(card.workspace_id);
-      activeEntity = { id: card.card_id, name: card.name };
-      entities = cards.map((c) => ({ id: c.card_id, name: c.name }));
+      const activeCard = await getActiveCard(activeEntityId);
+      const availableCards = await getAvailableCards(activeCard.workspace_id);
+      activeEntity = { id: activeCard.card_id, name: activeCard.name };
+      entities = availableCards.map((c) => ({ id: c.card_id, name: c.name }));
     } catch {
       notFound();
     }
   } else if (entityKind === "pool" && activeEntityId) {
     try {
-      const pool = await getProvider(activeEntityId);
-      const pools = await getProviders(pool.workspace_id);
-      activeEntity = { id: pool.provider_id, name: pool.name };
-      entities = pools.map((p) => ({ id: p.provider_id, name: p.name }));
+      const activePool = await getActivePool(activeEntityId);
+      const availablePools = await getAvailablePools(activePool.workspace_id);
+      activeEntity = { id: activePool.provider_id, name: activePool.name };
+      entities = availablePools.map((p) => ({ id: p.provider_id, name: p.name }));
     } catch {
       notFound();
     }
@@ -60,6 +68,9 @@ export default async function RibbonEntityPopover({
       activeEntity={activeEntity}
       entities={entities}
       entityKind={entityKind}
+      activeWorkspace={activeWorkspace}
+      availableWorkspaces={availableWorkspaces}
+      user={user}
     />
   );
 }

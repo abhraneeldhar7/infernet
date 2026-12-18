@@ -20,7 +20,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { CheckIcon, CopyIcon, KeySquareIcon } from "lucide-react";
 
 type CreateCardScreenProps = {
-  workspace: Workspace;
+  activeWorkspace: Workspace;
   user: User;
   catalogue: ProviderInfo[];
   connectedUserProviders: UserProvider[];
@@ -28,7 +28,7 @@ type CreateCardScreenProps = {
 };
 
 export default function CreateCardScreen({
-  workspace,
+  activeWorkspace,
   user,
   catalogue,
   connectedUserProviders,
@@ -79,7 +79,7 @@ export default function CreateCardScreen({
   }, [selectedProvider]);
 
   const previewCard = buildPreviewCard({
-    workspace,
+    activeWorkspace,
     user,
     provider: selectedProvider,
     name: cardName,
@@ -113,7 +113,7 @@ export default function CreateCardScreen({
       </div>
 
       <div className="fadeInUp w-full" style={{ animationDelay: "100ms" }}>
-        <AccessCard card={previewCard} usage={{ usedTokens: 0 }} />
+        <AccessCard card={previewCard} />
       </div>
 
       <FieldGroup className="mt-2">
@@ -310,7 +310,7 @@ export default function CreateCardScreen({
           if (loading || !selectedProvider) return;
           setLoading(true);
           try {
-            const res = await cardService.create(workspace.workspace_id, {
+            const res = await cardService.create(activeWorkspace.workspace_id, {
               provider_id: selectedProvider.provider_id,
               name: cardName,
               model_id: selectedModel?.model_id ?? null,

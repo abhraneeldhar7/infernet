@@ -25,7 +25,7 @@ import { AppLogo } from "../appLogo";
 import Link from "next/link";
 
 type ConnectProviderScreenProps = {
-  workspace: Workspace;
+  activeWorkspace: Workspace;
   catalogue: ProviderInfo[];
   connectedUserProviders: UserProvider[];
   setConnectedUserProviders: Dispatch<SetStateAction<UserProvider[]>>;
@@ -33,7 +33,7 @@ type ConnectProviderScreenProps = {
 };
 
 export default function ConnectProviderScreen({
-  workspace,
+  activeWorkspace,
   catalogue,
   connectedUserProviders,
   setConnectedUserProviders,
@@ -60,7 +60,7 @@ export default function ConnectProviderScreen({
     setConnectLoading(key);
     try {
       const providerInfo = catalogue.find((p) => p.provider_data.key === key);
-      const updated = await providerService.connect(workspace.workspace_id, {
+      const updated = await providerService.connect(activeWorkspace.workspace_id, {
         provider_key: key,
         api_key: connectApiKey,
         name: providerInfo?.provider_data.label ?? key,

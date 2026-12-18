@@ -7,6 +7,7 @@ import type { User } from "@/lib/schema";
 
 type UserProviderContext = {
   user: User | null;
+  setUser: (user: User | null) => void;
   logout: () => Promise<void>;
 };
 
@@ -29,7 +30,7 @@ export function UserProvider({
   };
 
   return (
-    <UserContext.Provider value={{ user, logout }}>
+    <UserContext.Provider value={{ user, setUser, logout }}>
       {children}
     </UserContext.Provider>
   );

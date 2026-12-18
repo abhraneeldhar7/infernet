@@ -1,9 +1,11 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ChevronDown, PlusIcon } from "lucide-react";
 import { useWorkspaceProvider } from "@/components/providers/workspace-provider";
+import { useUserProvider } from "@/components/providers/user-provider";
+import type { User, Workspace } from "@/lib/schema";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -62,17 +64,29 @@ type RibbonEntityPopoverInteractiveProps = {
   activeEntity: RibbonEntity | null;
   entities: RibbonEntity[];
   entityKind: EntityKind;
+  activeWorkspace: Workspace | null;
+  availableWorkspaces: Workspace[];
+  user: User | null;
 };
 
 export default function RibbonEntityPopoverInteractive({
   activeEntity,
   entities,
   entityKind,
+  activeWorkspace,
+  availableWorkspaces,
+  user,
 }: RibbonEntityPopoverInteractiveProps) {
   const router = useRouter();
-  const { setActiveWorkspace } = useWorkspaceProvider();
+  const { setActiveWorkspace, setWorkspaceData } = useWorkspaceProvider();
+  const { setUser } = useUserProvider();
   const [open, setOpen] = useState(false);
   const [createOpen, setCreateOpen] = useState(false);
+
+  useEffect(() => {
+    setUser(user);
+    setWorkspaceData(activeWorkspace, availableWorkspaces);
+  }, [user, activeWorkspace, availableWorkspaces, setUser, setWorkspaceData]);
 
   const selectEntity = async (entity: RibbonEntity) => {
     setOpen(false);
@@ -87,14 +101,14 @@ export default function RibbonEntityPopoverInteractive({
     <>
       <Popover open={open} onOpenChange={setOpen}>
         <PopoverTrigger>
-          <div className="flex items-center gap-2 leading-none transition-all rounded-sm hover:bg-muted p-1 pr-2.5">
-            <p className="text-sm truncate max-w-[140px] md:max-w-[120px] w-full">
+          <div className="flex items-center gap-2 leading-none transition-all rounded-sm hover:bg-muted py-1.5 px-2.5">
+            <p className="text-sm truncate max-w-[140px] md:max-w-[250px] w-full">
               {activeEntity?.name ?? ""}
             </p>
             <ChevronDown size={16} />
           </div>
         </PopoverTrigger>
-        <PopoverContent align="start" className="md:w-50">
+        <PopoverContent align="start" className="w-fit md:max-w-70">
           {entities.map((entity) => (
             <div
               key={entity.id}
@@ -125,9 +139,14 @@ export default function RibbonEntityPopoverInteractive({
         </PopoverContent>
       </Popover>
 
-      <CreateWorkspaceDialog open={createOpen} onOpenChange={setCreateOpen} />
-      <CreateCardDialog open={createOpen} onOpenChange={setCreateOpen} />
-      <CreatePoolDialog open={createOpen} onOpenChange={setCreateOpen} />
+      {entityKind == "workspace" &&
+        <CreateWorkspaceDialog open={createOpen} onOpenChange={setCreateOpen} />}
+      {entityKind == "card" &&
+        <CreateCardDialog open={createOpen} onOpenChange={setCreateOpen} />
+      }
+      {entityKind == "pool" &&
+        <CreatePoolDialog open={createOpen} onOpenChange={setCreateOpen} />
+      }
     </>
   );
 }

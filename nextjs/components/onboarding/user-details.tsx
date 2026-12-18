@@ -17,7 +17,7 @@ import type { User, UserProvider, Workspace } from "@/lib/schema";
 
 type UserDetailsScreenProps = {
   user: User;
-  workspace: Workspace;
+  activeWorkspace: Workspace;
   setUser: (user: User) => void;
   setCatalogue: Dispatch<SetStateAction<ProviderInfo[]>>;
   setConnectedUserProviders: Dispatch<SetStateAction<UserProvider[]>>;
@@ -26,7 +26,7 @@ type UserDetailsScreenProps = {
 
 export function UserDetailsScreen({
   user,
-  workspace,
+  activeWorkspace,
   setUser,
   setCatalogue,
   setConnectedUserProviders,
@@ -55,7 +55,7 @@ export function UserDetailsScreen({
       setUser(updated);
       const [catalogue, userProviders] = await Promise.all([
         providerService.catalogue(),
-        providerService.list(workspace.workspace_id),
+        providerService.list(activeWorkspace.workspace_id),
       ]);
       setCatalogue(catalogue);
       setConnectedUserProviders(userProviders);

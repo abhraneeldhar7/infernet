@@ -1,6 +1,6 @@
 "use client";
 
-import { usePathname, useRouter } from "next/navigation";
+import { useState } from "react";
 
 import AccessCard from "@/components/access-card/access-card";
 import StatCard from "@/components/shared/stat-card";
@@ -9,24 +9,23 @@ import UsageMetricToggle from "@/components/shared/usage-metric-toggle";
 import UsageRangeSelector from "@/components/shared/usage-range-selector";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
-import type { UsageLog } from "@/lib/schema";
+import type { UsageLog, UserProvider } from "@/lib/schema";
+import type { CardWithNames } from "@/lib/services/card";
+import { usageService } from "@/lib/services/usage";
 import { formatNumber } from "@/lib/utils";
-import type { UsageSummary } from "@/lib/usage/aggregation";
-import type { DashboardCard } from "@/lib/usage/queries";
+import { filterUsageForSelection } from "@/lib/usage/aggregation";
 import {
-  rangeToQuery,
+  DEFAULT_USAGE_RANGE,
+  usageRangeDates,
   type UsageMetric,
   type UsageRangeSelection,
 } from "@/lib/usage/range";
 
 type DashboardViewProps = {
-  cards: DashboardCard[];
-  providersCount: number;
+  activeWorkspaceId: string;
+  availableCards: CardWithNames[];
+  availablePools: UserProvider[];
   logs: UsageLog[];
-  summary: UsageSummary;
-  range: UsageRangeSelection;
-  metric: UsageMetric;
-  loading?: boolean;
 };
 
 function formatUsd(value: number): string {
@@ -35,48 +34,61 @@ function formatUsd(value: number): string {
   });
 }
 
+function totalTokens(logs: UsageLog[]): number {
+  return logs.reduce((total, log) => total + log.total_tokens, 0);
+}
+
+function totalCost(logs: UsageLog[]): number {
+  return logs.reduce((total, log) => total + log.cost_usd, 0);
+}
+
+function requestCount(logs: UsageLog[]): number {
+  return logs.length;
+}
+
+function poolCount(availablePools: UserProvider[]): number {
+  return availablePools.length;
+}
+
 export default function DashboardView({
-  cards,
-  providersCount,
-  logs,
-  summary,
-  range,
-  metric,
-  loading = false,
+  activeWorkspaceId,
+  availableCards: initialAvailableCards,
+  availablePools: initialAvailablePools,
+  logs: initialLogs,
 }: DashboardViewProps) {
-  const router = useRouter();
-  const pathname = usePathname();
+  const [availableCards] = useState(initialAvailableCards);
+  const [availablePools] = useState(initialAvailablePools);
+  const [logs, setLogs] = useState(initialLogs);
+  const [range, setRange] = useState<UsageRangeSelection>(DEFAULT_USAGE_RANGE);
+  const [metric, setMetric] = useState<UsageMetric>("tokens");
+  const [loadingUsage, setLoadingUsage] = useState(false);
 
-  const navigate = (nextRange: UsageRangeSelection, nextMetric: UsageMetric) => {
-    const params = new URLSearchParams();
-    for (const [key, value] of Object.entries(rangeToQuery(nextRange))) {
-      params.set(key, value);
+  const handleRangeChange = async (nextRange: UsageRangeSelection) => {
+    setRange(nextRange);
+    setLoadingUsage(true);
+    try {
+      const data = await usageService.logs({
+        workspaceId: activeWorkspaceId,
+        ...usageRangeDates(nextRange),
+      });
+      setLogs(filterUsageForSelection(data, nextRange));
+    } catch (error) {
+      console.error(error);
+    } finally {
+      setLoadingUsage(false);
     }
-    if (nextMetric !== "tokens") {
-      params.set("metric", nextMetric);
-    }
-    const query = params.toString();
-    router.push(query ? `${pathname}?${query}` : pathname);
-  };
-
-  const handleRangeChange = (next: UsageRangeSelection) => {
-    navigate(next, metric);
-  };
-
-  const handleMetricChange = (next: UsageMetric) => {
-    navigate(range, next);
   };
 
   return (<div className="content-max mx-auto">
     <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-      <StatCard value={formatNumber(summary.totalTokens)} label="tokens used" loading={loading} />
-      <StatCard value={formatUsd(summary.totalCost)} label="USD" loading={loading} />
+      <StatCard value={formatNumber(totalTokens(logs))} label="tokens used" loading={loadingUsage} />
+      <StatCard value={formatUsd(totalCost(logs))} label="USD" loading={loadingUsage} />
       <StatCard
-        value={summary.requestCount.toLocaleString("en-US")}
+        value={requestCount(logs).toLocaleString("en-US")}
         label="Requests"
-        loading={loading}
+        loading={loadingUsage}
       />
-      <StatCard value={providersCount.toLocaleString("en-US")} label="Providers" />
+      <StatCard value={poolCount(availablePools).toLocaleString("en-US")} label="Providers" />
     </div>
 
     <div className="mt-3 h-15">
@@ -86,7 +98,7 @@ export default function DashboardView({
     <div className="mt-10 space-y-10">
       <div className="flex justify-between">
         <Label>Usage</Label>
-        <UsageMetricToggle value={metric} onChange={handleMetricChange} />
+        <UsageMetricToggle value={metric} onChange={setMetric} />
       </div>
       <UsageChart logs={logs} metric={metric} range={range} />
     </div>
@@ -96,11 +108,10 @@ export default function DashboardView({
         <Button>Create Card</Button>
       </div>
       <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-        {cards.map((card, index) => (
+        {availableCards.map((card, index) => (
           <AccessCard
             key={card.card_id}
             card={card}
-            usage={card.usage}
             className={index === 0 ? "flex-1" : undefined}
           />
         ))}

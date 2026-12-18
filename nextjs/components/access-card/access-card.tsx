@@ -6,21 +6,17 @@ import type { CardWithNames } from "@/lib/services/card";
 
 export interface AccessCardProps {
   card: CardWithNames;
-  usage?: {
-    usedTokens: number;
-  };
   className?: string;
 }
 
 export default function AccessCard({
   card,
-  usage,
   className,
 }: AccessCardProps) {
   const providerModel = [card.provider_name, card.model_name]
     .filter(Boolean)
     .join(" / ");
-  const usedTokens = usage?.usedTokens ?? 0;
+  const usedTokens = card.used_tokens ?? 0;
   const tokenLimit = card.token_limit;
   const tokenText =
     tokenLimit === null
