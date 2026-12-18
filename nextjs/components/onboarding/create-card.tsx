@@ -302,7 +302,7 @@ export default function CreateCardScreen({
       </Dialog>
 
       <Button
-        disabled={!selectedProvider || loading}
+        disabled={!selectedProvider || loading || !selectedModel}
         className="w-full"
         size="lg"
         loading={loading}

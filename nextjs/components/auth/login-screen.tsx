@@ -107,9 +107,10 @@ export function LoginScreen() {
                 <Button
                   key={strategy}
                   variant="ghost"
+                  loading={pendingOAuth == strategy}
                   disabled={isAnyLoading}
                   className="fadeInUp"
-                  style={{ animationDelay: `${index+2}00ms` }}
+                  style={{ animationDelay: `${index + 2}00ms` }}
                   onClick={() => handleOAuth(strategy)}
                 >
                   {icon()}
