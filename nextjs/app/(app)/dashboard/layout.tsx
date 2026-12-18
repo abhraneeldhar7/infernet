@@ -1,7 +1,5 @@
-import { Suspense } from "react";
-
 import ScreenShell from "@/components/layout/screen-shell";
-import WorkspaceRibbon from "@/components/tabs/workspace-ribbon";
+import ScreenRibbon from "@/components/tabs/screen-ribbon";
 import type { ScreenTab } from "@/components/tabs/screen-tabs";
 
 const WORKSPACE_TABS: ScreenTab[] = [
@@ -14,11 +12,7 @@ const WORKSPACE_TABS: ScreenTab[] = [
 export default function DashboardLayout({ children }: { children: React.ReactNode }) {
   return (
     <ScreenShell
-      ribbon={
-        <Suspense>
-          <WorkspaceRibbon />
-        </Suspense>
-      }
+      ribbon={<ScreenRibbon entityKind="workspace" />}
       tabs={WORKSPACE_TABS}
     >
       {children}

@@ -29,7 +29,9 @@ export function WorkspaceProvider({
     if (workspace) {
       setActiveWorkspaceState(workspace);
     }
-    void workspaceService.setActive(workspaceId);
+    void workspaceService.setActive(workspaceId).catch((err) => {
+      console.error(err);
+    });
   };
 
   return (

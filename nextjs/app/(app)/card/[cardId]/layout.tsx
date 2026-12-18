@@ -1,12 +1,8 @@
-import { Suspense } from "react";
-import { notFound } from "next/navigation";
-
 export const dynamic = "force-dynamic";
 
 import ScreenShell from "@/components/layout/screen-shell";
-import CardRibbon from "@/components/tabs/card-ribbon";
+import ScreenRibbon from "@/components/tabs/screen-ribbon";
 import type { ScreenTab } from "@/components/tabs/screen-tabs";
-import { cardService } from "@/lib/services/card";
 
 export default async function CardLayout({
   children,
@@ -17,12 +13,6 @@ export default async function CardLayout({
 }) {
   const { cardId } = await params;
 
-  try {
-    await cardService.get(cardId);
-  } catch {
-    notFound();
-  }
-
   const tabs: ScreenTab[] = [
     { label: "Info", href: `/card/${cardId}` },
     { label: "Usage", href: `/card/${cardId}/usage` },
@@ -31,11 +21,7 @@ export default async function CardLayout({
 
   return (
     <ScreenShell
-      ribbon={
-        <Suspense>
-          <CardRibbon cardId={cardId} />
-        </Suspense>
-      }
+      ribbon={<ScreenRibbon entityKind="card" activeEntityId={cardId} />}
       tabs={tabs}
     >
       {children}
