@@ -86,7 +86,7 @@ export default function RibbonEntityPopoverInteractive({
   useEffect(() => {
     setUser(user);
     setWorkspaceData(activeWorkspace, availableWorkspaces);
-  }, [user, activeWorkspace, availableWorkspaces, setUser, setWorkspaceData]);
+  }, [user, activeWorkspace, availableWorkspaces]);
 
   const selectEntity = async (entity: RibbonEntity) => {
     setOpen(false);
