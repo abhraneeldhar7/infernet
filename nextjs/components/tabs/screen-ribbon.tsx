@@ -4,6 +4,8 @@ import RibbonEntityPopover from "@/components/tabs/ribbon-entity-popover";
 import RibbonCommand from "@/components/tabs/ribbon-command";
 import UserPopover from "@/components/ui/user-popover";
 import type { RibbonEntity, EntityKind } from "@/components/tabs/ribbon-entity-popover";
+import { Suspense } from "react";
+import { Skeleton } from "../ui/skeleton";
 
 export type { RibbonEntity, EntityKind };
 
@@ -24,7 +26,9 @@ export default function ScreenRibbon({
 
         <span className="leading-none font-bold text-muted-foreground">/</span>
 
-        <RibbonEntityPopover activeEntityId={activeEntityId} entityKind={entityKind} />
+        <Suspense fallback={<Skeleton className="h-[25px] w-20" />}>
+          <RibbonEntityPopover activeEntityId={activeEntityId} entityKind={entityKind} />
+        </Suspense>
       </div>
 
       <div className="flex items-center gap-3">

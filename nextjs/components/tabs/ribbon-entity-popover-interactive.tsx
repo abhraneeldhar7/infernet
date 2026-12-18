@@ -1,0 +1,133 @@
+"use client";
+
+import { useState } from "react";
+import { useRouter } from "next/navigation";
+import { ChevronDown, PlusIcon } from "lucide-react";
+import { useWorkspaceProvider } from "@/components/providers/workspace-provider";
+import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { cn } from "cn";
+import type { RibbonEntity, EntityKind } from "@/components/tabs/ribbon-entity-popover";
+
+function initials(name: string) {
+  if (!name) return "?";
+  return name
+    .split(" ")
+    .slice(0, 2)
+    .map((part) => part[0]?.toUpperCase() ?? "")
+    .join("");
+}
+
+function CreateWorkspaceDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>Create workspace</DialogTitle>
+          <DialogDescription>A workspace is where you can add your providers and cards.</DialogDescription>
+        </DialogHeader>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function CreateCardDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>Create Card</DialogTitle>
+          <DialogDescription>You make one access card for each then monitor and control their inference.</DialogDescription>
+        </DialogHeader>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function CreatePoolDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>Connect Pool</DialogTitle>
+          <DialogDescription>Add your inference providers which will power your apps.</DialogDescription>
+        </DialogHeader>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+type RibbonEntityPopoverInteractiveProps = {
+  activeEntity: RibbonEntity | null;
+  entities: RibbonEntity[];
+  entityKind: EntityKind;
+};
+
+export default function RibbonEntityPopoverInteractive({
+  activeEntity,
+  entities,
+  entityKind,
+}: RibbonEntityPopoverInteractiveProps) {
+  const router = useRouter();
+  const { setActiveWorkspace } = useWorkspaceProvider();
+  const [open, setOpen] = useState(false);
+  const [createOpen, setCreateOpen] = useState(false);
+
+  const selectEntity = async (entity: RibbonEntity) => {
+    setOpen(false);
+    if (entityKind === "workspace") {
+      void setActiveWorkspace(entity.id);
+      return;
+    }
+    router.push(`/${entityKind}/${entity.id}`);
+  };
+
+  return (
+    <>
+      <Popover open={open} onOpenChange={setOpen}>
+        <PopoverTrigger>
+          <div className="flex items-center gap-2 leading-none transition-all rounded-sm hover:bg-muted p-1 pr-2.5">
+            <p className="text-sm truncate max-w-[140px] md:max-w-[120px] w-full">
+              {activeEntity?.name ?? ""}
+            </p>
+            <ChevronDown size={16} />
+          </div>
+        </PopoverTrigger>
+        <PopoverContent align="start" className="md:w-50">
+          {entities.map((entity) => (
+            <div
+              key={entity.id}
+              onClick={() => void selectEntity(entity)}
+              className={cn(
+                "flex items-center gap-2 leading-none transition-all rounded-sm hover:bg-muted p-1 pr-2.5 cursor-pointer",
+                entity.id === activeEntity?.id && "bg-muted/80",
+              )}
+            >
+              <div className="text-background rounded-xs p-1 flex items-center justify-center text-[11px] h-[27px] w-[27px] bg-foreground shrink-0">
+                {initials(entity.name)}
+              </div>
+              <p className="text-sm truncate w-full">{entity.name}</p>
+            </div>
+          ))}
+          <Button
+            variant="secondary"
+            size="sm"
+            className="rounded-sm"
+            onClick={() => {
+              setOpen(false);
+              setCreateOpen(true);
+            }}
+          >
+            <PlusIcon />
+            {entityKind === "workspace" ? "Create workspace" : entityKind === "card" ? "Create card" : "Create pool"}
+          </Button>
+        </PopoverContent>
+      </Popover>
+
+      <CreateWorkspaceDialog open={createOpen} onOpenChange={setCreateOpen} />
+      <CreateCardDialog open={createOpen} onOpenChange={setCreateOpen} />
+      <CreatePoolDialog open={createOpen} onOpenChange={setCreateOpen} />
+    </>
+  );
+}
