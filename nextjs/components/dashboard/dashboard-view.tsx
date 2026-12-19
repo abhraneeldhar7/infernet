@@ -13,7 +13,6 @@ import type { UsageLog, UserProvider } from "@/lib/schema";
 import type { CardWithNames } from "@/lib/services/card";
 import { usageService } from "@/lib/services/usage";
 import { formatNumber } from "@/lib/utils";
-import { filterUsageForSelection } from "@/lib/usage/aggregation";
 import {
   DEFAULT_USAGE_RANGE,
   usageRangeDates,
@@ -71,7 +70,7 @@ export default function DashboardView({
         workspaceId: activeWorkspaceId,
         ...usageRangeDates(nextRange),
       });
-      setLogs(filterUsageForSelection(data, nextRange));
+      setLogs(data);
     } catch (error) {
       console.error(error);
     } finally {

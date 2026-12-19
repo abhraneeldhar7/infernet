@@ -1,5 +1,5 @@
 import uuid
-from datetime import date, datetime, time, timedelta, timezone
+from datetime import datetime, timezone
 from decimal import Decimal
 
 from sqlalchemy import select
@@ -8,14 +8,6 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.schema import CostSource, UsageLog, UsageStatus
 from utils.helpers import utcnow
 from app.repositories.base import usage_log_repository
-
-
-def _start_of_day(value: date) -> datetime:
-    return datetime.combine(value, time.min, tzinfo=timezone.utc)
-
-
-def _end_of_day(value: date) -> datetime:
-    return datetime.combine(value + timedelta(days=1), time.min, tzinfo=timezone.utc) - timedelta(microseconds=1)
 
 
 def _filters(
@@ -98,17 +90,15 @@ class UsageService:
         self,
         db: AsyncSession,
         workspace_id: uuid.UUID,
-        from_: date | None = None,
-        to: date | None = None,
+        from_: datetime | None = None,
+        to: datetime | None = None,
         card_id: uuid.UUID | None = None,
         provider_id: uuid.UUID | None = None,
         model_id: str | None = None,
     ) -> list[UsageLog]:
-        since = _start_of_day(from_) if from_ is not None else None
-        until = _end_of_day(to) if to is not None else None
         statement = (
             select(UsageLog)
-            .where(*_filters(workspace_id, since, until, card_id, provider_id, model_id))
+            .where(*_filters(workspace_id, from_, to, card_id, provider_id, model_id))
             .order_by(UsageLog.created_at.desc())
         )
         return list((await db.execute(statement)).scalars().all())

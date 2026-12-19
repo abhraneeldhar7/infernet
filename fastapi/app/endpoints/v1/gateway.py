@@ -42,6 +42,7 @@ async def list_models(response: Response, db: AsyncSession = Depends(get_db)) ->
             }
         )
         data.append(entry)
+    response.headers["Cache-Control"] = "public, max-age=86400"
     return {"object": "list", "data": data}
 
 

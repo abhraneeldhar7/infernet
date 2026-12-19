@@ -45,7 +45,6 @@ async function send<T>(
       ...(body === undefined || body instanceof FormData ? {} : { "Content-Type": "application/json" }),
     },
     body: body === undefined ? undefined : body instanceof FormData ? body : JSON.stringify(body),
-    cache: "no-store",
   });
 
   if (!response.ok) {

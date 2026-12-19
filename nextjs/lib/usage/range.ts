@@ -23,7 +23,10 @@ export function usageRangeDates(
   const today = format(now, "yyyy-MM-dd");
   if (selection.range === "1h") {
     const fromDate = now.getHours() < 1 ? subDays(now, 1) : now;
-    return { from: format(fromDate, "yyyy-MM-dd"), to: today };
+    return {
+      from: format(fromDate, "yyyy-MM-dd'T'HH:mm"),
+      to: format(now, "yyyy-MM-dd'T'HH:mm"),
+    };
   }
   if (selection.range === "7d") {
     return { from: format(subDays(now, 7), "yyyy-MM-dd"), to: today };
