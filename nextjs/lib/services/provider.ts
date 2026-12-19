@@ -69,8 +69,14 @@ export const providerService = {
     return res.data;
   },
 
-  remove: async (providerId: string): Promise<void> => {
-    const res = await apiRequest<void>(ENDPOINTS.provider.remove(providerId), "DELETE");
+  delete: async (providerId: string): Promise<void> => {
+    const res = await apiRequest<void>(ENDPOINTS.provider.delete(providerId), "DELETE");
+    if (!res.ok) throw new Error(res.error);
+    return res.data;
+  },
+
+  disconnect: async (providerId: string): Promise<void> => {
+    const res = await apiRequest<void>(ENDPOINTS.provider.disconnect(providerId), "PATCH");
     if (!res.ok) throw new Error(res.error);
     return res.data;
   },

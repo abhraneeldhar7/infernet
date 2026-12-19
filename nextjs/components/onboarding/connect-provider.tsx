@@ -93,7 +93,7 @@ export default function ConnectProviderScreen({
 
     setDisconnectLoading(key);
     try {
-      await providerService.remove(linked.provider_id);
+      await providerService.delete(linked.provider_id);
 
       setConnectedUserProviders((prev: UserProvider[]) =>
         prev.filter((p: UserProvider) => p.provider_id !== linked.provider_id),

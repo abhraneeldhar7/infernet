@@ -112,6 +112,18 @@ async def delete_provider(provider_id: uuid.UUID, auth: Auth, db: Session) -> No
     await provider_service.delete(db, provider_id)
 
 
+@router.patch("/{provider_id}/disconnect", status_code=status.HTTP_204_NO_CONTENT)
+# disconnect a provider account (clear the stored encrypted api key)
+async def disconnect_provider(
+    provider_id: uuid.UUID, auth: Auth, db: Session
+) -> None:
+    provider = await provider_service.get(db, provider_id)
+    if provider is None:
+        raise NotFound("provider not found")
+    require_access(auth, str(provider.workspace_id), "edit-provider")
+    await provider_service.disconnect(db, provider)
+
+
 @router.get("/{provider_id}/models")
 # list indexed models for a provider account
 async def list_provider_models(

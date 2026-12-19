@@ -47,7 +47,8 @@ export const ENDPOINTS = {
     connect: (workspaceId: string) => build("/api/providers/connect", { workspace_id: workspaceId }),
     get: (providerId: string) => build("/api/providers/:providerId", { providerId }),
     update: (providerId: string) => build("/api/providers/:providerId", { providerId }),
-    remove: (providerId: string) => build("/api/providers/:providerId", { providerId }),
+    delete: (providerId: string) => build("/api/providers/:providerId", { providerId }),
+    disconnect: (providerId: string) => build("/api/providers/:providerId/disconnect", { providerId }),
     models: (providerId: string) => build("/api/providers/:providerId/models", { providerId }),
   },
   card: {

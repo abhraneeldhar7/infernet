@@ -78,6 +78,12 @@ class ProviderService:
         await user_provider_repository.delete(db, provider_id=provider_id)
         await get_cache().invalidate_provider(str(provider_id))
 
+    async def disconnect(self, db: AsyncSession, provider: UserProvider) -> UserProvider:
+        update_data = {"encrypted_key": None, "updated_at": utcnow()}
+        updated = await user_provider_repository.update(db, provider, update_data)
+        await get_cache().invalidate_provider(str(updated.provider_id))
+        return updated
+
     async def invalidate_for_workspace(self, db: AsyncSession, workspace_id: uuid.UUID) -> None:
         providers = await user_provider_repository.list(db, workspace_id=workspace_id)
         for provider in providers:
