@@ -123,7 +123,7 @@ export default function ConnectProviderScreen({
           return (
             <div
               key={provider_data.key}
-              className="fadeInUp p-3 bg-muted/30 rounded-sm flex items-center justify-between"
+              className="fadeInUp p-3 bg-muted rounded-sm flex items-center justify-between"
             >
               <div className="flex flex-col gap-3">
                 <span className="text-[0.6em] text-foreground/50 font-semibold leading-none">{provider_data.label}</span>
@@ -193,7 +193,7 @@ export default function ConnectProviderScreen({
                           <DialogDescription>Go to {<Link href={link.url} target="_blank" rel="noopener noreferrer" className="text-foreground/80 mx-0.5">{link.label}</Link>} for your key</DialogDescription>
                         </DialogHeader>
 
-                        <div className="h-50 rounded-md w-full bg-muted/60 flex items-center gap-5 justify-center relative overflow-hidden">
+                        <div className="h-50 rounded-md w-full bg-muted flex items-center gap-5 justify-center relative overflow-hidden">
                           {connectError === null ? (
                             <>
                               <AppLogo className="w-12" />
