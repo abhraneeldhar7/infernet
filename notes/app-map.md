@@ -12,3 +12,88 @@ usage endpoints and fucntions.
 cards by id and per workspace per user endpoints. total endpoints.
 implement cache headers on endpoitns needed.
 only implement auth gate on needed things.
+
+---
+
+
+
+/v1/chat/completions (OpenAI compatible)
+
+/v1/messages (Anthropic compatible, for Claude Code)
+
+/v1/models (unified model list)
+
+model = "infernet/auto" or "infernet/fast" or "infernet/reasoning"
+
+need per card/provider models list using api-key when card creation/card edit screen/models listing endpoint.
+
+For OpenCode and DSH users, Infernet dashboard provides a "copy configuration" button that generates ready-to-paste JSON snippets. Users don't need to understand the meaning of @ai-sdk/openai-compatible or baseURL.
+^^^^^^^^^^ add this to our mcp guides too.
+
+When OpenAI quota is exhausted, infernet/auto automatically routes to equivalent models
+
+cards -- connected to -- apps
+worksapce->listed apps
+i am a dev talking to agent -> opens infernet oauth (can be existing user or new, this is the agent connecting to infernet mcp) -- user signs in from login page -> now agent can list the app to infernet.
+
+/v1/models should match openai compatible endpoint.
+{
+  "object": "list",
+  "data": [
+    {
+      "id": "gpt-6.3-astra",
+      "object": "model",
+      "created": 1686935002,
+      "owned_by": "openai",
+      "shutdown_date": null
+    }
+  ]
+}
+right now its not.
+but i do need to send over the context limits, request response limit numbers or how else will they know.
+
+users can say "connect to infernet.antk.in" to agents and they should do the oauth thing to 1. connect mcp. 2. connect the app so new access card for it to use.
+
+
+model is not a single item. its provider/model, owner/model thing so apps using this (premade apps or apps built with infernet). need one normalixed solution for both
+
+TRY TO MATCH EXISTING APPS PROTOCOLS FIRST FOR MAXIMUM ADAPTATION THEN NEW INFERNET COMPATIBLE APPS.
+
+apps made with infernet support can have "connect with infernet" oauth or paste in access card key to connect, any other seamless way??? then what about model/provider selection? do i expose a custom /v1/model list for each app? do i let the user through app pick their model/provider? or enforce it through infernet dsahboard?
+
+what about existing apps like claude code or deepseek harness or opencode that support byok, i can paste in the chat/completion api-key then what about provider/model listing and using? 
+
+need to design this app for maximum adaptation by user
+
+apps made with infernet support can have "connect with infernet" oauth or paste in access card key to connect, any other seamless way??? then what about model/provider selection? do i expose a custom /v1/model list for each app? do i let the user through app pick their model/provider? or enforce it through infernet dsahboard?
+
+what about existing apps like claude code or deepseek harness or opencode that support byok, i can paste in the chat/completion api-key then what about provider/model listing and using? 
+
+need to design this app for maximum adaptation by user
+
+but theres not just models no standalone model anywhere its provider/model combo for all model items.
+does the harnesses hit /v1/models with specific api-key or let server know about the user? or else how will it know what provider/models are allowed??
+does /v1/models need to be a specific response schema or agent can understand my custom shape??
+does all agents handle this model-owner/model-id thing and not just a single model item?
+
+we do need to hit infernet server models listing endpoint with either infernet userid or cardid or infernet access token something to return the broke ass user's allowed models list and not our whole supported catalog. or is just the whole catalog fine?
+
+
+---
+
+landingpage texts:
+Use the millions of tokens, free and paid wasted every month.
+Your AI tokens are scattered across providers, infernet let's you universally use every last drop.
+Zero telemetry.
+quick guide section, using steps.
+Supported providers.
+
+
+usecase:
+when i open mobile ai chat/agent i wanna select from my available providers and what ai.
+i wanna see what each app spends on tokens. (per app, per model, per provider usage logs).
+1. either let apps decide what they want. 2. enforce provider/model from infernet.
+auto connection to infernet (by oauth)
+build with infernet: mcp support, giving ai agents guides to integrate.
+
+error/alert showing on dashboard. notifications thing.
