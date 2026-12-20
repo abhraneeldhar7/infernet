@@ -40,7 +40,7 @@ function CreateCardDialog({ open, onOpenChange }: { open: boolean; onOpenChange:
       <DialogContent>
         <DialogHeader>
           <DialogTitle>Create Card</DialogTitle>
-          <DialogDescription>You make one access card for each then monitor and control their inference.</DialogDescription>
+          <DialogDescription>You make one access card per app then monitor and control their inference.</DialogDescription>
         </DialogHeader>
       </DialogContent>
     </Dialog>
