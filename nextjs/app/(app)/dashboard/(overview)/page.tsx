@@ -11,6 +11,7 @@ import { DEFAULT_USAGE_RANGE, usageRangeDates } from "@/lib/usage/range";
 const getActiveWorkspace = cache(() => workspaceService.active());
 const getAvailableCards = cache((workspaceId: string) => cardService.list(workspaceId));
 const getAvailablePools = cache((workspaceId: string) => providerService.list(workspaceId));
+const getCatalogue = cache(() => providerService.catalogue());
 const getUsageLogs = cache((workspaceId: string, from: string, to: string) =>
   usageService.logs({ workspaceId, from, to }),
 );
@@ -22,9 +23,10 @@ export default async function DashboardPage() {
   }
 
   const { from, to } = usageRangeDates(DEFAULT_USAGE_RANGE);
-  const [availableCards, availablePools, logs] = await Promise.all([
+  const [availableCards, availablePools, catalogue, logs] = await Promise.all([
     getAvailableCards(activeWorkspace.workspace_id),
     getAvailablePools(activeWorkspace.workspace_id),
+    getCatalogue(),
     getUsageLogs(activeWorkspace.workspace_id, from, to),
   ]);
 
@@ -33,6 +35,7 @@ export default async function DashboardPage() {
       activeWorkspaceId={activeWorkspace.workspace_id}
       availableCards={availableCards}
       availablePools={availablePools}
+      catalogue={catalogue}
       logs={logs}
     />
   );

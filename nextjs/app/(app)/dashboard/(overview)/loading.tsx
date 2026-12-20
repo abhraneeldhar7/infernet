@@ -10,10 +10,10 @@ export default function DashboardLoading() {
   return (
     <div className="content-max mx-auto">
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-        <Skeleton className="border rounded-xs bg-muted/50 flex-1 h-[104px] md:h-[78px]" />
-        <Skeleton className="border rounded-xs bg-muted/50 flex-1 h-[104px] md:h-[78px]" />
-        <Skeleton className="border rounded-xs bg-muted/50 flex-1 h-[104px] md:h-[78px]" />
-        <Skeleton className="border rounded-xs bg-muted/50 flex-1 h-[104px] md:h-[78px]" />
+        <Skeleton className="border rounded-xs bg-muted flex-1 h-[104px] md:h-[78px]" />
+        <Skeleton className="border rounded-xs bg-muted flex-1 h-[104px] md:h-[78px]" />
+        <Skeleton className="border rounded-xs bg-muted flex-1 h-[104px] md:h-[78px]" />
+        <Skeleton className="border rounded-xs bg-muted flex-1 h-[104px] md:h-[78px]" />
       </div>
 
       <div className="mt-3 h-15">
@@ -33,9 +33,9 @@ export default function DashboardLoading() {
           <Button disabled>Create Card</Button>
         </div>
         <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-          <Skeleton className="@container rounded-[12px] aspect-[1.7/1] bg-[#101010]" />
-          <Skeleton className="@container rounded-[12px] aspect-[1.7/1] bg-[#101010]" />
-          <Skeleton className="@container rounded-[12px] aspect-[1.7/1] bg-[#101010]" />
+          <Skeleton className="@container rounded-[12px] aspect-[1.7/1]" />
+          <Skeleton className="@container rounded-[12px] aspect-[1.7/1]" />
+          <Skeleton className="@container rounded-[12px] aspect-[1.7/1]" />
         </div>
       </div>
     </div>
