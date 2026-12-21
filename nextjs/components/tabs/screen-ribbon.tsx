@@ -26,7 +26,7 @@ export default function ScreenRibbon({
 
         <span className="leading-none font-bold text-muted-foreground">/</span>
 
-        <Suspense fallback={<Skeleton className="h-[25px] w-20" />}>
+        <Suspense fallback={<Skeleton className="h-[30px] w-30 rounded-sm" />}>
           <RibbonEntityPopover activeEntityId={activeEntityId} entityKind={entityKind} />
         </Suspense>
       </div>

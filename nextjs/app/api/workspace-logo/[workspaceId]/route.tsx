@@ -14,6 +14,7 @@ function getLogoDataUrl(): Promise<string> {
 }
 
 const COLORS = [
+  "#ff2d55",
   "#0a0a0a",
   "#ff3b30",
   "#ff9500",
@@ -23,7 +24,6 @@ const COLORS = [
   "#007aff",
   "#5856d6",
   "#af52de",
-  "#ff2d55",
 ];
 
 function pickColor(seed: string): string {
@@ -56,18 +56,18 @@ export async function GET(
       >
         <img
           src={logo}
-          width={250}
-          height={250}
+          width={490}
+          height={490}
           alt=""
         />
       </div>
     ),
     {
-      width: 256,
-      height: 256,
-      // headers: {
-      //   "Cache-Control": "public, max-age=31536000, immutable",
-      // },
+      width: 500,
+      height: 500,
+      headers: {
+        "Cache-Control": "public, max-age=31536000, immutable",
+      },
     },
   );
 }
