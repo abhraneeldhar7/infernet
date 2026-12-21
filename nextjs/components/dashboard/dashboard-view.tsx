@@ -2,26 +2,29 @@
 
 import { useState } from "react";
 
-import AccessCard from "@/components/access-card/access-card";
 import StatCard from "@/components/shared/stat-card";
 import { UsageChart } from "@/components/shared/usage-chart";
 import UsageMetricToggle from "@/components/shared/usage-metric-toggle";
 import UsageRangeSelector from "@/components/shared/usage-range-selector";
-import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import type { ProviderInfo } from "@/lib/services/provider";
-import type { UsageLog, UserProvider } from "@/lib/schema";
+import type { UserProvider, UsageLog } from "@/lib/schema";
 import type { CardWithNames } from "@/lib/services/card";
 import { usageService } from "@/lib/services/usage";
 import { formatNumber } from "@/lib/utils";
-import DashboardEmptyUsage from "@/components/dashboard/empty-states/Dashboard-empty-usage";
-import ConnectProviderEmptyState from "@/components/dashboard/empty-states/connect-provider-empty-state";
+import ProviderEmptyState from "@/components/dashboard/empty-states/provider-empty-state";
 import {
   DEFAULT_USAGE_RANGE,
   usageRangeDates,
   type UsageMetric,
   type UsageRangeSelection,
 } from "@/lib/usage/range";
+import CardEmptyState from "./empty-states/card-empty-state";
+import CreateCardDialog from "@/components/dashboard/cards/create-card-dialog";
+import { Button } from "@/components/ui/button";
+import AccessCard from "@/components/access-card/access-card";
+import { useDismissible } from "@/hooks/use-dismissible";
+import StatLineText from "../shared/stat-line-text";
 
 type DashboardViewProps = {
   activeWorkspaceId: string;
@@ -53,7 +56,6 @@ function poolCount(availablePools: UserProvider[]): number {
   return availablePools.length;
 }
 
-
 export default function DashboardView({
   activeWorkspaceId,
   availableCards: initialAvailableCards,
@@ -61,13 +63,15 @@ export default function DashboardView({
   catalogue: initialCatalogue,
   logs: initialLogs,
 }: DashboardViewProps) {
-  const [availableCards] = useState(initialAvailableCards);
+  const [availableCards, setAvailableCards] = useState(initialAvailableCards);
   const [availablePools] = useState(initialAvailablePools);
   const [catalogue] = useState(initialCatalogue);
   const [logs, setLogs] = useState(initialLogs);
   const [range, setRange] = useState<UsageRangeSelection>(DEFAULT_USAGE_RANGE);
   const [metric, setMetric] = useState<UsageMetric>("tokens");
   const [loadingUsage, setLoadingUsage] = useState(false);
+  const [createDialogOpen, setCreateDialogOpen] = useState(false);
+  const { visible: connectProviderVisible, dismiss: dismissConnectProvider } = useDismissible("dashboard-connect-providers");
 
   const handleRangeChange = async (nextRange: UsageRangeSelection) => {
     setRange(nextRange);
@@ -87,11 +91,11 @@ export default function DashboardView({
 
   return (<div className="content-max mx-auto">
 
-    {requestCount(logs) == 0 ?
-      <ConnectProviderEmptyState availablePools={availablePools} catalogue={catalogue} />
+    {requestCount(logs) == 0 && connectProviderVisible ?
+      <ProviderEmptyState availablePools={availablePools} catalogue={catalogue} onDismiss={dismissConnectProvider} />
 
-      : <>
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+      : <div className="space-y-3">
+        <div className="md:grid grid-cols-2 md:grid-cols-4 gap-3 hidden">
           <StatCard value={formatNumber(totalTokens(logs))} label="tokens used" loading={loadingUsage} />
           <StatCard value={formatUsd(totalCost(logs))} label="USD" loading={loadingUsage} />
           <StatCard
@@ -102,37 +106,60 @@ export default function DashboardView({
           <StatCard value={poolCount(availablePools).toLocaleString("en-US")} label="Providers" />
         </div>
 
-        <div className="mt-3 h-15">
+        <div className="md:h-15">
           <UsageRangeSelector value={range} onChange={handleRangeChange} />
         </div>
-      </>
-    }
 
-    {totalTokens(logs) == 0 ?
-      <DashboardEmptyUsage />
-      :
-      <div className="mt-10 space-y-10">
-        <div className="flex justify-between">
-          <Label>Usage</Label>
-          <UsageMetricToggle value={metric} onChange={setMetric} />
-        </div>
-        <UsageChart logs={logs} metric={metric} range={range} />
-      </div>
-    }
-
-    <div className="mt-20 space-y-3 md:space-y-5">
-      <div className="flex gap-5 items-start justify-between"><Label>Cards</Label>
-        <Button>Create Card</Button>
-      </div>
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-        {availableCards.map((card, index) => (
-          <AccessCard
-            key={card.card_id}
-            card={card}
-            className={index === 0 ? "flex-1" : undefined}
+        <div className="flex flex-col gap-2 md:hidden mt-4">
+          <StatLineText value={formatNumber(totalTokens(logs))} label="tokens used" loading={loadingUsage} />
+          <StatLineText value={formatUsd(totalCost(logs))} label="USD" loading={loadingUsage} />
+          <StatLineText
+            value={requestCount(logs).toLocaleString("en-US")}
+            label="Requests"
+            loading={loadingUsage}
           />
-        ))}
+          <StatLineText value={poolCount(availablePools).toLocaleString("en-US")} label="Providers" />
+        </div>
+
       </div>
+    }
+
+    <div className="mt-10 space-y-10">
+      <div className="flex justify-between">
+        <Label>Usage</Label>
+        <UsageMetricToggle value={metric} onChange={setMetric} />
+      </div>
+      <UsageChart logs={logs} metric={metric} range={range} />
     </div>
+
+    {availableCards.length == 0 ?
+      <CardEmptyState onCreateCardClick={() => setCreateDialogOpen(true)} />
+      :
+      <div className="my-20 space-y-3 md:space-y-5">
+        <div className="flex gap-5 items-start justify-between"><Label>Cards</Label>
+          <Button onClick={() => setCreateDialogOpen(true)}>Create Card</Button>
+        </div>
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+          {availableCards.map((card, index) => (
+            <AccessCard
+              key={card.card_id}
+              card={card}
+            />
+          ))}
+        </div>
+      </div>
+    }
+
+    <CreateCardDialog
+      open={createDialogOpen}
+      onOpenChange={setCreateDialogOpen}
+      activeWorkspaceId={activeWorkspaceId}
+      catalogue={catalogue}
+      availablePools={availablePools}
+      onComplete={(card: CardWithNames) => {
+        setAvailableCards((prev) => [...prev, card]);
+        setCreateDialogOpen(false);
+      }}
+    />
   </div>);
 }

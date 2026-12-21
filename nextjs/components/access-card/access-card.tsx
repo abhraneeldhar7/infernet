@@ -28,7 +28,7 @@ export default function AccessCard({
       : 0;
 
   return (
-    <div className={cn("@container rounded-[12px] aspect-[1.7/1] bg-[#101010] relative overflow-hidden", className)}>
+    <div className={cn("@container rounded-[3cqw] md:rounded-[1cqw] aspect-[1.7/1] bg-[#101010] relative overflow-hidden cursor-pointer select-none", className)}>
       <div className="h-[150%] w-[20%] blur-[80px] bg-[white] absolute -right-5 top-[50%] translate-y-[-50%] rotate-[10deg] rounded-[50%]" />
       <div className="z-[2] text-[white] w-full h-full p-[3%] flex flex-col">
         <div className="flex items-center gap-[3%]">
@@ -42,8 +42,8 @@ export default function AccessCard({
           <p className="text-[4.4cqw]">{card.owner_name}</p>
         </div>
         <div className="flex-1 w-full pt-[10cqw]">
-          <div className="px-1 space-y-[2cqw]">
-            <h4 className="text-[8cqw] truncate leading-none  text-[white]">{card.name}</h4>
+          <div className="px-1 space-y-[1cqw]">
+            <h4 className="text-[8cqw] truncate leading-[1.1em] text-[white]">{card.name}</h4>
             <div>
               <p className="text-[3.4cqw] font-[300] text-[white]/80">
                 {providerModel}
