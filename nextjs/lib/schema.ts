@@ -70,13 +70,17 @@ export type CardStatus = "active" | "paused";
 
 export type TokenLimitWindow = "day" | "month";
 
+export interface CardInference {
+  provider_id: string; // UUID
+  model_id: string;
+}
+
 export interface Card {
   card_id: string; // UUID
   workspace_id: string; // UUID
   owner_id: string;
-  provider_id: string; // UUID
   name: string;
-  model_id: string | null;
+  inference: CardInference[];
   status: CardStatus;
   key_hash: string;
   token_limit: number | null;

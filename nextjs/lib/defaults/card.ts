@@ -1,5 +1,5 @@
-import type { CardWithNames } from "@/lib/services/card";
-import type { TokenLimitWindow, User, UserProvider, Workspace } from "@/lib/schema";
+import type { CardInferenceWithNames, CardWithNames } from "@/lib/services/card";
+import type { TokenLimitWindow, User, Workspace } from "@/lib/schema";
 
 export const NEW_CARD_DEFAULTS = {
   name: "Card Name",
@@ -11,19 +11,15 @@ export const NEW_CARD_DEFAULTS = {
 export function buildPreviewCard({
   activeWorkspace,
   user,
-  provider,
   name,
-  modelId,
-  modelName,
+  inference,
   tokenLimit,
   tokenWindow,
 }: {
   activeWorkspace: Workspace;
   user: User;
-  provider: UserProvider | null;
   name: string;
-  modelId: string | null;
-  modelName: string | null;
+  inference: CardInferenceWithNames[];
   tokenLimit: number | null;
   tokenWindow: TokenLimitWindow | null;
 }): CardWithNames {
@@ -33,11 +29,8 @@ export function buildPreviewCard({
     workspace_id: activeWorkspace.workspace_id,
     owner_id: user.user_id,
     owner_name: user.name,
-    provider_id: provider?.provider_id ?? "",
-    provider_name: provider?.name ?? "",
     name,
-    model_id: modelId,
-    model_name: modelName,
+    inference,
     used_tokens: 0,
     status: NEW_CARD_DEFAULTS.status,
     key_hash: "",
