@@ -45,7 +45,6 @@ export default function ConnectProviderScreen({
   const [openDisconnectConfirmKey, setOpenDisconnectConfirmKey] = useState<string | null>(null);
   const [disconnectLoading, setDisconnectLoading] = useState<string | null>(null);
   const [connectError, setConnectError] = useState<string | null>(null);
-  const [loading, setLoading] = useState(false);
 
   const isConnected = (providerKey: string) =>
     connectedUserProviders.some((p) => p.provider_key === providerKey);
@@ -237,7 +236,7 @@ export default function ConnectProviderScreen({
 
       <div className={cn("fixed transition-all z-5 left-0 w-full py-5 backdrop-blur-[30px] bottom-0 w-full", connectedCount === 0 && "bottom-[-100px]")}>
         <div className="mx-auto max-w-[450px]">
-          <Button disabled={connectedCount === 0} className="w-full" size="lg" loading={loading} onClick={() => {
+          <Button disabled={connectedCount === 0} className="w-full" size="lg" onClick={() => {
             if (connectedCount == 0) return;
             setCurrentScreen("create-card")
           }}>

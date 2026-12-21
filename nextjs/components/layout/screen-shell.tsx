@@ -14,7 +14,7 @@ export default function ScreenShell({ ribbon, tabs, children }: ScreenShellProps
                 <ScreenTabs tabs={tabs} />
             </div>
 
-            <div className="py-29 px-3">
+            <div className="pt-29 px-5">
                 {children}
             </div>
         </div>

@@ -7,9 +7,9 @@ import { useAuth } from "@clerk/nextjs";
 import { userService } from "@/lib/services/user";
 import type { ProviderInfo } from "@/lib/services/provider";
 import type { User, UserProvider, Workspace } from "@/lib/schema";
-import { UserDetailsScreen } from "@/components/onboarding/user-details";
-import ConnectProviderScreen from "@/components/onboarding/connect-provider";
-import CreateCardScreen from "@/components/onboarding/create-card";
+import { UserDetailsScreen } from "@/components/onboarding/user-details-screen";
+import ConnectProviderScreen from "@/components/onboarding/connect-provider-screen";
+import CreateCardScreen from "@/components/onboarding/create-card-screen";
 import { AppLogo } from "../appLogo";
 
 type OnboardingScreen = "user-details" | "connect-provider" | "create-card";
