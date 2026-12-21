@@ -45,7 +45,7 @@ export default function RibbonCommand() {
       heading: "App",
       commands: [
         { label: "Overview", href: "/dashboard", icon: HomeIcon },
-        { label: "Pools", href: "/dashboard/pools", icon: DatabaseIcon },
+        { label: "Providers", href: "/dashboard/providers", icon: DatabaseIcon },
         { label: "Usage", href: "/dashboard/usage", icon: ChartColumnIcon },
         { label: "Logs", href: "/dashboard/logs", icon: ScrollTextIcon },
         { label: "Settings", href: "/dashboard/settings", icon: SettingsIcon },
