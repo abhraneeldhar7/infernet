@@ -115,6 +115,7 @@ export default function WelcomePage() {
             user={user!}
             catalogue={catalogue}
             connectedUserProviders={connectedUserProviders}
+            setConnectedUserProviders={setConnectedUserProviders}
             onFinishOnboarding={handleFinishOnboarding}
           />
         )}
