@@ -70,6 +70,7 @@ export default function WelcomeScreen({
           user={user}
           catalogue={catalogue}
           connectedUserProviders={connectedUserProviders}
+          setConnectedUserProviders={setConnectedUserProviders}
           onFinishOnboarding={handleFinishOnboarding}
         />
       }

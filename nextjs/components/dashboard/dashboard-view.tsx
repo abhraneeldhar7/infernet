@@ -64,7 +64,7 @@ export default function DashboardView({
   logs: initialLogs,
 }: DashboardViewProps) {
   const [availableCards, setAvailableCards] = useState(initialAvailableCards);
-  const [availablePools] = useState(initialAvailablePools);
+  const [availablePools, setAvailablePools] = useState(initialAvailablePools);
   const [catalogue] = useState(initialCatalogue);
   const [logs, setLogs] = useState(initialLogs);
   const [range, setRange] = useState<UsageRangeSelection>(DEFAULT_USAGE_RANGE);
@@ -155,7 +155,8 @@ export default function DashboardView({
       onOpenChange={setCreateDialogOpen}
       activeWorkspaceId={activeWorkspaceId}
       catalogue={catalogue}
-      availablePools={availablePools}
+      connectedUserProviders={availablePools}
+      setConnectedUserProviders={setAvailablePools}
       onComplete={(card: CardWithNames) => {
         setAvailableCards((prev) => [...prev, card]);
         setCreateDialogOpen(false);

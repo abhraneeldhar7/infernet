@@ -13,9 +13,10 @@ export default function AccessCard({
   card,
   className,
 }: AccessCardProps) {
-  const providerModel = [card.provider_name, card.model_name]
+  const providerModel = card.inference
+    .map((entry) => [entry.provider_name, entry.model_name].filter(Boolean).join(" / "))
     .filter(Boolean)
-    .join(" / ");
+    .join(" · ");
   const usedTokens = card.used_tokens ?? 0;
   const tokenLimit = card.token_limit;
   const tokenText =
@@ -28,7 +29,7 @@ export default function AccessCard({
       : 0;
 
   return (
-    <div className={cn("@container rounded-[3cqw] md:rounded-[1cqw] aspect-[1.7/1] bg-[#101010] relative overflow-hidden cursor-pointer select-none", className)}>
+    <div className={cn("@container rounded-[8px] md:rounded-[12px] aspect-[1.7/1] bg-[#101010] relative overflow-hidden cursor-pointer select-none", className)}>
       <div className="h-[150%] w-[20%] blur-[80px] bg-[white] absolute -right-5 top-[50%] translate-y-[-50%] rotate-[10deg] rounded-[50%]" />
       <div className="z-[2] text-[white] w-full h-full p-[3%] flex flex-col">
         <div className="flex items-center gap-[3%]">

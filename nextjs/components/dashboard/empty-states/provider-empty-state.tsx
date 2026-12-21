@@ -21,8 +21,8 @@ export default function ProviderEmptyState({
   onDismiss,
 }: ProviderEmptyStateProps) {
   return (
-    <div className="border rounded-sm mb-3 bg-muted overflow-hidden transition-all">
-      <div className="p-0.5 md:flex justify-end hidden">
+    <div className="border rounded-sm mb-3 bg-muted overflow-hidden transition-all p-1 flex flex-col gap-1">
+      <div className="md:flex justify-end hidden">
         <Button
           variant="secondary"
           className="bg-background hover:bg-background/50"
