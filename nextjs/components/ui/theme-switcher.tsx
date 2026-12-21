@@ -28,7 +28,7 @@ export const ThemeSwitcher = ({ className }: { className?: string }) => {
   return (
     <div
       className={cn(
-        "relative isolate flex h-8 rounded-full bg-background p-1 ring-1 ring-border w-fit",
+        "relative isolate flex h-7 rounded-full bg-background p-0.5 items-center ring-1 ring-border w-fit",
         className
       )}
     >

@@ -53,7 +53,7 @@ function DialogContent({
       <DialogPrimitive.Popup
         data-slot="dialog-content"
         className={cn(
-          "fixed top-1/2 left-1/2 z-50 grid w-full max-w-[calc(100%-2rem)] sm:w-[450px] -translate-x-1/2 -translate-y-1/2 gap-4 rounded-md bg-popover p-4 pt-15 pb-19 text-md sm:text-base text-relaxed text-popover-foreground ring-1 ring-foreground/10 duration-fast transition-all outline-none overflow-hidden data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95",
+          "fixed top-1/2 left-1/2 z-50 grid w-full max-w-[calc(100%-2rem)] sm:w-[450px] -translate-x-1/2 -translate-y-1/2 gap-4 rounded-md bg-popover p-4 pt-17 pb-19 text-md sm:text-base text-relaxed text-popover-foreground ring-1 ring-foreground/10 duration-fast transition-all outline-none overflow-hidden data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95",
           className
         )}
         onContextMenu={(e) => e.preventDefault()}
