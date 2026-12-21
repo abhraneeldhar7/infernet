@@ -25,7 +25,7 @@ export function buildPreviewCard({
   modelId: string | null;
   modelName: string | null;
   tokenLimit: number | null;
-  tokenWindow: TokenLimitWindow;
+  tokenWindow: TokenLimitWindow | null;
 }): CardWithNames {
   const now = new Date().toISOString();
   return {
