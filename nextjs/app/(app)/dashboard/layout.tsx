@@ -4,7 +4,7 @@ import type { ScreenTab } from "@/components/tabs/screen-tabs";
 
 const WORKSPACE_TABS: ScreenTab[] = [
   { label: "Overview", href: "/dashboard" },
-  { label: "Pools", href: "/dashboard/pools" },
+  { label: "Providers", href: "/dashboard/providers" },
   { label: "Usage", href: "/dashboard/usage" },
   { label: "Settings", href: "/dashboard/settings" },
 ];

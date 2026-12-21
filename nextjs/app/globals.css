@@ -272,4 +272,15 @@ html {
   }
 
   scrollbar-width: none;
+
+  ::-moz-selection {
+    background-color: var(--primary);
+    color: var(--primary-foreground);
+  }
+
+  /* For Chrome, Safari, Edge, and other modern browsers */
+  ::selection {
+    background-color: var(--primary);
+    color: var(--primary-foreground);
+  }
 }

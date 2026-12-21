@@ -4,9 +4,9 @@ import { useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useAuth } from "@clerk/nextjs";
 
-import { UserDetailsScreen } from "@/components/onboarding/user-details";
-import ConnectProviderScreen from "@/components/onboarding/connect-provider";
-import CreateCardScreen from "@/components/onboarding/create-card";
+import { UserDetailsScreen } from "@/components/onboarding/user-details-screen";
+import ConnectProviderScreen from "@/components/onboarding/connect-provider-screen";
+import CreateCardScreen from "@/components/onboarding/create-card-screen";
 import { userService } from "@/lib/services/user";
 import { workspaceService } from "@/lib/services/workspace";
 import { normalizeRedirect } from "@/lib/redirect";
