@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { ChevronDown, PlusIcon } from "lucide-react";
 import { useWorkspaceProvider } from "@/components/providers/workspace-provider";
@@ -101,7 +102,16 @@ export default function RibbonEntityPopoverInteractive({
     <>
       <Popover open={open} onOpenChange={setOpen}>
         <PopoverTrigger>
-          <div className="flex items-center gap-2 leading-none transition-all rounded-sm hover:bg-muted py-1.5 px-2.5">
+          <div className="flex items-center gap-2 leading-none transition-all rounded-sm hover:bg-muted p-1 pr-2.5">
+            {entityKind === "workspace" && activeEntity && (
+              <Image
+                src={`/api/workspace-logo/${activeEntity.id}`}
+                alt=""
+                width={20}
+                height={20}
+                className="rounded-xs h-[25px] w-[25px] shrink-0 object-cover"
+              />
+            )}
             <p className="text-sm truncate max-w-[140px] md:max-w-[250px] w-full">
               {activeEntity?.name ?? ""}
             </p>
@@ -118,9 +128,19 @@ export default function RibbonEntityPopoverInteractive({
                 entity.id === activeEntity?.id && "bg-muted/80",
               )}
             >
-              <div className="text-background rounded-xs p-1 flex items-center justify-center text-[11px] h-[27px] w-[27px] bg-foreground shrink-0">
-                {initials(entity.name)}
-              </div>
+              {entityKind === "workspace" ? (
+                <Image
+                  src={`/api/workspace-logo/${entity.id}`}
+                  alt=""
+                  width={27}
+                  height={27}
+                  className="rounded-xs h-[27px] w-[27px] shrink-0 object-cover"
+                />
+              ) : (
+                <div className="text-background rounded-xs p-1 flex items-center justify-center text-[11px] h-[27px] w-[27px] bg-foreground shrink-0">
+                  {initials(entity.name)}
+                </div>
+              )}
               <p className="text-sm truncate w-full">{entity.name}</p>
             </div>
           ))}
