@@ -64,7 +64,7 @@ export default function UsageRangeSelector({ value, onChange }: UsageRangeSelect
     return (
         <div
             className={cn(
-                "rounded-sm border border-border/70 flex p-[2px] w-fit gap-1 flex items-center",
+                "rounded-sm border border-border/70 flex p-[2px] w-full md:w-fit gap-1 flex items-center justify-between",
                 custom && "border-0",
             )}
         >
