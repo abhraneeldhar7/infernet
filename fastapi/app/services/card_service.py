@@ -1,21 +1,30 @@
 import uuid
 from datetime import datetime
 
+from pydantic import BaseModel
 from sqlalchemy import case, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.cache import get_cache
 from app.core.crypto import card_keys
-from app.core.schema import Card, CardStatus, Model, TokenLimitWindow, UsageLog, User, UserProvider
+from app.core.schema import Card, CardInference, CardStatus, TokenLimitWindow, UsageLog
 from app.repositories.base import card_repository
 from app.services.errors import NotFound
 from utils.helpers import utcnow
 
 
-class CardWithNames(Card):
-    owner_name: str
-    provider_name: str
-    model_name: str | None = None
+class CardWithUsage(BaseModel):
+    card_id: uuid.UUID
+    workspace_id: uuid.UUID
+    owner_id: str
+    name: str
+    inference: list[CardInference]
+    status: CardStatus
+    key_hash: str
+    token_limit: int | None = None
+    token_limit_window: TokenLimitWindow | None = None
+    created_at: datetime
+    updated_at: datetime
     used_tokens: int | None = None
 
 
@@ -28,35 +37,19 @@ def _window_start(window: TokenLimitWindow | None, now: datetime) -> datetime | 
 
 
 class CardService:
-    def _with_names_statement(self):
-        return (
-            select(
-                Card,
-                User.name.label("owner_name"),
-                UserProvider.name.label("provider_name"),
-                Model.display_name.label("model_name"),
-            )
-            .join(User, User.user_id == Card.owner_id)
-            .join(UserProvider, UserProvider.provider_id == Card.provider_id)
-            .outerjoin(
-                Model,
-                (Model.provider_key == UserProvider.provider_key) & (Model.model_id == Card.model_id),
-            )
-        )
-
-    def _with_names(
-        self,
-        card: Card,
-        owner_name: str,
-        provider_name: str,
-        model_name: str | None,
-        used_tokens: int | None = None,
-    ) -> CardWithNames:
-        return CardWithNames(
-            **card.model_dump(),
-            owner_name=owner_name,
-            provider_name=provider_name,
-            model_name=model_name,
+    def _with_usage(self, card: Card, used_tokens: int | None = None) -> CardWithUsage:
+        return CardWithUsage(
+            card_id=card.card_id,
+            workspace_id=card.workspace_id,
+            owner_id=card.owner_id,
+            name=card.name,
+            inference=card.inference,
+            status=card.status,
+            key_hash=card.key_hash,
+            token_limit=card.token_limit,
+            token_limit_window=card.token_limit_window,
+            created_at=card.created_at,
+            updated_at=card.updated_at,
             used_tokens=used_tokens,
         )
 
@@ -121,19 +114,20 @@ class CardService:
         db: AsyncSession,
         workspace_id: uuid.UUID,
         provider_id: uuid.UUID | None = None,
-    ) -> list[CardWithNames]:
-        statement = self._with_names_statement().where(Card.workspace_id == workspace_id)
+    ) -> list[CardWithUsage]:
+        statement = select(Card).where(Card.workspace_id == workspace_id)
+        cards = list((await db.execute(statement)).scalars().all())
         if provider_id is not None:
-            statement = statement.where(Card.provider_id == provider_id)
-        rows = (await db.execute(statement)).all()
-        cards = [
-            self._with_names(card, owner_name, provider_name, model_name)
-            for card, owner_name, provider_name, model_name in rows
-        ]
+            cards = [
+                card
+                for card in cards
+                if any(entry.provider_id == provider_id for entry in card.inference)
+            ]
         used_tokens = await self._used_tokens_for_cards(db, cards)
-        for card in cards:
-            card.used_tokens = used_tokens.get(card.card_id)
-        return cards
+        return [
+            self._with_usage(card, used_tokens.get(card.card_id))
+            for card in cards
+        ]
 
     async def get_card_by_id(self, db: AsyncSession, card_id: uuid.UUID) -> Card:
         cache = get_cache()
@@ -146,15 +140,10 @@ class CardService:
         await cache.set_card(card)
         return card
 
-    async def get_card_with_names(self, db: AsyncSession, card_id: uuid.UUID) -> CardWithNames:
-        statement = self._with_names_statement().where(Card.card_id == card_id)
-        row = (await db.execute(statement)).first()
-        if row is None:
-            raise NotFound("card not found")
-
-        card, owner_name, provider_name, model_name = row
+    async def get_card_with_usage(self, db: AsyncSession, card_id: uuid.UUID) -> CardWithUsage:
+        card = await self.get_card_by_id(db, card_id)
         used_tokens = await self._used_tokens_for_card(db, card)
-        return self._with_names(card, owner_name, provider_name, model_name, used_tokens)
+        return self._with_usage(card, used_tokens)
 
     async def get_card_by_key(self, db: AsyncSession, key_hash: str) -> Card | None:
         card = await get_cache().get_card_by_key_hash(key_hash)
@@ -170,12 +159,11 @@ class CardService:
         self,
         db: AsyncSession,
         workspace_id: uuid.UUID,
-        provider: UserProvider,
         *,
         owner_id: str,
         name: str,
+        inference: list[CardInference],
         status: CardStatus,
-        model_id: str | None = None,
         token_limit: int | None = None,
         token_limit_window: TokenLimitWindow | None = None,
     ) -> tuple[Card, str]:
@@ -185,9 +173,8 @@ class CardService:
             Card(
                 workspace_id=workspace_id,
                 owner_id=owner_id,
-                provider_id=provider.provider_id,
                 name=name,
-                model_id=model_id,
+                inference=inference,
                 status=status,
                 key_hash=card_keys().hash(api_key),
                 token_limit=token_limit,

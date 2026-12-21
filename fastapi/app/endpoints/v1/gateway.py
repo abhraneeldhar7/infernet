@@ -8,6 +8,7 @@ from app.core.database import get_db
 from app.providers.openai_compatible import ProviderError
 from app.services import gateway_service
 from app.services.model_service import model_service
+from app.services.provider_service import provider_service
 
 router = APIRouter(prefix="/v1", tags=["gateway"])
 
@@ -57,20 +58,32 @@ async def chat_completions(
     if not payload.get("messages"):
         return _error(400, "messages is required", "messages_required")
 
+    entries = caller.card.inference
+    if not entries:
+        return _error(400, "this card has no models configured", "model_required")
+
     requested = payload.get("model")
-    model_id = caller.card.model_id or (requested if requested and requested != "auto" else None)
-    if model_id is None:
-        return _error(400, "this card pins no model, send a model", "model_required")
+    selected = next(
+        (entry for entry in entries if entry.model_id == requested),
+        entries[0],
+    ) if requested and requested != "auto" else entries[0]
+    provider = caller.provider
+    if selected.provider_id != provider.provider_id:
+        resolved = await provider_service.get(db, selected.provider_id)
+        if resolved is None or resolved.workspace_id != caller.card.workspace_id:
+            return _error(503, "card provider missing", "provider_missing", "provider_error")
+        provider = resolved
+    model_id = selected.model_id
 
     if payload.get("stream"):
         return StreamingResponse(
-            gateway_service.stream(db, caller.card, caller.provider, payload, model_id),
+            gateway_service.stream(db, caller.card, provider, payload, model_id),
             media_type="text/event-stream",
             headers={"X-Accel-Buffering": "no"},
         )
 
     try:
-        result = await gateway_service.complete(db, caller.card, caller.provider, payload, model_id)
+        result = await gateway_service.complete(db, caller.card, provider, payload, model_id)
     except ProviderError as exc:
         return _error(exc.status, exc.message, "provider_error", "provider_error")
     except Exception:  # noqa: BLE001, never leak a traceback to an app

@@ -67,9 +67,8 @@ CREATE TABLE IF NOT EXISTS cards (
     card_id             uuid         PRIMARY KEY,
     workspace_id        uuid         NOT NULL REFERENCES workspaces (workspace_id) ON DELETE CASCADE,
     owner_id            varchar(255) NOT NULL REFERENCES users (user_id) ON DELETE CASCADE,
-    provider_id         uuid         NOT NULL REFERENCES user_providers (provider_id),
     name                varchar(80)  NOT NULL,
-    model_id            varchar(200),
+    inference           jsonb        NOT NULL DEFAULT '[]'::jsonb,
     status              varchar(16)  NOT NULL,
     key_hash            varchar(128) NOT NULL UNIQUE,
     token_limit         bigint,
@@ -123,7 +122,6 @@ CREATE INDEX IF NOT EXISTS idx_workspace_members_user_id ON workspace_members (u
 CREATE INDEX IF NOT EXISTS idx_user_providers_workspace_id ON user_providers (workspace_id);
 CREATE INDEX IF NOT EXISTS idx_user_providers_owner_id ON user_providers (owner_id);
 CREATE INDEX IF NOT EXISTS idx_cards_workspace_id ON cards (workspace_id);
-CREATE INDEX IF NOT EXISTS idx_cards_provider_id ON cards (provider_id);
 CREATE INDEX IF NOT EXISTS idx_usage_logs_workspace_id ON usage_logs (workspace_id);
 CREATE INDEX IF NOT EXISTS idx_usage_logs_card_id ON usage_logs (card_id);
 CREATE INDEX IF NOT EXISTS idx_usage_logs_model_id ON usage_logs (model_id);

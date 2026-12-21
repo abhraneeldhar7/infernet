@@ -6,7 +6,8 @@ from typing import Annotated
 
 from pydantic import ConfigDict, EmailStr, PlainSerializer
 from sqlalchemy import ARRAY, BigInteger, Column, DateTime, ForeignKey, Numeric, String, Text
-from sqlalchemy.dialects.postgresql import UUID
+from sqlalchemy.dialects.postgresql import JSONB, UUID
+from sqlalchemy.types import TypeDecorator
 from sqlmodel import Field, SQLModel
 
 from utils.helpers import utcnow
@@ -15,6 +16,33 @@ NumericFloat = Annotated[
     Decimal,
     PlainSerializer(lambda v: float(v), return_type=float, when_used="json"),
 ]
+
+
+class CardInference(SQLModel):
+    provider_id: uuid.UUID
+    model_id: str
+
+
+class CardInferenceList(TypeDecorator):
+    impl = JSONB
+    cache_ok = True
+
+    # python -> database
+    def process_bind_param(self, value, dialect):
+        if not value:
+            return []
+        return [
+            item.model_dump(mode="json")
+            if isinstance(item, CardInference)
+            else CardInference.model_validate(item).model_dump(mode="json")
+            for item in value
+        ]
+
+    # database -> python
+    def process_result_value(self, value, dialect):
+        if not value:
+            return []
+        return [CardInference.model_validate(item) for item in value]
 
 
 class User(SQLModel, table=True):
@@ -125,11 +153,11 @@ class Card(SQLModel, table=True):
         sa_column=Column(UUID(as_uuid=True), ForeignKey("workspaces.workspace_id", ondelete="CASCADE"), index=True)
     )
     owner_id: str = Field(sa_column=Column(String(255), ForeignKey("users.user_id", ondelete="CASCADE")))
-    provider_id: uuid.UUID = Field(
-        sa_column=Column(UUID(as_uuid=True), ForeignKey("user_providers.provider_id"), index=True)
-    )
     name: str = Field(sa_column=Column(String(80)))
-    model_id: str | None = Field(default=None, sa_column=Column(String(200)))
+    inference: list[CardInference] = Field(
+        default_factory=list,
+        sa_column=Column(CardInferenceList, nullable=False),
+    )
     status: CardStatus = Field(default=CardStatus.ACTIVE, sa_column=Column(String(16)))
     key_hash: str = Field(sa_column=Column(String(128), unique=True))
     token_limit: int | None = Field(default=None, sa_column=Column(BigInteger))
