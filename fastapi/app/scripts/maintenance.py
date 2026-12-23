@@ -11,7 +11,6 @@ from sqlmodel import SQLModel
 
 from app.core.database import AsyncSessionLocal, dispose_engine, engine
 from app.core.storage import get_storage
-import app.core.schema
 
 
 OUTPUT_DIR = Path(__file__).resolve().parent / "output"
