@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Image from "next/image";
 import { format } from "date-fns";
-import { CopyIcon, TriangleIcon } from "lucide-react";
+import { TriangleIcon } from "lucide-react";
 
 import CellUsageChart from "@/components/dashboard/cell-usage-chart";
 import ConnectProviderDialog from "@/components/dashboard/providers/connect-provider-dialog";
@@ -19,10 +19,8 @@ import {
 } from "@/components/ui/table";
 import { providerLogos, type ProviderLogoKey } from "@/lib/providers-catalog";
 import type { ProviderInfo } from "@/lib/services/provider";
-import { cn, formatNumber } from "@/lib/utils";
+import { cn } from "@/lib/utils";
 import type { UsageLog, User, UserProvider } from "@/lib/schema";
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
-import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
 import DashboardScreenTitle from "../scree-title";
 
 type ProvidersViewProps = {

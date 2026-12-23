@@ -2,7 +2,6 @@
 
 import { useState } from "react";
 
-import StatCard from "@/components/shared/stat-card";
 import { UsageChart } from "@/components/shared/usage-chart";
 import UsageMetricToggle from "@/components/shared/usage-metric-toggle";
 import UsageRangeSelector from "@/components/shared/usage-range-selector";
@@ -11,8 +10,6 @@ import type { ProviderInfo } from "@/lib/services/provider";
 import type { InboxItem, User, UserProvider, UsageLog } from "@/lib/schema";
 import type { CardWithNames } from "@/lib/services/card";
 import { usageService } from "@/lib/services/usage";
-import { formatNumber } from "@/lib/utils";
-import ProviderEmptyState from "@/components/dashboard/empty-states/provider-empty-state";
 import {
   DEFAULT_USAGE_RANGE,
   usageRangeDates,
@@ -24,7 +21,6 @@ import CreateCardDialog from "@/components/dashboard/cards/create-card-dialog";
 import { Button } from "@/components/ui/button";
 import AccessCard from "@/components/access-card/access-card";
 import { useDismissible } from "@/hooks/use-dismissible";
-import StatLineText from "../shared/stat-line-text";
 import { Spinner } from "../ui/spinner";
 import RecentRequests from "./recent-requests";
 import RecentInbox from "./recent-inbox";
@@ -40,28 +36,6 @@ type DashboardViewProps = {
   recentInbox: InboxItem[];
   user: User | null;
 };
-
-function formatUsd(value: number): string {
-  return value.toLocaleString("en-US", {
-    maximumFractionDigits: 1,
-  });
-}
-
-function totalTokens(logs: UsageLog[]): number {
-  return logs.reduce((total, log) => total + log.total_tokens, 0);
-}
-
-function totalCost(logs: UsageLog[]): number {
-  return logs.reduce((total, log) => total + log.cost_usd, 0);
-}
-
-function requestCount(logs: UsageLog[]): number {
-  return logs.length;
-}
-
-function poolCount(availablePools: UserProvider[]): number {
-  return availablePools.length;
-}
 
 export default function DashboardView({
   activeWorkspaceId,

@@ -1,6 +1,6 @@
 "use client";
 
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname } from "next/navigation";
 
 import { Button } from "../ui/button";
 import Link from "next/link";
@@ -11,7 +11,6 @@ export type ScreenTab = {
 };
 
 export default function ScreenTabs({ tabs }: { tabs: ScreenTab[] }) {
-    const router = useRouter();
     const pathname = usePathname();
     const activeTab = tabs.find((tab) => tab.href === pathname) ?? tabs[0] ?? null;
 
