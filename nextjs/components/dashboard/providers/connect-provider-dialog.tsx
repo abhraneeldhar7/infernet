@@ -1,0 +1,230 @@
+"use client";
+
+import Image from "next/image";
+import Link from "next/link";
+import { useEffect, useState } from "react";
+
+import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Field, FieldGroup, FieldLabel } from "@/components/ui/field";
+import { Input } from "@/components/ui/input";
+import { getErrorMessage } from "@/lib/errors";
+import { USER_NAME_MAX, USER_NAME_MIN } from "@/lib/limits";
+import { providerLinks, providerLogos, type ProviderLogoKey } from "@/lib/providers-catalog";
+import { providerService, type ProviderInfo } from "@/lib/services/provider";
+import { cn } from "@/lib/utils";
+import type { UserProvider } from "@/lib/schema";
+
+type ConnectProviderDialogProps = {
+  activeWorkspaceId: string;
+  provider: ProviderInfo | null;
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
+  onConnected: (provider: UserProvider) => void;
+  inline?: boolean;
+  onClose?: () => void;
+  onLoadingChange?: (loading: boolean) => void;
+};
+
+export default function ConnectProviderDialog({
+  activeWorkspaceId,
+  provider,
+  open,
+  onOpenChange,
+  onConnected,
+  inline = false,
+  onClose,
+  onLoadingChange,
+}: ConnectProviderDialogProps) {
+  const [name, setName] = useState(provider?.provider_data.label ?? "");
+  const [apiKey, setApiKey] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    setName(provider?.provider_data.label ?? "");
+    setApiKey("");
+    setError(null);
+  }, [provider?.provider_data.key, provider?.provider_data.label]);
+
+  if (!provider) return null;
+
+  const { provider_data } = provider;
+  const logo = providerLogos[provider_data.key as ProviderLogoKey];
+  const link = providerLinks[provider_data.key];
+  const canSubmit =
+    name.trim().length >= USER_NAME_MIN &&
+    name.trim().length <= USER_NAME_MAX &&
+    apiKey.length > 0 &&
+    !loading;
+
+  const handleConnect = async () => {
+    if (!canSubmit) return;
+    setError(null);
+    setLoading(true);
+    onLoadingChange?.(true);
+    try {
+      const updated = await providerService.connect(activeWorkspaceId, {
+        provider_key: provider_data.key,
+        api_key: apiKey,
+        name: name.trim(),
+      });
+      onConnected(updated);
+      setApiKey("");
+      if (inline) {
+        onClose?.();
+      } else {
+        onOpenChange?.(false);
+      }
+    } catch (caught) {
+      setError(getErrorMessage(caught, "Failed to connect provider"));
+    } finally {
+      setLoading(false);
+      onLoadingChange?.(false);
+    }
+  };
+
+  const header = (
+    <>
+      <DialogTitle className="flex items-center gap-2">
+        <Image
+          src={logo.src}
+          alt={provider_data.key}
+          width={200}
+          height={200}
+          preload
+          className={cn(
+            "size-6 object-contain",
+            logo.light_invert && "invert dark:invert-0",
+            logo.dark_invert && "invert-0 dark:invert",
+          )}
+        />
+        {provider_data.label}
+      </DialogTitle>
+      <DialogDescription>
+        Go to{" "}
+        <Link
+          href={link.url}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="text-foreground/70 mx-0.5"
+        >
+          {link.label}
+        </Link>{" "}
+        for your key
+      </DialogDescription>
+    </>
+  );
+
+  const form = (
+    <form
+      className="w-full"
+      onSubmit={(event) => {
+        event.preventDefault();
+        event.stopPropagation();
+        void handleConnect();
+      }}
+    >
+      <FieldGroup>
+        <Field>
+          <FieldLabel htmlFor="provider-alias">Alias (Multiple {provider_data.label} accounts possible)</FieldLabel>
+          <Input
+            id="provider-alias"
+            value={name}
+            onChange={(event) => setName(event.target.value)}
+            disabled={loading}
+            minLength={USER_NAME_MIN}
+            maxLength={USER_NAME_MAX}
+            required
+          />
+        </Field>
+        <Field>
+          <FieldLabel htmlFor="provider-api-key">API key</FieldLabel>
+          <Input
+            id="provider-api-key"
+            autoFocus
+            type="password"
+            placeholder="Paste in your api key here..."
+            value={apiKey}
+            onChange={(event) => setApiKey(event.target.value)}
+            disabled={loading}
+            required
+          />
+        </Field>
+        {error && <p className="text-sm text-destructive break-all">{error}</p>}
+      </FieldGroup>
+      <button type="submit" className="hidden" />
+    </form>
+  );
+
+  const cancelButton = (
+    <Button
+      type="button"
+      variant="secondary"
+      className="w-full"
+      disabled={loading}
+      onClick={() => {
+        if (inline) {
+          onClose?.();
+        } else {
+          onOpenChange?.(false);
+        }
+      }}
+    >
+      Cancel
+    </Button>
+  );
+
+  const submitButton = (
+    <Button
+      type="button"
+      className="w-full"
+      loading={loading}
+      disabled={!canSubmit}
+      onClick={() => void handleConnect()}
+    >
+      Connect
+    </Button>
+  );
+
+  if (inline) {
+    return (
+      <>
+        <div className="flex w-full flex-col gap-4">
+          <DialogHeader>{header}</DialogHeader>
+          {form}
+        </div>
+        <div className="mt-2 flex w-full gap-2 border-t bg-muted/40 p-2 dark:bg-muted">
+          {cancelButton}
+          {submitButton}
+        </div>
+      </>
+    );
+  }
+
+  return (
+    <Dialog
+      open={open}
+      onOpenChange={(next) => {
+        if (!next) setLoading(false);
+        onOpenChange?.(next);
+      }}
+    >
+      <DialogContent showCloseButton={!loading}>
+        <DialogHeader>{header}</DialogHeader>
+        {form}
+        <DialogFooter>
+          {cancelButton}
+          {submitButton}
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
