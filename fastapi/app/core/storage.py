@@ -12,6 +12,10 @@ def avatar_key(user_id: str) -> str:
     return f"users/{user_id}/avatar"
 
 
+def workspace_logo_key(workspace_id: str) -> str:
+    return f"workspaces/{workspace_id}/logo"
+
+
 class ObjectStorage:
     def __init__(self) -> None:
         settings = get_settings()
@@ -43,6 +47,25 @@ class ObjectStorage:
             await asyncio.to_thread(self.client.delete_object, Bucket=self.bucket, Key=avatar_key(user_id))
         except Exception:
             # storage cleanup must never block account deletion
+            pass
+
+    async def put_workspace_logo(self, workspace_id: str, content: bytes, content_type: str) -> str:
+        key = workspace_logo_key(workspace_id)
+        await asyncio.to_thread(
+            self.client.put_object,
+            Bucket=self.bucket,
+            Key=key,
+            Body=content,
+            ContentType=content_type,
+        )
+        return f"{self.base_url}/{key}?v={uuid.uuid4().hex[:5]}"
+
+    async def delete_workspace_logo(self, workspace_id: str) -> None:
+        try:
+            await asyncio.to_thread(
+                self.client.delete_object, Bucket=self.bucket, Key=workspace_logo_key(workspace_id)
+            )
+        except Exception:
             pass
 
 

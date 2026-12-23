@@ -6,8 +6,23 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.cache import get_cache
 from app.core.clerk import ClerkError, patch_user_metadata
 from app.core.redis import get_redis_client
-from app.core.schema import User, Workspace, WorkspaceMember, WorkspaceMemberRole
-from app.repositories.base import user_repository, workspace_member_repository, workspace_repository
+from app.core.schema import (
+    User,
+    Workspace,
+    WorkspaceMember,
+    WorkspaceMemberDetails,
+    WorkspaceMemberRole,
+    WorkspaceType,
+)
+from app.core.storage import get_storage
+from app.repositories.base import (
+    card_repository,
+    usage_log_repository,
+    user_provider_repository,
+    user_repository,
+    workspace_member_repository,
+    workspace_repository,
+)
 from app.services.card_service import card_service
 from app.services.errors import NotFound
 from app.services.provider_service import provider_service
@@ -38,13 +53,18 @@ class WorkspaceService:
     async def list_members(self, db: AsyncSession, workspace_id: uuid.UUID) -> list[WorkspaceMember]:
         return await workspace_member_repository.list(db, workspace_id=workspace_id)
 
-    async def list_member_users(self, db: AsyncSession, workspace_id: uuid.UUID) -> list[User]:
+    async def list_member_details(self, db: AsyncSession, workspace_id: uuid.UUID) -> list[WorkspaceMemberDetails]:
         statement = (
-            select(User)
-            .join(WorkspaceMember, WorkspaceMember.user_id == User.user_id)
+            select(WorkspaceMember, User)
+            .join(User, User.user_id == WorkspaceMember.user_id)
             .where(WorkspaceMember.workspace_id == workspace_id)
+            .order_by(WorkspaceMember.created_at)
         )
-        return list((await db.execute(statement)).scalars().all())
+        rows = (await db.execute(statement)).all()
+        return [
+            WorkspaceMemberDetails(user=user, role=member.role, updated_at=member.updated_at)
+            for member, user in rows
+        ]
 
     async def list_by_ids(self, db: AsyncSession, workspace_ids: list[str]) -> list[Workspace]:
         order = {uuid.UUID(workspace_id): index for index, workspace_id in enumerate(workspace_ids)}
@@ -52,8 +72,10 @@ class WorkspaceService:
         workspaces = list((await db.execute(statement)).scalars().all())
         return sorted(workspaces, key=lambda workspace: order[workspace.workspace_id])
 
-    async def create(self, db: AsyncSession, name: str = "Personal") -> Workspace:
-        return await workspace_repository.create(db, Workspace(name=name))
+    async def create(
+        self, db: AsyncSession, name: str = "Personal", type: WorkspaceType = WorkspaceType.PERSONAL
+    ) -> Workspace:
+        return await workspace_repository.create(db, Workspace(name=name, type=type))
 
     async def get_last_workspace_id(self, user_id: str) -> str | None:
         return await get_redis_client().get(f"last_workspace:{user_id}")
@@ -66,13 +88,35 @@ class WorkspaceService:
         await get_cache().invalidate_workspace(str(updated.workspace_id))
         return updated
 
+    async def upload_logo(self, workspace: Workspace, content: bytes, content_type: str) -> str:
+        return await get_storage().put_workspace_logo(str(workspace.workspace_id), content, content_type)
+
     async def delete(self, db: AsyncSession, workspace_id: uuid.UUID) -> None:
         await card_service.invalidate_for_workspace(db, workspace_id)
         await provider_service.invalidate_for_workspace(db, workspace_id)
         for member in await self.list_members(db, workspace_id):
             await self.remove_member(db, workspace_id, member.user_id)
         await workspace_repository.delete(db, workspace_id=workspace_id)
+        await get_storage().delete_workspace_logo(str(workspace_id))
         await get_cache().invalidate_workspace(str(workspace_id))
+
+    async def purge(
+        self,
+        db: AsyncSession,
+        workspace_id: uuid.UUID,
+        *,
+        cards: bool,
+        usage: bool,
+        providers: bool,
+    ) -> None:
+        if usage:
+            await usage_log_repository.delete(db, workspace_id=workspace_id)
+        if cards:
+            await card_service.invalidate_for_workspace(db, workspace_id)
+            await card_repository.delete(db, workspace_id=workspace_id)
+        if providers:
+            await provider_service.invalidate_for_workspace(db, workspace_id)
+            await user_provider_repository.delete(db, workspace_id=workspace_id)
 
     async def add_member(
         self,
@@ -83,7 +127,9 @@ class WorkspaceService:
     ) -> WorkspaceMember:
         member = await workspace_member_repository.get(db, workspace_id=workspace_id, user_id=user_id)
         if member is not None:
-            member = await workspace_member_repository.update(db, member, {"role": role})
+            member = await workspace_member_repository.update(
+                db, member, {"role": role, "updated_at": utcnow()}
+            )
         else:
             member = await workspace_member_repository.create(
                 db, WorkspaceMember(workspace_id=workspace_id, user_id=user_id, role=role)
@@ -94,6 +140,18 @@ class WorkspaceService:
     async def remove_member(self, db: AsyncSession, workspace_id: uuid.UUID, user_id: str) -> None:
         await workspace_member_repository.delete(db, workspace_id=workspace_id, user_id=user_id)
         await self.sync_claim(db, user_id)
+
+    async def set_member_role(
+        self, db: AsyncSession, workspace_id: uuid.UUID, user_id: str, role: WorkspaceMemberRole
+    ) -> WorkspaceMember:
+        member = await workspace_member_repository.get(db, workspace_id=workspace_id, user_id=user_id)
+        if member is None:
+            raise NotFound("member not found")
+        updated = await workspace_member_repository.update(
+            db, member, {"role": role, "updated_at": utcnow()}
+        )
+        await self.sync_claim(db, user_id)
+        return updated
 
     async def sync_claim(self, db: AsyncSession, user_id: str) -> None:
         user = await user_repository.get(db, user_id=user_id)

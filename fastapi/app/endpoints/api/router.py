@@ -1,6 +1,6 @@
 from fastapi import APIRouter
 
-from app.endpoints.api import cards, models, providers, users, workspaces, usage
+from app.endpoints.api import cards, inbox, models, providers, users, workspaces, usage
 
 router = APIRouter(prefix="/api")
 router.include_router(users.router)
@@ -9,3 +9,4 @@ router.include_router(providers.router)
 router.include_router(models.router)
 router.include_router(cards.router)
 router.include_router(usage.router)
+router.include_router(inbox.router)

@@ -5,7 +5,7 @@ from enum import StrEnum
 from typing import Annotated
 
 from pydantic import ConfigDict, EmailStr, PlainSerializer
-from sqlalchemy import ARRAY, BigInteger, Column, DateTime, ForeignKey, Numeric, String, Text
+from sqlalchemy import ARRAY, BigInteger, Boolean, Column, DateTime, ForeignKey, Numeric, String, Text
 from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.types import TypeDecorator
 from sqlmodel import Field, SQLModel
@@ -61,11 +61,21 @@ class WorkspaceMemberRole(StrEnum):
     MEMBER = "member"
 
 
+class WorkspaceType(StrEnum):
+    PERSONAL = "personal"
+    SHARED = "shared"
+
+
 class Workspace(SQLModel, table=True):
     __tablename__ = "workspaces"
 
     workspace_id: uuid.UUID = Field(default_factory=uuid.uuid4, sa_column=Column(UUID(as_uuid=True), primary_key=True))
     name: str = Field(sa_column=Column(String(80)))
+    type: WorkspaceType = Field(
+        default=WorkspaceType.PERSONAL,
+        sa_column=Column(String(16), nullable=False, default=WorkspaceType.PERSONAL),
+    )
+    logo_url: str | None = Field(default=None, sa_column=Column(Text, nullable=True, default=None))
     created_at: datetime = Field(default_factory=utcnow, sa_column=Column(DateTime(timezone=True)))
     updated_at: datetime = Field(default_factory=utcnow, sa_column=Column(DateTime(timezone=True)))
 
@@ -85,6 +95,13 @@ class WorkspaceMember(SQLModel, table=True):
     )
     role: WorkspaceMemberRole = Field(default=WorkspaceMemberRole.MEMBER, sa_column=Column(String(16)))
     created_at: datetime = Field(default_factory=utcnow, sa_column=Column(DateTime(timezone=True)))
+    updated_at: datetime = Field(default_factory=utcnow, sa_column=Column(DateTime(timezone=True)))
+
+
+class WorkspaceMemberDetails(SQLModel):
+    user: User
+    role: WorkspaceMemberRole
+    updated_at: datetime
 
 
 class UserProvider(SQLModel, table=True):
@@ -217,6 +234,44 @@ class UsageLog(SQLModel, table=True):
     cost_usd: NumericFloat = Field(default=0, sa_column=Column(Numeric(18, 8)))
     cost_source: CostSource = Field(default=CostSource.CALCULATED, sa_column=Column(String(16)))
     latency_ms: int | None = None
+    created_at: datetime = Field(
+        default_factory=utcnow, sa_column=Column(DateTime(timezone=True), index=True, nullable=False)
+    )
+
+
+class InboxScope(StrEnum):
+    USER = "user"
+    WORKSPACE = "workspace"
+
+
+class InboxKind(StrEnum):
+    NOTIFICATION = "notification"
+    ALERT = "alert"
+
+
+class InboxItem(SQLModel, table=True):
+    model_config = ConfigDict(use_enum_values=True)
+    __tablename__ = "inbox_items"
+
+    inbox_id: uuid.UUID = Field(default_factory=uuid.uuid4, sa_column=Column(UUID(as_uuid=True), primary_key=True))
+    scope: InboxScope = Field(sa_column=Column(String(16), nullable=False, index=True))
+    kind: InboxKind = Field(sa_column=Column(String(16), nullable=False))
+    title: str = Field(sa_column=Column(String(200), nullable=False))
+    content: str = Field(sa_column=Column(Text, nullable=False))
+    user_id: str | None = Field(
+        default=None,
+        sa_column=Column(String(255), ForeignKey("users.user_id", ondelete="CASCADE"), nullable=True, index=True),
+    )
+    workspace_id: uuid.UUID | None = Field(
+        default=None,
+        sa_column=Column(
+            UUID(as_uuid=True),
+            ForeignKey("workspaces.workspace_id", ondelete="CASCADE"),
+            nullable=True,
+            index=True,
+        ),
+    )
+    seen: bool = Field(default=False, sa_column=Column(Boolean, nullable=False, default=False))
     created_at: datetime = Field(
         default_factory=utcnow, sa_column=Column(DateTime(timezone=True), index=True, nullable=False)
     )

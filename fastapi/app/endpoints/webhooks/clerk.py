@@ -2,7 +2,7 @@ from fastapi import APIRouter, Depends, Header, HTTPException, Request, status
 
 from app.core.clerk import WebhookError, verify_webhook
 from app.core.database import get_db
-from app.core.schema import WorkspaceMemberRole
+from app.core.schema import WorkspaceMemberRole, WorkspaceType
 from app.core.security import clerk_client
 from app.services.user_service import user_service
 from app.services.workspace_service import workspace_service
@@ -48,7 +48,7 @@ async def clerk_webhook(
             db, user_id, data["email_addresses"][0]["email_address"], name, data.get("image_url")
         )
         workspace_name = f"{first_name}'s Workspace" if first_name else "Personal"
-        workspace = await workspace_service.create(db, name=workspace_name)
+        workspace = await workspace_service.create(db, name=workspace_name, type=WorkspaceType.PERSONAL)
         await workspace_service.add_member(
             db, workspace.workspace_id, user.user_id, WorkspaceMemberRole.OWNER
         )
@@ -58,15 +58,10 @@ async def clerk_webhook(
             user = await user_service.get(db, data["id"])
             if user is not None:
                 for workspace in await workspace_service.list_for_user(db, user.user_id):
-                    other_members = [
-                        member
-                        for member in await workspace_service.list_members(db, workspace.workspace_id)
-                        if member.user_id != user.user_id
-                    ]
-                    if other_members:
-                        await workspace_service.remove_member(db, workspace.workspace_id, user.user_id)
-                    else:
+                    if workspace.type == WorkspaceType.PERSONAL:
                         await workspace_service.delete(db, workspace.workspace_id)
+                    else:
+                        await workspace_service.remove_member(db, workspace.workspace_id, user.user_id)
                 await user_service.delete_by_id(db, data["id"])
         except Exception:
             await db.rollback()

@@ -5,7 +5,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm.attributes import set_committed_value
 from sqlmodel import SQLModel
 
-from app.core.schema import Card, SystemLog, UsageLog, User, UserProvider, Workspace, WorkspaceMember
+from app.core.schema import Card, InboxItem, SystemLog, UsageLog, User, UserProvider, Workspace, WorkspaceMember
 
 
 class Repository[Entity: SQLModel]:
@@ -55,4 +55,5 @@ workspace_member_repository = Repository(WorkspaceMember, "workspace_id", "user_
 user_provider_repository = Repository(UserProvider, "provider_id")
 card_repository = Repository(Card, "card_id")
 usage_log_repository = Repository(UsageLog, "usage_id")
+inbox_repository = Repository(InboxItem, "inbox_id")
 system_log_repository = Repository(SystemLog, "log_id")

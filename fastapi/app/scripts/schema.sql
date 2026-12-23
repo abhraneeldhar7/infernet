@@ -9,6 +9,8 @@ CREATE TABLE IF NOT EXISTS users (
 CREATE TABLE IF NOT EXISTS workspaces (
     workspace_id uuid        PRIMARY KEY,
     name         varchar(80) NOT NULL,
+    type         varchar(16) NOT NULL DEFAULT 'personal',
+    logo_url     text        DEFAULT NULL,
     created_at   timestamptz NOT NULL,
     updated_at   timestamptz NOT NULL
 );
@@ -18,6 +20,7 @@ CREATE TABLE IF NOT EXISTS workspace_members (
     user_id      varchar(255) NOT NULL REFERENCES users (user_id) ON DELETE CASCADE,
     role         varchar(16) NOT NULL,
     created_at   timestamptz NOT NULL,
+    updated_at   timestamptz NOT NULL,
     PRIMARY KEY (workspace_id, user_id)
 );
 
@@ -108,6 +111,18 @@ CREATE TABLE IF NOT EXISTS usage_logs (
     created_at          timestamptz   NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS inbox_items (
+    inbox_id     uuid         PRIMARY KEY,
+    scope        varchar(16)  NOT NULL,
+    kind         varchar(16)  NOT NULL,
+    title        varchar(200) NOT NULL,
+    content      text         NOT NULL,
+    user_id      varchar(255) REFERENCES users (user_id) ON DELETE CASCADE,
+    workspace_id uuid         REFERENCES workspaces (workspace_id) ON DELETE CASCADE,
+    seen         boolean      NOT NULL DEFAULT false,
+    created_at   timestamptz  NOT NULL
+);
+
 CREATE TABLE IF NOT EXISTS system_logs (
     log_id       uuid        PRIMARY KEY,
     workspace_id uuid        NOT NULL REFERENCES workspaces (workspace_id) ON DELETE CASCADE,
@@ -126,6 +141,10 @@ CREATE INDEX IF NOT EXISTS idx_usage_logs_workspace_id ON usage_logs (workspace_
 CREATE INDEX IF NOT EXISTS idx_usage_logs_card_id ON usage_logs (card_id);
 CREATE INDEX IF NOT EXISTS idx_usage_logs_model_id ON usage_logs (model_id);
 CREATE INDEX IF NOT EXISTS idx_usage_logs_created_at ON usage_logs (created_at);
+CREATE INDEX IF NOT EXISTS idx_inbox_items_scope ON inbox_items (scope);
+CREATE INDEX IF NOT EXISTS idx_inbox_items_user_id ON inbox_items (user_id);
+CREATE INDEX IF NOT EXISTS idx_inbox_items_workspace_id ON inbox_items (workspace_id);
+CREATE INDEX IF NOT EXISTS idx_inbox_items_created_at ON inbox_items (created_at);
 CREATE INDEX IF NOT EXISTS idx_system_logs_workspace_id ON system_logs (workspace_id);
 CREATE INDEX IF NOT EXISTS idx_system_logs_entity_type ON system_logs (entity_type);
 CREATE INDEX IF NOT EXISTS idx_system_logs_entity_id ON system_logs (entity_id);
