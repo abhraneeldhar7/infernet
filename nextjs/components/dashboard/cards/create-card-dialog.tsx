@@ -10,10 +10,7 @@ import CreateCardForm, {
   SaveCardKeyHeader,
   useCreateCardForm,
 } from "@/components/dashboard/cards/create-card-form";
-import {
-  ConnectProviderContent,
-  ConnectProviderHeader,
-} from "@/components/dashboard/providers/connect-provider-dialog";
+import ConnectProviderDialog from "@/components/dashboard/providers/connect-provider-dialog";
 import { TransitionBox } from "@/components/shared/transition-box";
 import {
   Dialog,
@@ -110,20 +107,19 @@ function CreateCardDialogContent({
         )}
         showCloseButton={form.step !== "key" && !connectLoading}
       >
-        <DialogHeader>
-          {form.step === "form" && (
-            <>
-              <DialogTitle>Create card</DialogTitle>
-              <DialogDescription>
-                You create one card per app to power and monitor it.
-              </DialogDescription>
-            </>
-          )}
-          {form.step === "connect" && form.connectProvider && (
-            <ConnectProviderHeader provider={form.connectProvider} />
-          )}
-          {form.step === "key" && <SaveCardKeyHeader />}
-        </DialogHeader>
+        {form.step !== "connect" && (
+          <DialogHeader>
+            {form.step === "form" && (
+              <>
+                <DialogTitle>Create card</DialogTitle>
+                <DialogDescription>
+                  You create one card per app to power and monitor it.
+                </DialogDescription>
+              </>
+            )}
+            {form.step === "key" && <SaveCardKeyHeader />}
+          </DialogHeader>
+        )}
 
         <TransitionBox stepKey={form.step} direction={form.stepDirection}>
           {form.step === "form" && (
@@ -140,10 +136,10 @@ function CreateCardDialogContent({
             </div>
           )}
           {form.step === "connect" && form.connectProvider && (
-            <ConnectProviderContent
+            <ConnectProviderDialog
               activeWorkspaceId={activeWorkspaceId}
               provider={form.connectProvider}
-              footer="inline"
+              inline
               onConnected={form.handleProviderConnected}
               onClose={form.cancelConnect}
               onLoadingChange={setConnectLoading}
