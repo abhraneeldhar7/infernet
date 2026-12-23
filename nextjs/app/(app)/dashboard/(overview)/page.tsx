@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 
 import DashboardView from "@/components/dashboard/dashboard-view";
 import { cardService, type CardWithNames, type CardWithUsage } from "@/lib/services/card";
+import { inboxService } from "@/lib/services/inbox";
 import { modelService } from "@/lib/services/model";
 import { providerService } from "@/lib/services/provider";
 import { usageService } from "@/lib/services/usage";
@@ -17,6 +18,8 @@ const getCatalogue = cache(() => providerService.catalogue());
 const getUsageLogs = cache((workspaceId: string, from: string, to: string) =>
   usageService.logs({ workspaceId, from, to }),
 );
+const getRecentInbox = cache((workspaceId: string) => inboxService.recent(workspaceId, 4));
+const getCurrentUser = cache(() => userService.me());
 const getCardOwner = cache((userId: string) =>
   userService.getById(userId).catch(() => null),
 );
@@ -60,21 +63,26 @@ export default async function DashboardPage() {
   }
 
   const { from, to } = usageRangeDates(DEFAULT_USAGE_RANGE);
-  const [cardList, availablePools, catalogue, logs] = await Promise.all([
+  const [cardList, availablePools, catalogue, logs, recentInbox, me] = await Promise.all([
     getAvailableCards(activeWorkspace.workspace_id),
     getAvailablePools(activeWorkspace.workspace_id),
     getCatalogue(),
     getUsageLogs(activeWorkspace.workspace_id, from, to),
+    getRecentInbox(activeWorkspace.workspace_id),
+    getCurrentUser(),
   ]);
   const availableCards = await Promise.all(cardList.map(resolveCard));
 
   return (
     <DashboardView
       activeWorkspaceId={activeWorkspace.workspace_id}
+      workspaceLogoUrl={activeWorkspace.logo_url}
       availableCards={availableCards}
       availablePools={availablePools}
       catalogue={catalogue}
       logs={logs}
+      recentInbox={recentInbox}
+      user={me.user}
     />
   );
 }

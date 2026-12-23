@@ -6,6 +6,9 @@ import UserPopover from "@/components/ui/user-popover";
 import type { RibbonEntity, EntityKind } from "@/components/tabs/ribbon-entity-popover";
 import { Suspense } from "react";
 import { Skeleton } from "../ui/skeleton";
+import { Button } from "../ui/button";
+import { MailIcon } from "lucide-react";
+import Link from "next/link";
 
 export type { RibbonEntity, EntityKind };
 
@@ -33,6 +36,9 @@ export default function ScreenRibbon({
 
       <div className="flex items-center gap-3">
         <RibbonCommand />
+        <Link href="/dashboard/inbox">
+          <Button variant="secondary" size="icon-sm"><MailIcon /></Button>
+        </Link>
         <UserPopover />
       </div>
     </div>

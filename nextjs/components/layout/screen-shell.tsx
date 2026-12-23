@@ -1,4 +1,5 @@
 import ScreenTabs, { type ScreenTab } from "@/components/tabs/screen-tabs";
+import FooterLogo from "../shared/footer";
 
 type ScreenShellProps = {
     ribbon: React.ReactNode;
@@ -17,6 +18,13 @@ export default function ScreenShell({ ribbon, tabs, children }: ScreenShellProps
             <div className="pt-29 px-5">
                 {children}
             </div>
+
+            <div className="px-5 mt-20 md:mt-30">
+                <div className="mx-auto max-w-[1000px]  flex justify-center overflow-hidden">
+                    <FooterLogo />
+                </div>
+            </div>
+
         </div>
     );
 }
