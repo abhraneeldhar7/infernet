@@ -2,7 +2,7 @@
 
 import type { ReactNode } from "react"
 import { differenceInHours, format } from "date-fns"
-import { Area, AreaChart, CartesianGrid, XAxis } from "recharts"
+import { Area, AreaChart, CartesianGrid, XAxis, YAxis } from "recharts"
 
 import {
   ChartContainer,
@@ -82,6 +82,7 @@ export function UsageChart({ logs, metric, range }: UsageChartProps) {
           </linearGradient>
         </defs>
         <CartesianGrid vertical={false} />
+        <YAxis hide domain={[0, "auto"]} />
         <XAxis
           dataKey="date"
           tickLine={false}
@@ -102,7 +103,7 @@ export function UsageChart({ logs, metric, range }: UsageChartProps) {
         />
         <Area
           dataKey="value"
-          type="natural"
+          type="monotone"
           fill="url(#fillValue)"
           stroke="var(--color-value)"
         />

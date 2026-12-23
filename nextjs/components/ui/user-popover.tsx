@@ -47,9 +47,9 @@ export default function UserPopover() {
                         <ThemeSwitcher />
                     </div>
                     <Link className="w-full" href="/settings">
-                        <Button className="w-full justify-between mt-1.5" variant="secondary" size="sm">Settings <SettingsIcon /></Button>
+                        <Button className="w-full justify-between mt-1.5 h-9" variant="ghost" size="sm">Settings <SettingsIcon /></Button>
                     </Link>
-                    <Button className="w-full justify-between" variant="secondary" size="sm" onClick={() => void logout()}>Logout <LogOutIcon /></Button>
+                    <Button className="w-full justify-between text-destructive hover:text-destructive h-9" variant="ghost" size="sm" onClick={() => void logout()}>Logout <LogOutIcon /></Button>
                 </div>
             </PopoverContent>
         </Popover>

@@ -10,6 +10,7 @@ import { providerService } from "@/lib/services/provider";
 export type RibbonEntity = {
   id: string;
   name: string;
+  logoUrl?: string | null;
 };
 
 export type EntityKind = "workspace" | "card" | "pool";
@@ -40,9 +41,17 @@ export default async function RibbonEntityPopover({
 
   if (entityKind === "workspace") {
     activeEntity = activeWorkspace
-      ? { id: activeWorkspace.workspace_id, name: activeWorkspace.name }
+      ? {
+          id: activeWorkspace.workspace_id,
+          name: activeWorkspace.name,
+          logoUrl: activeWorkspace.logo_url,
+        }
       : null;
-    entities = availableWorkspaces.map((w) => ({ id: w.workspace_id, name: w.name }));
+    entities = availableWorkspaces.map((w) => ({
+      id: w.workspace_id,
+      name: w.name,
+      logoUrl: w.logo_url,
+    }));
   } else if (entityKind === "card" && activeEntityId) {
     try {
       const activeCard = await getActiveCard(activeEntityId);

@@ -85,3 +85,18 @@ to normalize for each providers:
 - error handling.
 - being a smooth bridge between 3rd party apps and all the providers.
 - listing models per provider in our db.
+
+
+
+---
+
+prefetch tabs.
+better fetch, provider/global state management for better performance.
+
+
+empty states:
+connect more providers.
+test drive listed apps.
+connect apps.
+list your app.
+simple infernet logo + muted sm text.

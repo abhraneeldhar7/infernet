@@ -3,6 +3,8 @@
 
 export type WorkspaceMemberRole = "owner" | "admin" | "member";
 
+export type WorkspaceType = "personal" | "shared";
+
 export interface User {
   user_id: string;
   email: string;
@@ -14,6 +16,8 @@ export interface User {
 export interface Workspace {
   workspace_id: string; // UUID
   name: string;
+  type: WorkspaceType;
+  logo_url: string | null;
   created_at: string; // ISO datetime
   updated_at: string; // ISO datetime
 }
@@ -23,6 +27,13 @@ export interface WorkspaceMember {
   user_id: string;
   role: WorkspaceMemberRole;
   created_at: string; // ISO datetime
+  updated_at: string; // ISO datetime
+}
+
+export interface WorkspaceMemberDetails {
+  user: User;
+  role: WorkspaceMemberRole;
+  updated_at: string; // ISO datetime
 }
 
 export interface UserProvider {
@@ -121,6 +132,22 @@ export interface UsageLog {
   cost_usd: number;
   cost_source: CostSource;
   latency_ms: number | null;
+  created_at: string; // ISO datetime
+}
+
+export type InboxScope = "user" | "workspace";
+
+export type InboxKind = "notification" | "alert";
+
+export interface InboxItem {
+  inbox_id: string; // UUID
+  scope: InboxScope;
+  kind: InboxKind;
+  title: string;
+  content: string;
+  user_id: string | null;
+  workspace_id: string | null; // UUID
+  seen: boolean;
   created_at: string; // ISO datetime
 }
 

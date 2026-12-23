@@ -37,6 +37,11 @@ export const ENDPOINTS = {
     get: (workspaceId: string) => build("/api/workspaces/:workspaceId", { workspaceId }),
     update: (workspaceId: string) => build("/api/workspaces/:workspaceId", { workspaceId }),
     members: (workspaceId: string) => build("/api/workspaces/:workspaceId/members", { workspaceId }),
+    member: (workspaceId: string, userId: string) =>
+      build("/api/workspaces/:workspaceId/members/:userId", { workspaceId, userId }),
+    leave: (workspaceId: string) => build("/api/workspaces/:workspaceId/leave", { workspaceId }),
+    purge: (workspaceId: string) => build("/api/workspaces/:workspaceId/purge", { workspaceId }),
+    remove: (workspaceId: string) => build("/api/workspaces/:workspaceId", { workspaceId }),
   },
   model: {
     get: (providerKey: string, modelId: string) =>
@@ -61,6 +66,10 @@ export const ENDPOINTS = {
   },
   usage: {
     logs: (filters: Params) => build("/api/usage/logs", filters),
+  },
+  inbox: {
+    list: (params: Params) => build("/api/inbox", params),
+    markSeen: (inboxId: string) => build("/api/inbox/:inboxId/seen", { inboxId }),
   },
   webhook: {
     clerk: () => build("/webhooks/clerk"),

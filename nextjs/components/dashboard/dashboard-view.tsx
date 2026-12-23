@@ -8,7 +8,7 @@ import UsageMetricToggle from "@/components/shared/usage-metric-toggle";
 import UsageRangeSelector from "@/components/shared/usage-range-selector";
 import { Label } from "@/components/ui/label";
 import type { ProviderInfo } from "@/lib/services/provider";
-import type { UserProvider, UsageLog } from "@/lib/schema";
+import type { InboxItem, User, UserProvider, UsageLog } from "@/lib/schema";
 import type { CardWithNames } from "@/lib/services/card";
 import { usageService } from "@/lib/services/usage";
 import { formatNumber } from "@/lib/utils";
@@ -25,13 +25,20 @@ import { Button } from "@/components/ui/button";
 import AccessCard from "@/components/access-card/access-card";
 import { useDismissible } from "@/hooks/use-dismissible";
 import StatLineText from "../shared/stat-line-text";
+import { Spinner } from "../ui/spinner";
+import RecentRequests from "./recent-requests";
+import RecentInbox from "./recent-inbox";
+import FooterLogo from "../shared/footer";
 
 type DashboardViewProps = {
   activeWorkspaceId: string;
+  workspaceLogoUrl: string | null;
   availableCards: CardWithNames[];
   availablePools: UserProvider[];
   catalogue: ProviderInfo[];
   logs: UsageLog[];
+  recentInbox: InboxItem[];
+  user: User | null;
 };
 
 function formatUsd(value: number): string {
@@ -58,16 +65,20 @@ function poolCount(availablePools: UserProvider[]): number {
 
 export default function DashboardView({
   activeWorkspaceId,
+  workspaceLogoUrl,
   availableCards: initialAvailableCards,
   availablePools: initialAvailablePools,
   catalogue: initialCatalogue,
   logs: initialLogs,
+  recentInbox,
+  user,
 }: DashboardViewProps) {
   const [availableCards, setAvailableCards] = useState(initialAvailableCards);
   const [availablePools, setAvailablePools] = useState(initialAvailablePools);
   const [catalogue] = useState(initialCatalogue);
   const [logs, setLogs] = useState(initialLogs);
   const [range, setRange] = useState<UsageRangeSelection>(DEFAULT_USAGE_RANGE);
+  const [chartRange, setChartRange] = useState<UsageRangeSelection>(DEFAULT_USAGE_RANGE);
   const [metric, setMetric] = useState<UsageMetric>("tokens");
   const [loadingUsage, setLoadingUsage] = useState(false);
   const [createDialogOpen, setCreateDialogOpen] = useState(false);
@@ -82,6 +93,7 @@ export default function DashboardView({
         ...usageRangeDates(nextRange),
       });
       setLogs(data);
+      setChartRange(nextRange);
     } catch (error) {
       console.error(error);
     } finally {
@@ -91,46 +103,30 @@ export default function DashboardView({
 
   return (<div className="content-max mx-auto">
 
-    {requestCount(logs) == 0 && connectProviderVisible ?
-      <ProviderEmptyState availablePools={availablePools} catalogue={catalogue} onDismiss={dismissConnectProvider} />
 
-      : <div className="space-y-3">
-        <div className="md:grid grid-cols-2 md:grid-cols-4 gap-3 hidden">
-          <StatCard value={formatNumber(totalTokens(logs))} label="tokens used" loading={loadingUsage} />
-          <StatCard value={formatUsd(totalCost(logs))} label="USD" loading={loadingUsage} />
-          <StatCard
-            value={requestCount(logs).toLocaleString("en-US")}
-            label="Requests"
-            loading={loadingUsage}
-          />
-          <StatCard value={poolCount(availablePools).toLocaleString("en-US")} label="Providers" />
-        </div>
+    <div className="md:h-15 sticky top-30 z-5">
+      <UsageRangeSelector value={range} onChange={handleRangeChange} />
+    </div>
 
-        <div className="md:h-15">
-          <UsageRangeSelector value={range} onChange={handleRangeChange} />
-        </div>
-
-        <div className="flex flex-col gap-2 md:hidden mt-4">
-          <StatLineText value={formatNumber(totalTokens(logs))} label="tokens used" loading={loadingUsage} />
-          <StatLineText value={formatUsd(totalCost(logs))} label="USD" loading={loadingUsage} />
-          <StatLineText
-            value={requestCount(logs).toLocaleString("en-US")}
-            label="Requests"
-            loading={loadingUsage}
-          />
-          <StatLineText value={poolCount(availablePools).toLocaleString("en-US")} label="Providers" />
-        </div>
-
-      </div>
-    }
-
-    <div className="mt-10 space-y-10">
+    <div className="mt-5 space-y-10">
       <div className="flex justify-between">
-        <Label>Usage</Label>
+        <div className="flex gap-2 items-center">
+          <Label>Usage</Label>
+          {loadingUsage && <Spinner size={14} />}
+        </div>
         <UsageMetricToggle value={metric} onChange={setMetric} />
       </div>
-      <UsageChart logs={logs} metric={metric} range={range} />
+      <UsageChart logs={logs} metric={metric} range={chartRange} />
     </div>
+
+
+    <div className="grid md:grid-cols-2 grid-cols-1 gap-10">
+
+      <RecentRequests logs={logs} providers={availablePools} />
+      <RecentInbox items={recentInbox} user={user} workspaceLogoUrl={workspaceLogoUrl} />
+
+    </div>
+
 
     {availableCards.length == 0 ?
       <CardEmptyState onCreateCardClick={() => setCreateDialogOpen(true)} />
@@ -162,5 +158,6 @@ export default function DashboardView({
         setCreateDialogOpen(false);
       }}
     />
+    <FooterLogo />
   </div>);
 }

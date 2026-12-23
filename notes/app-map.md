@@ -83,11 +83,11 @@ we do need to hit infernet server models listing endpoint with either infernet u
 
 landingpage texts:
 Use the millions of tokens, free and paid wasted every month.
+Infernet is a free and open sourced AI token orchestrator.
 Your AI tokens are scattered across providers, infernet let's you universally use every last drop.
 Zero telemetry.
 quick guide section, using steps.
-Supported providers.
-
+Any model any porovider.
 
 usecase:
 when i open mobile ai chat/agent i wanna select from my available providers and what ai.
@@ -97,3 +97,30 @@ auto connection to infernet (by oauth)
 build with infernet: mcp support, giving ai agents guides to integrate.
 
 error/alert showing on dashboard. notifications thing.
+
+
+---
+
+better commadn panel.
+/connect flow like opencode . connect-> list of providers. (same opencode experience, show account for provider, connected date. "add another" or select using arrow keys r->rename, d->delete).
+
+usage screen filters:
+
+top row (all justify-end):
+cards dropdown: highlight already in filter. reusable ui, same for provider, cards, status (success, error), users.
+dropdown for range selcetor: last hour, today, week, month, custom.
+export dropdown: csv json
+reload button.
+
+2nd row (justify-start):
+added filters name|value|x
+name is card/status/user/provider.
+value is respective value (nem fields).
+x is to remove it from filter.
+
+
+fallbk /workspace route. show list of available wokrspaces. create button. next slide for create, accept details, set as active and /dashboard.
+create workspace button in ribbon also sends to same place with query params, which sets active screen to "create-workspace" automatically.
+
+
+public models explorer page.
