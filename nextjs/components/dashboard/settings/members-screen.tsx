@@ -97,7 +97,7 @@ export default function MembersScreen({
             <div className="flex shrink-0 items-center gap-4">
               <span className="text-sm capitalize">{member.role}</span>
               <span className="text-xs text-muted-foreground">
-                {timeAgo(member.updated_at)}
+                {timeAgo(member.created_at)}
               </span>
               {member.user.user_id !== currentUserId && (
                 <DropdownMenu>

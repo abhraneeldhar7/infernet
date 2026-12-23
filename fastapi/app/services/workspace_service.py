@@ -62,7 +62,7 @@ class WorkspaceService:
         )
         rows = (await db.execute(statement)).all()
         return [
-            WorkspaceMemberDetails(user=user, role=member.role, updated_at=member.updated_at)
+            WorkspaceMemberDetails(user=user, role=member.role, created_at=member.created_at)
             for member, user in rows
         ]
 

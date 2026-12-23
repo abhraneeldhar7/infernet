@@ -62,6 +62,10 @@ app.include_router(api_router.router)
 app.include_router(v1_gateway.router)
 app.include_router(webhooks_router.router)
 
+@app.get("/")
+def hello():
+    return{"paul":"atreides"}
+    
 @app.get("/health")
 def health():
     return {"msg": "We cooking 🔥"}

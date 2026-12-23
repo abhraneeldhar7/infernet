@@ -29,7 +29,7 @@ async def list_inbox(
         require_access(auth, str(workspace_id), "view-workspace")
         items = await inbox_service.list_workspace(db, workspace_id, limit, offset)
     response.headers["Vary"] = "Authorization"
-    response.headers["Cache-Control"] = "private, max-age=60"
+    response.headers["Cache-Control"] = "private, max-age=600"
     return items
 
 

@@ -58,10 +58,11 @@ async def clerk_webhook(
             user = await user_service.get(db, data["id"])
             if user is not None:
                 for workspace in await workspace_service.list_for_user(db, user.user_id):
-                    if workspace.type == WorkspaceType.PERSONAL:
-                        await workspace_service.delete(db, workspace.workspace_id)
-                    else:
+                    members = await workspace_service.list_members(db, workspace.workspace_id)
+                    if any(member.user_id != user.user_id for member in members):
                         await workspace_service.remove_member(db, workspace.workspace_id, user.user_id)
+                    else:
+                        await workspace_service.delete(db, workspace.workspace_id)
                 await user_service.delete_by_id(db, data["id"])
         except Exception:
             await db.rollback()

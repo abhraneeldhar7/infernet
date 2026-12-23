@@ -20,27 +20,163 @@ from utils.helpers import utcnow
 _MESSAGES = [
     (
         "Usage spike detected",
-        "Your workspace used **3x more tokens than usual** in the last hour.\n\n- Check the busiest cards\n- Review recent requests\n\n> You can limit a card in its settings.",
+        """## Usage spike detected
+
+Your workspace used ==**3x more tokens than usual**== in the last hour.
+
+### Top cards
+
+| Card | Requests | Tokens |
+| --- | ---: | ---: |
+| `support-bot` | 1,204 | 2.4M |
+| `docs-assistant` | 318 | 640K |
+| `summarizer` | 97 | 210K |
+
+### What to check
+
+1. Open the busiest cards
+   - Look for retry storms
+   - Check unusually large prompts
+2. Review recent requests
+3. Confirm the active provider keys
+
+> **Tip:** You can limit a card in its settings. See [the docs](https://example.com/docs/limits) for details.
+
+---
+
+*This is an automated alert.*""",
     ),
     (
         "Provider key expiring soon",
-        "One of your provider API keys will expire in **3 days**.\n\nUpdate it from the Providers page to avoid failed requests.",
+        """## Provider key expiring soon
+
+One of your provider API keys will expire in **3 days**. Update it from the Providers page to avoid failed requests.
+
+### Affected key
+
+- Provider: `openai`
+- Key: `sk-...f4a2`
+- Status: ~~active~~ *expiring soon*
+
+```bash
+# rotate the key before it expires
+curl -X PATCH https://api.example.com/providers/key \\
+  -H "Authorization: Bearer $TOKEN"
+```
+
+> **Note:** Requests will start failing with `401 Unauthorized` once the key expires.""",
     ),
     (
         "New model available",
-        "A new model was added to your provider catalogue.\n\n```json\n{\n  \"model\": \"example-model\",\n  \"context_window\": 128000\n}\n```",
+        """## New model available
+
+A new model was added to your provider catalogue.
+
+```json
+{
+  "model": "example-model",
+  "context_window": 128000,
+  "pricing": {
+    "input_per_1m": 0.5,
+    "output_per_1m": 1.5
+  }
+}
+```
+
+### Capabilities
+
+- [x] Streaming
+- [x] Tools
+- [ ] Vision
+- [x] JSON mode
+
+```python
+client.chat(
+    model="example-model",
+    messages=[{"role": "user", "content": "Hello"}],
+)
+```
+
+Read the [release notes](https://example.com/releases) for more.""",
     ),
     (
         "Card token limit reached",
-        "Card `support-bot` hit its daily token limit.\n\nRequests are blocked until the limit resets or you raise the cap.",
+        """## Card token limit reached
+
+Card `support-bot` hit its **daily token limit**.
+
+Requests are blocked until the limit resets or you raise the cap.
+
+```yaml
+card: support-bot
+limit: 1000000
+window: day
+```
+
+### Options
+
+| Action | Effect | When |
+| --- | --- | --- |
+| Wait | Resets automatically | Midnight UTC |
+| Raise cap | Unblocks immediately | Manual |
+
+> *Reminder:* raising the cap may increase your bill.
+
+```ts
+await cards.update(cardId, {
+  token_limit: 2_000_000,
+  token_limit_window: "day",
+});
+```""",
     ),
     (
         "Welcome to Infernet",
-        "Here are a few things to get started:\n\n1. Connect a provider\n2. Create a card\n3. Send your first request\n\nSee the documentation for details.",
+        """# Welcome to Infernet
+
+Here are a few things to get started:
+
+1. **Connect a provider**
+2. **Create a card**
+3. **Send your first request**
+
+### Quick start
+
+```bash
+infernet login
+infernet cards create --name my-card
+```
+
+> *Need help?* Read the [documentation](https://example.com/docs) or open a support ticket.
+
+- `providers` - manage API keys
+- `cards` - create and limit cards
+- `usage` - inspect request logs
+
+==You're all set.==""",
     ),
     (
         "Payment method reminder",
-        "Your billing details are missing. Add a payment method to keep your account active.",
+        """## Payment method reminder
+
+Your billing details are missing. Add a payment method to keep your account active.
+
+### Plan summary
+
+| Plan | Price | Renews |
+| --- | ---: | --- |
+| Pro | $20/mo | Monthly |
+
+If no payment method is added, your workspace will be **paused** after *7 days*.
+
+```http
+POST /billing/payment-methods HTTP/1.1
+Host: api.example.com
+Content-Type: application/json
+
+{"type": "card"}
+```
+
+See [billing settings](https://example.com/billing) to update your details.""",
     ),
 ]
 

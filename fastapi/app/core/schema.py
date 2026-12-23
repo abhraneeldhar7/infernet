@@ -101,7 +101,7 @@ class WorkspaceMember(SQLModel, table=True):
 class WorkspaceMemberDetails(SQLModel):
     user: User
     role: WorkspaceMemberRole
-    updated_at: datetime
+    created_at: datetime
 
 
 class UserProvider(SQLModel, table=True):

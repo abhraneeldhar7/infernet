@@ -33,7 +33,7 @@ export interface WorkspaceMember {
 export interface WorkspaceMemberDetails {
   user: User;
   role: WorkspaceMemberRole;
-  updated_at: string; // ISO datetime
+  created_at: string; // ISO datetime
 }
 
 export interface UserProvider {
