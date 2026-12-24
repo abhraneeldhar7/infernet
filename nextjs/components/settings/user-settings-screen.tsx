@@ -134,7 +134,7 @@ export default function UserSettingsScreen({ user }: UserSettingsScreenProps) {
             <div className="flex gap-2">
               <Button
                 type="button"
-                variant="outline"
+                variant="secondary"
                 onClick={handleReset}
                 disabled={!hasChanges || loading}
               >

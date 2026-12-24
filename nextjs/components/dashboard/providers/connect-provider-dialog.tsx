@@ -114,7 +114,7 @@ export default function ConnectProviderDialog({
           href={link.url}
           target="_blank"
           rel="noopener noreferrer"
-          className="text-foreground/70 mx-0.5"
+          className="text-muted-foreground mx-0.5"
         >
           {link.label}
         </Link>{" "}

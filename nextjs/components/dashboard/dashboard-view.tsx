@@ -24,7 +24,6 @@ import { useDismissible } from "@/hooks/use-dismissible";
 import { Spinner } from "../ui/spinner";
 import RecentRequests from "./recent-requests";
 import RecentInbox from "./recent-inbox";
-import FooterLogo from "../shared/footer";
 
 type DashboardViewProps = {
   activeWorkspaceId: string;
@@ -33,6 +32,7 @@ type DashboardViewProps = {
   availablePools: UserProvider[];
   catalogue: ProviderInfo[];
   logs: UsageLog[];
+  recentRequests: UsageLog[];
   recentInbox: InboxItem[];
   user: User | null;
 };
@@ -44,6 +44,7 @@ export default function DashboardView({
   availablePools: initialAvailablePools,
   catalogue: initialCatalogue,
   logs: initialLogs,
+  recentRequests,
   recentInbox,
   user,
 }: DashboardViewProps) {
@@ -75,50 +76,64 @@ export default function DashboardView({
     }
   };
 
+  const total = logs.reduce(
+    (sum, log) => sum + (metric === "tokens" ? log.total_tokens : log.cost_usd),
+    0,
+  );
+  const totalLabel =
+    metric === "tokens"
+      ? new Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits: 1 }).format(total)
+      : `$${total.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+
   return (<div className="content-max mx-auto">
 
 
-    <div className="md:h-15 sticky top-30 z-5">
+    <div className="md:h-15 sticky top-28 md:top-30 z-5">
       <UsageRangeSelector value={range} onChange={handleRangeChange} />
     </div>
 
-    <div className="mt-5 space-y-10">
+    <div className="mt-5 md:mt-0 space-y-10">
       <div className="flex justify-between">
-        <div className="flex gap-2 items-center">
-          <Label>Usage</Label>
-          {loadingUsage && <Spinner size={14} />}
+        <div className="flex gap-2">
+          <div className="">
+            <p className="font-bold text-2xl">{totalLabel}</p>
+            <p className="text-muted-foreground">{metric === "tokens" ? "tokens used" : "used"} {loadingUsage && <Spinner className="inline" size={14} />}</p>
+          </div>
+
         </div>
         <UsageMetricToggle value={metric} onChange={setMetric} />
       </div>
-      <UsageChart logs={logs} metric={metric} range={chartRange} />
+      {recentRequests.length > 0 &&
+        <UsageChart logs={logs} metric={metric} range={chartRange} />
+      }
     </div>
 
 
-    <div className="grid md:grid-cols-2 grid-cols-1 gap-10">
+    <div className="mt-20 grid md:grid-cols-2 grid-cols-1 gap-10">
 
-      <RecentRequests logs={logs} providers={availablePools} />
+      <RecentRequests logs={recentRequests} providers={availablePools} />
       <RecentInbox items={recentInbox} user={user} workspaceLogoUrl={workspaceLogoUrl} />
 
     </div>
 
 
-    {availableCards.length == 0 ?
-      <CardEmptyState onCreateCardClick={() => setCreateDialogOpen(true)} />
-      :
-      <div className="my-20 space-y-3 md:space-y-5">
-        <div className="flex gap-5 items-start justify-between"><Label>Cards</Label>
-          <Button onClick={() => setCreateDialogOpen(true)}>Create Card</Button>
-        </div>
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-          {availableCards.map((card, index) => (
-            <AccessCard
-              key={card.card_id}
-              card={card}
-            />
-          ))}
-        </div>
+    {/* <CardEmptyState onCreateCardClick={() => setCreateDialogOpen(true)} /> */}
+
+
+    <div className="mt-20 space-y-3 md:space-y-5">
+      <div className="flex gap-5 items-start justify-between"><Label>Cards</Label>
+        <Button onClick={() => setCreateDialogOpen(true)}>Create Card</Button>
       </div>
-    }
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+        {availableCards.map((card, index) => (
+          <AccessCard
+            key={card.card_id}
+            card={card}
+          />
+        ))}
+      </div>
+    </div>
+
 
     <CreateCardDialog
       open={createDialogOpen}
@@ -132,6 +147,7 @@ export default function DashboardView({
         setCreateDialogOpen(false);
       }}
     />
-    <FooterLogo />
+
+
   </div>);
 }

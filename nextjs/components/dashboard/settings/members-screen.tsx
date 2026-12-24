@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { Ellipsis } from "lucide-react";
 
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { UserAvatar } from "@/components/ui/user-avatar";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -23,15 +23,6 @@ import { workspaceService } from "@/lib/services/workspace";
 import { timeAgo } from "@/lib/utils";
 
 const ROLES: WorkspaceMemberRole[] = ["owner", "admin", "member"];
-
-function initials(name: string) {
-  if (!name) return "?";
-  return name
-    .split(" ")
-    .slice(0, 2)
-    .map((part) => part[0]?.toUpperCase() ?? "")
-    .join("");
-}
 
 type MembersScreenProps = {
   workspaceId: string;
@@ -80,12 +71,7 @@ export default function MembersScreen({
             className="flex items-center justify-between gap-3"
           >
             <div className="flex min-w-0 items-center gap-3">
-              <Avatar>
-                {member.user.avatar_url && (
-                  <AvatarImage src={member.user.avatar_url} alt={member.user.name} />
-                )}
-                <AvatarFallback>{initials(member.user.name)}</AvatarFallback>
-              </Avatar>
+              <UserAvatar user={member.user} />
               <div className="min-w-0">
                 <p className="truncate text-sm">{member.user.name}</p>
                 <p className="truncate text-xs text-muted-foreground">

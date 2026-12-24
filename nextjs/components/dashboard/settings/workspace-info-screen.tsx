@@ -1,7 +1,6 @@
 "use client";
 
 import { useRef, useState, type FormEvent } from "react";
-import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@clerk/nextjs";
 
@@ -17,6 +16,7 @@ import {
 import { Field, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
+import { WorkspaceLogo } from "@/components/ui/workspace-logo";
 import { getErrorMessage } from "@/lib/errors";
 import { WORKSPACE_NAME_MAX, WORKSPACE_NAME_MIN } from "@/lib/limits";
 import type { Workspace, WorkspaceMemberRole } from "@/lib/schema";
@@ -58,9 +58,7 @@ export default function WorkspaceInfoScreen({
   const hasChanges =
     workspaceDetails.name !== initialWorkspaceDetails.name || image !== null;
 
-  const logoPreview = image
-    ? URL.createObjectURL(image)
-    : workspaceDetails.logo_url ?? `/api/workspace-logo/${workspaceDetails.workspace_id}`;
+  const logoPreview = image ? URL.createObjectURL(image) : workspaceDetails.logo_url;
 
   const handleReset = () => {
     setWorkspaceDetails(initialWorkspaceDetails);
@@ -135,14 +133,11 @@ export default function WorkspaceInfoScreen({
     <div className="w-full space-y-8">
       <form onSubmit={handleSubmit} className="w-full space-y-5">
         <div>
-          <Image
-            src={logoPreview}
-            alt="Workspace logo"
-            width={500}
-            height={500}
-            unoptimized
+          <WorkspaceLogo
+            workspaceId={workspaceDetails.workspace_id}
+            logoUrl={logoPreview}
             onClick={() => fileInput.current?.click()}
-            className="w-25 h-25 cursor-pointer rounded-md object-cover shadow-md"
+            className="w-25 h-25 cursor-pointer rounded-md shadow-md"
           />
           <input
             ref={fileInput}
@@ -170,7 +165,7 @@ export default function WorkspaceInfoScreen({
           <div className="flex gap-2">
             <Button
               type="button"
-              variant="outline"
+              variant="secondary"
               onClick={handleReset}
               disabled={!hasChanges || loading}
             >
@@ -198,7 +193,7 @@ export default function WorkspaceInfoScreen({
         </Button>
         <Button
           type="button"
-          variant="outline"
+          variant="secondary"
           onClick={() => {
             setBurnError(null);
             setBurnOpen(true);

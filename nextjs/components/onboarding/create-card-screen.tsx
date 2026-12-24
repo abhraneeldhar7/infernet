@@ -52,7 +52,7 @@ export default function CreateCardScreen({
     <div className="w-full flex flex-col gap-5 relative overflow-hidden pt-30">
       <div className="space-y-2">
         <h1 className="text-xl fadeInUp leading-none">Create your access card</h1>
-        <p className="text-sm text-foreground/80">
+        <p className="text-sm text-muted-foreground">
           You create one card per app to power and monitor it.
         </p>
       </div>

@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { UserAvatar } from "@/components/ui/user-avatar";
 import {
   Table,
   TableBody,
@@ -76,11 +76,6 @@ export default function UsageLogs({
                 ?.provider_data.label ?? provider.name)
             : "Unknown";
           const owner = provider ? owners[provider.owner_id] : null;
-          const initials = owner?.name
-            .split(" ")
-            .slice(0, 2)
-            .map((part) => part[0]?.toUpperCase() ?? "")
-            .join("");
           const modelName = models[`${log.provider_id}|${log.model_id}`]?.display_name;
 
           return (
@@ -107,10 +102,7 @@ export default function UsageLogs({
                 </div>
                 {owner && (
                   <div className="flex items-center gap-1 text-muted-foreground">
-                    <Avatar size="sm">
-                      {owner.avatar_url && <AvatarImage src={owner.avatar_url} alt={owner.name} />}
-                      <AvatarFallback>{initials}</AvatarFallback>
-                    </Avatar>
+                    <UserAvatar user={owner} size="sm" />
                     <span className="truncate">{owner.name}</span>
                   </div>
                 )}

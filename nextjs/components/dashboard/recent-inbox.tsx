@@ -1,12 +1,12 @@
 "use client";
 
 import Link from "next/link";
-import Image from "next/image";
 import { ArrowRightIcon } from "lucide-react";
 
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
+import { UserAvatar } from "@/components/ui/user-avatar";
+import { WorkspaceLogo } from "@/components/ui/workspace-logo";
 import type { InboxItem, User } from "@/lib/schema";
 import { timeAgo } from "@/lib/utils";
 
@@ -25,32 +25,20 @@ function RecentInboxRow({
   user: User | null;
   workspaceLogoUrl: string | null;
 }) {
-  const initials = user?.name
-    .split(" ")
-    .slice(0, 2)
-    .map((part) => part[0]?.toUpperCase() ?? "")
-    .join("");
-
   return (
-    <div className="flex items-center gap-3 text-sm">
+    <Link href="/usage" className="flex items-center gap-3 text-sm transition-all hover:bg-muted p-2 pr-2.5 rounded-sm cursor-pointer duration-fast">
       {item.scope === "user" ? (
-        <Avatar size="sm">
-          {user?.avatar_url && <AvatarImage src={user.avatar_url} alt={user.name} />}
-          <AvatarFallback>{initials || ""}</AvatarFallback>
-        </Avatar>
+        <UserAvatar user={user} size="sm" />
       ) : (
-        <Image
-          src={workspaceLogoUrl ?? `/api/workspace-logo/${item.workspace_id}`}
-          alt=""
-          width={24}
-          height={24}
-          unoptimized
-          className="size-6 shrink-0 rounded-sm object-cover"
+        <WorkspaceLogo
+          workspaceId={item.workspace_id ?? ""}
+          logoUrl={workspaceLogoUrl}
+          size="sm"
         />
       )}
-      <span className="truncate font-medium text-foreground">{item.title}</span>
+      <span className="truncate max-w-60 text-foreground">{item.title}</span>
       <span className="ml-auto whitespace-nowrap text-muted-foreground">{timeAgo(item.created_at)}</span>
-    </div>
+    </Link>
   );
 }
 
@@ -61,8 +49,13 @@ export default function RecentInbox({ items, user, workspaceLogoUrl }: RecentInb
 
   return (
     <div className="flex flex-col gap-3">
-      <Label>Recent inbox</Label>
-      <div className="flex flex-col gap-2">
+      <div className="w-full flex justify-between items-start">
+        <Label>Inbox</Label>
+        <Link href="/dashboard/inbox">
+          <Button variant="secondary" className="w-fit justify-end" size="sm">Show all <ArrowRightIcon /></Button>
+        </Link>
+      </div>
+      <div className="flex flex-col gap-1 mt-auto">
         {recentItems.map((item) => (
           <RecentInboxRow
             key={item.inbox_id}
@@ -71,11 +64,6 @@ export default function RecentInbox({ items, user, workspaceLogoUrl }: RecentInb
             workspaceLogoUrl={workspaceLogoUrl}
           />
         ))}
-      </div>
-      <div className="flex justify-end">
-        <Link href="/dashboard/inbox">
-          <Button variant="ghost" className="w-fit justify-end" size="sm">Show all <ArrowRightIcon /></Button>
-        </Link>
       </div>
     </div>
   );

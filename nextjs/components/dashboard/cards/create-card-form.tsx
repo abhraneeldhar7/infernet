@@ -428,7 +428,7 @@ export default function CreateCardForm({ form }: CreateCardFormProps) {
               })
             )}
             {form.inference.length === 0 && !form.initialLoading && (
-              <p className="text-sm text-foreground/80">No models selected</p>
+              <p className="text-sm text-muted-foreground">No models selected</p>
             )}
             <Popover open={popoverOpen} onOpenChange={setPopoverOpen}>
               <PopoverTrigger render={<Button type="button" size="sm" />}>
@@ -567,7 +567,7 @@ export default function CreateCardForm({ form }: CreateCardFormProps) {
               </div>
             )}
           </div>
-          <p className={cn("text-sm text-foreground/80 text-center", form.tokenLimit === null && "text-left")}>
+          <p className={cn("text-sm text-muted-foreground text-center", form.tokenLimit === null && "text-left")}>
             {form.tokenLimit === null
               ? "No token limit on this card"
               : form.tokenWindow

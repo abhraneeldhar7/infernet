@@ -7,7 +7,7 @@ import { TriangleIcon } from "lucide-react";
 
 import CellUsageChart from "@/components/dashboard/cell-usage-chart";
 import ConnectProviderDialog from "@/components/dashboard/providers/connect-provider-dialog";
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { UserAvatar } from "@/components/ui/user-avatar";
 import { Button } from "@/components/ui/button";
 import {
   Table,
@@ -190,18 +190,7 @@ export default function ProvidersView({
                 <TableCell>
                   {owner ? (
                     <div className="flex items-center gap-1 md:gap-2">
-                      <Avatar size="sm">
-                        {owner.avatar_url && (
-                          <AvatarImage src={owner.avatar_url} alt={owner.name} />
-                        )}
-                        <AvatarFallback>
-                          {owner.name
-                            .split(" ")
-                            .slice(0, 2)
-                            .map((part) => part[0]?.toUpperCase() ?? "")
-                            .join("")}
-                        </AvatarFallback>
-                      </Avatar>
+                      <UserAvatar user={owner} size="sm" />
                       <span className="truncate w-30">{owner.name}</span>
                     </div>
                   ) : (

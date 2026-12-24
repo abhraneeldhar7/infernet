@@ -72,7 +72,7 @@ export default function ConnectProviderScreen({
     <div className="w-full flex flex-col gap-5 relative overflow-hidden pt-30 pb-20">
       <div className="space-y-2">
         <h1 className="text-xl fadeInUp leading-none">Connect your providers</h1>
-        <p className="text-sm text-foreground/80">Add at-least one provider to begin using infernet. Your api keys are encrypted in database, don&apos;t worry.</p>
+        <p className="text-sm text-muted-foreground">Add at-least one provider to begin using infernet. Your api keys are encrypted in database, don&apos;t worry.</p>
       </div>
 
       <div className="flex flex-col gap-1 w-full">

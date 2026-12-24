@@ -6,7 +6,7 @@ export default function DashboardScreenTitle({ title, description, className }: 
             <h2 className="text-xl">{title}</h2>
         }
         {description &&
-            <p className="text-base text-foreground/80 md:max-w-150 leading-relaxed">{description}</p>
+            <p className="text-base text-muted-foreground md:max-w-150 leading-relaxed">{description}</p>
         }
     </div>)
 }
