@@ -124,3 +124,5 @@ create workspace button in ribbon also sends to same place with query params, wh
 
 
 public models explorer page.
+
+navigations still very slow.
