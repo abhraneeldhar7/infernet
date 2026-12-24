@@ -67,6 +67,9 @@ export const ENDPOINTS = {
   usage: {
     logs: (filters: Params) => build("/api/usage/logs", filters),
   },
+  dashboard: {
+    recent: (workspaceId: string) => build("/api/dashboard/recent", { workspace_id: workspaceId }),
+  },
   inbox: {
     list: (params: Params) => build("/api/inbox", params),
     markSeen: (inboxId: string) => build("/api/inbox/:inboxId/seen", { inboxId }),
