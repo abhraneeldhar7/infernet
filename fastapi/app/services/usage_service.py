@@ -95,12 +95,15 @@ class UsageService:
         card_id: uuid.UUID | None = None,
         provider_id: uuid.UUID | None = None,
         model_id: str | None = None,
+        limit: int | None = None,
     ) -> list[UsageLog]:
         statement = (
             select(UsageLog)
             .where(*_filters(workspace_id, from_, to, card_id, provider_id, model_id))
             .order_by(UsageLog.created_at.desc())
         )
+        if limit is not None:
+            statement = statement.limit(limit)
         return list((await db.execute(statement)).scalars().all())
 
 
