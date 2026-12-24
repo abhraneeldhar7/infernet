@@ -112,7 +112,7 @@ function DialogFooter({
     >
       {children}
       {showCloseButton && (
-        <DialogPrimitive.Close render={<Button variant="outline" />}>
+        <DialogPrimitive.Close render={<Button variant="secondary" />}>
           Close
         </DialogPrimitive.Close>
       )}
@@ -124,7 +124,7 @@ function DialogTitle({ className, ...props }: DialogPrimitive.Title.Props) {
   return (
     <DialogPrimitive.Title
       data-slot="dialog-title"
-      className={cn("text-lg text-foreground/70 font-medium leading-none", className)}
+      className={cn("text-lg text-muted-foreground font-medium leading-none", className)}
       {...props}
     />
   )
@@ -138,7 +138,7 @@ function DialogDescription({
     <DialogPrimitive.Description
       data-slot="dialog-description"
       className={cn(
-        "text-sm text-foreground/70 *:[a]:underline *:[a]:underline-offset-3 font-medium dark:font-normal *:[a]:hover:text-foreground",
+        "text-sm text-muted-foreground *:[a]:underline *:[a]:underline-offset-3 font-medium dark:font-normal *:[a]:hover:text-foreground",
         className
       )}
       {...props}

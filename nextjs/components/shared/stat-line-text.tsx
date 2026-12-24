@@ -10,7 +10,7 @@ export default function StatLineText({ value, label, loading = false }: StatCard
     return (<div className="flex justify-between items-center gap-4">
         <div className="flex items-center gap-2">
             {loading && <Spinner size={15} />}
-            <p className="text-sm text-foreground/80">{label}</p>
+            <p className="text-sm text-muted-foreground">{label}</p>
         </div>
         <div className="border-y border-dashed flex-1"/>
         <p className="text-sm font-semibold">{value}</p>

@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { ChevronDown, PlusIcon } from "lucide-react";
 import { useWorkspaceProvider } from "@/components/providers/workspace-provider";
@@ -10,6 +9,7 @@ import type { User, Workspace } from "@/lib/schema";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { WorkspaceLogo } from "@/components/ui/workspace-logo";
 import { cn } from "cn";
 import type { RibbonEntity, EntityKind } from "@/components/tabs/ribbon-entity-popover";
 
@@ -104,13 +104,9 @@ export default function RibbonEntityPopoverInteractive({
         <PopoverTrigger>
           <div className="flex items-center gap-2 leading-none transition-all rounded-sm hover:bg-muted p-1 pr-2.5">
             {entityKind === "workspace" && activeEntity && (
-              <Image
-                src={activeEntity.logoUrl ?? `/api/workspace-logo/${activeEntity.id}`}
-                alt=""
-                width={20}
-                height={20}
-                unoptimized
-                className="rounded-xs h-[25px] w-[25px] shrink-0 object-cover"
+              <WorkspaceLogo
+                workspaceId={activeEntity.id}
+                logoUrl={activeEntity.logoUrl ?? null}
               />
             )}
             <p className="text-sm truncate max-w-[140px] md:max-w-[250px] w-full">
@@ -130,13 +126,9 @@ export default function RibbonEntityPopoverInteractive({
               )}
             >
               {entityKind === "workspace" ? (
-                <Image
-                  src={entity.logoUrl ?? `/api/workspace-logo/${entity.id}`}
-                  alt=""
-                  width={27}
-                  height={27}
-                  unoptimized
-                  className="rounded-xs h-[27px] w-[27px] shrink-0 object-cover"
+                <WorkspaceLogo
+                  workspaceId={entity.id}
+                  logoUrl={entity.logoUrl ?? null}
                 />
               ) : (
                 <div className="text-background rounded-xs p-1 flex items-center justify-center text-[11px] h-[27px] w-[27px] bg-foreground shrink-0">

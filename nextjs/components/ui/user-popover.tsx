@@ -1,25 +1,12 @@
 "use client";
 import { LogOutIcon, SettingsIcon } from "lucide-react";
-import { Avatar, AvatarFallback, AvatarImage } from "./avatar";
+import { UserAvatar } from "./user-avatar";
 import { Button } from "./button";
 import { Popover, PopoverContent, PopoverTrigger } from "./popover";
 import { Skeleton } from "./skeleton";
-import type { User } from "@/lib/schema";
 import { ThemeSwitcher } from "./theme-switcher";
 import Link from "next/link";
 import { useUserProvider } from "@/components/providers/user-provider";
-
-function UserAvatar({ user }: { user: User }) {
-    return (<Avatar className="shrink-0">
-        {user.avatar_url &&
-            <AvatarImage src={user.avatar_url} alt={user.name} />
-        }
-        <AvatarFallback className="text-sm">{user.name.split(" ")
-            .slice(0, 2)
-            .map((part) => part[0]?.toUpperCase() ?? "")
-            .join("")} </AvatarFallback>
-    </Avatar>)
-}
 
 export default function UserPopover() {
     const { user, logout } = useUserProvider();
@@ -38,7 +25,7 @@ export default function UserPopover() {
                     <UserAvatar user={user} />
                     <div className="flex flex-col flex-1 min-w-0">
                         <p className="text-sm truncate">{user.name}</p>
-                        <p className="text-xs text-foreground/70 truncate">{user.email}</p>
+                        <p className="text-xs text-muted-foreground truncate">{user.email}</p>
                     </div>
                 </div>
                 <div className="space-y-0.5 flex flex-col">

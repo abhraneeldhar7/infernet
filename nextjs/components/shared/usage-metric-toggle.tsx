@@ -12,7 +12,7 @@ type UsageMetricToggleProps = {
 
 export default function UsageMetricToggle({ value, onChange }: UsageMetricToggleProps) {
     return (
-        <div className="rounded-sm border border-border/70 flex p-0.5">
+        <div className="rounded-sm border border-border/70 flex p-[2px] h-fit">
             <Button size="xs" variant={value === "tokens" ? "secondary" : "ghost"} onClick={() => onChange("tokens")}>
                 Tokens
             </Button>

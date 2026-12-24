@@ -10,10 +10,10 @@ export default function StatCard({ value, label, loading = false }: StatCardProp
     return (<div className="border rounded-xs bg-muted/50 p-3.5 flex md:flex-row flex-col gap-3 justify-between relative">
         {loading && <Spinner size={15} className="absolute top-2 right-2" />}
         <div>
-            <p className="text-3xl font-bold text-foreground/60 leading-[1em]">{value}</p>
+            <p className="text-3xl font-bold text-muted-foreground leading-[1em]">{value}</p>
         </div>
         <div className="h-full flex items-end">
-            <p className="text-foreground/60 text-sm leading-none font-semibold">{label}</p>
+            <p className="text-muted-foreground text-sm leading-none font-semibold">{label}</p>
         </div>
     </div>)
 }
