@@ -13,7 +13,7 @@ export default function AppError({
   return (
     <div className="min-h-screen flex items-center justify-center px-5">
       <div className="flex flex-col items-center gap-4 text-center">
-        <p className="text-sm text-foreground/80">{getErrorMessage(error)}</p>
+        <p className="text-sm text-muted-foreground">{getErrorMessage(error)}</p>
         <Button size="sm" onClick={reset}>
           Try again
         </Button>
