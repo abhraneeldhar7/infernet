@@ -4,6 +4,7 @@ import hmac
 import json
 import time
 
+from app.core import entity
 from app.core.config import get_settings
 from app.core.security import clerk_client
 
@@ -36,35 +37,24 @@ def verify_webhook(payload: bytes, headers: dict[str, str]) -> dict:
     return json.loads(payload)
 
 
-def _deep_merge(base: dict, overlay: dict) -> dict:
-    # existing: {"membership": [{"workspaceId": "1", "role": "owner"}]}
-    # input: {"isOnboardingComplete": True}
-    # output: {"membership": [{"workspaceId": "1", "role": "owner"}], "isOnboardingComplete": True}
-    #
-    # existing: {"a": {"x": 1}}
-    # input: {"a": {"y": 2}}
-    # output: {"a": {"x": 1, "y": 2}}
-    #
-    # existing: {"a": 1}
-    # input: {"a": 2}
-    # output: {"a": 2}
-    """recursively merge overlay into base, returning a new dict"""
-    result = dict(base)
-    for key, value in overlay.items():
-        if key in result and isinstance(result[key], dict) and isinstance(value, dict):
-            result[key] = _deep_merge(result[key], value)
-        else:
-            result[key] = value
-    return result
-
-
-async def patch_user_metadata(user_id: str, public_metadata: dict) -> None:
+async def update_session_claim(
+    user_id: str,
+    *,
+    membership: list[entity.ClerkMembership] | None = None,
+    is_onboarding_complete: bool | None = None,
+) -> entity.ClerkSessionClaim:
     try:
         existing = await clerk_client.users.get_async(user_id=user_id)
-        merged = _deep_merge(existing.public_metadata or {}, public_metadata)
+        public_metadata = dict(existing.public_metadata or {})
+        claim = entity.ClerkSessionClaim.model_validate(public_metadata)
+        if membership is not None:
+            claim.membership = membership
+        if is_onboarding_complete is not None:
+            claim.isOnboardingComplete = is_onboarding_complete
         await clerk_client.users.update_metadata_async(
             user_id=user_id,
-            public_metadata=merged,
+            public_metadata={**public_metadata, **claim.model_dump(mode="json")},
         )
+        return claim
     except Exception as exc:
         raise ClerkError(f"clerk metadata update failed: {exc}") from exc

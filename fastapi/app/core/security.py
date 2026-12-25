@@ -1,39 +1,27 @@
-from dataclasses import dataclass, field
 from typing import Literal, TypeAlias
 
 from clerk_backend_api import AuthenticateRequestOptions, Clerk
 from fastapi import Request
 
+from app.core import entity
 from app.core.config import get_settings
-from app.core.entity import WorkspaceMemberRole
 
 clerk_client = Clerk(bearer_auth=get_settings().CLERK_SECRET_KEY)
 
 
-@dataclass
-class Membership:
-    """one workspace the signed in user belongs to"""
-
-    workspace_id: str
-    role: WorkspaceMemberRole
-
-
-@dataclass
-class VerifiedRequest:
+class VerifiedRequest(entity.ClerkSessionClaim):
     """the claims of a signed in clerk session, after clerk verified them"""
 
     user_id: str
-    is_onboarding_complete: bool = False
-    membership: list[Membership] = field(default_factory=list)
 
     def role_in(self, workspace_id: str) -> str | None:
         for entry in self.membership:
-            if entry.workspace_id == workspace_id:
+            if entry.workspaceId == workspace_id:
                 return entry.role
         return None
 
     def workspace_ids(self) -> list[str]:
-        return [entry.workspace_id for entry in self.membership]
+        return [entry.workspaceId for entry in self.membership]
 
 
 def _auth_options() -> AuthenticateRequestOptions:
@@ -45,26 +33,11 @@ def _auth_options() -> AuthenticateRequestOptions:
     )
 
 
-def _parse_membership(raw: object) -> list[Membership]:
-    if not isinstance(raw, list):
-        return []
-    entries: list[Membership] = []
-    for item in raw:
-        if not isinstance(item, dict):
-            continue
-        workspace_id = item.get("workspaceId")
-        role = item.get("role")
-        if workspace_id and role:
-            try:
-                entries.append(
-                    Membership(workspace_id=str(workspace_id), role=WorkspaceMemberRole(str(role)))
-                )
-            except ValueError:
-                continue
-    return entries
+def _parse_session_claim(payload: dict, user_id: str) -> VerifiedRequest:
+    return VerifiedRequest.model_validate({**payload, "user_id": user_id})
 
 
-async def get_verified_request(request: Request) -> VerifiedRequest | None:
+def get_verified_request(request: Request) -> VerifiedRequest | None:
     """returns the verified claims, or none when the request is not signed in"""
     request_state = clerk_client.authenticate_request(request, _auth_options())
 
@@ -76,11 +49,7 @@ async def get_verified_request(request: Request) -> VerifiedRequest | None:
     if not user_id:
         return None
 
-    return VerifiedRequest(
-        user_id=str(user_id),
-        is_onboarding_complete=payload.get("isOnboardingComplete") is True,
-        membership=_parse_membership(payload.get("membership")),
-    )
+    return _parse_session_claim(payload, str(user_id))
 
 
 WorkspaceRole: TypeAlias = Literal["owner", "admin", "member"]
