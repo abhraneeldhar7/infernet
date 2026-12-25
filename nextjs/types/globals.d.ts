@@ -1,8 +1,7 @@
+import type { ClerkSessionClaim } from "@/lib/entity";
+
 export {};
 
 declare global {
-  interface CustomJwtSessionClaims {
-    membership?: { workspaceId: string; role: "owner" | "admin" | "member" }[];
-    isOnboardingComplete?: boolean;
-  }
+  interface CustomJwtSessionClaims extends Partial<ClerkSessionClaim> {}
 }

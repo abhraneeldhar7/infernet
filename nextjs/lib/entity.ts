@@ -1,5 +1,5 @@
-// FastAPI schema.py entities mirrored for frontend (FastAPI is source of truth)
-// Generated from: fastapi/app/core/schema.py
+// FastAPI entity models mirrored for frontend (FastAPI is source of truth)
+// Source: fastapi/app/core/entity.py
 
 export type WorkspaceMemberRole = "owner" | "admin" | "member";
 
@@ -30,10 +30,14 @@ export interface WorkspaceMember {
   updated_at: string; // ISO datetime
 }
 
-export interface WorkspaceMemberDetails {
-  user: User;
+export interface ClerkMembership {
+  workspaceId: string;
   role: WorkspaceMemberRole;
-  created_at: string; // ISO datetime
+}
+
+export interface ClerkSessionClaim {
+  membership: ClerkMembership[];
+  isOnboardingComplete: boolean;
 }
 
 export interface UserProvider {
