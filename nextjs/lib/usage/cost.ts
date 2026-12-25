@@ -1,4 +1,4 @@
-import type { Model } from "@/lib/schema";
+import type { Model } from "@/lib/entity";
 import type { UsageLogDetails } from "@/lib/services/usage";
 
 export type UsageCostLine = {

@@ -32,11 +32,6 @@ export function parseRange(params: RangeSearchParams): UsageRangeSelection {
   return DEFAULT_USAGE_RANGE;
 }
 
-export function parseSelection(value?: string): string[] {
-  if (!value) return [];
-  return value.split(",").filter(Boolean);
-}
-
 export function applyRangeParams(params: URLSearchParams, range: UsageRangeSelection) {
   if (range.kind === "preset") {
     if (range.range !== "today") params.set("range", range.range);
