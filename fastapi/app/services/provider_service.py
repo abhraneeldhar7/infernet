@@ -19,7 +19,7 @@ class ProviderCatalogueResponse(BaseModel):
     models_count: dict[str, int]  # {"total": int, "free": int}
 
 
-class UserProviderDetails(entity.UserProvider):
+class UserProviderResponse(entity.UserProvider):
     encrypted_key: None = None
     owner: entity.User
 
@@ -27,7 +27,7 @@ class UserProviderDetails(entity.UserProvider):
 class ProviderService:
     async def _details_for_providers(
         self, db: AsyncSession, providers: list[entity.UserProvider]
-    ) -> list[UserProviderDetails]:
+    ) -> list[UserProviderResponse]:
         if not providers:
             return []
         owners = {
@@ -37,7 +37,7 @@ class ProviderService:
             )
         }
         return [
-            UserProviderDetails(
+            UserProviderResponse(
                 **provider.model_dump(exclude={"encrypted_key"}),
                 encrypted_key=None,
                 owner=owners[provider.owner_id],
@@ -47,13 +47,13 @@ class ProviderService:
 
     async def list_for_workspace(
         self, db: AsyncSession, workspace_id: uuid.UUID
-    ) -> list[UserProviderDetails]:
+    ) -> list[UserProviderResponse]:
         providers = await user_provider_repository.list(db, workspace_id=workspace_id)
         return await self._details_for_providers(db, providers)
 
     async def get_details(
         self, db: AsyncSession, provider: entity.UserProvider
-    ) -> UserProviderDetails:
+    ) -> UserProviderResponse:
         return (await self._details_for_providers(db, [provider]))[0]
 
     async def get(self, db: AsyncSession, provider_id: uuid.UUID) -> entity.UserProvider | None:
@@ -74,7 +74,7 @@ class ProviderService:
         name: str,
         api_key: str,
         actor_id: str | None = None,
-    ) -> UserProviderDetails:
+    ) -> UserProviderResponse:
         if get_provider(provider_key) is None:
             raise InvalidProvider(f"unsupported provider {provider_key}")
         now = utcnow()
@@ -101,7 +101,7 @@ class ProviderService:
 
     async def update(
         self, db: AsyncSession, provider: entity.UserProvider, changes: dict, actor_id: str | None = None
-    ) -> UserProviderDetails:
+    ) -> UserProviderResponse:
         update_data = {**changes, "updated_at": utcnow()}
         if "api_key" in update_data:
             api_key = update_data.pop("api_key")
@@ -137,7 +137,7 @@ class ProviderService:
 
     async def disconnect(
         self, db: AsyncSession, provider: entity.UserProvider, actor_id: str | None = None
-    ) -> UserProviderDetails:
+    ) -> UserProviderResponse:
         updated = await self.update(db, provider, {"encrypted_key": None}, actor_id=actor_id)
         log_action(
             updated.workspace_id,

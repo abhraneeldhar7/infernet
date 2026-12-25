@@ -4,10 +4,9 @@ from fastapi import APIRouter, File, Form, HTTPException, UploadFile, status
 from PIL import Image
 from pydantic import BaseModel
 
-from app.core.clerk import ClerkError, patch_user_metadata
-from app.core.security import Membership
+from app.core.clerk import ClerkError, update_session_claim
 from app.endpoints.deps import Auth, Session
-from app.core.entity import User, Workspace
+from app.core.entity import ClerkMembership, User, Workspace
 from app.services.access_control import require_access
 from app.services.user_service import user_service
 from app.services.workspace_service import workspace_service
@@ -19,15 +18,15 @@ router = APIRouter(prefix="/users", tags=["users"])
 AVATAR_MIME = {"JPEG": "image/jpeg", "PNG": "image/png", "WEBP": "image/webp", "GIF": "image/gif"}
 
 
-class BootstrapResponse(BaseModel):
+class UserBootstrapResponse(BaseModel):
     user: User
     available_workspaces: list[Workspace]
     active_workspace: Workspace | None = None
 
 
-class MeResponse(BaseModel):
+class UserMeResponse(BaseModel):
     user: User
-    membership: list[Membership]
+    membership: list[ClerkMembership]
 
 
 async def current_user(auth: Auth, db: Session) -> User:
@@ -39,9 +38,9 @@ async def current_user(auth: Auth, db: Session) -> User:
 
 @router.get("/me")
 # get the current authenticated user with the workspace membership claims
-async def read_me(auth: Auth, db: Session) -> MeResponse:
+async def read_me(auth: Auth, db: Session) -> UserMeResponse:
     user = await current_user(auth, db)
-    return MeResponse(user=user, membership=auth.membership)
+    return UserMeResponse(user=user, membership=auth.membership)
 
 
 @router.patch("/me")
@@ -74,18 +73,18 @@ async def update_me(
     return await user_service.update(db, user, changes)
 
 
-@router.post("/me/onboarding", status_code=status.HTTP_204_NO_CONTENT)
+@router.post("/onboarding", status_code=status.HTTP_204_NO_CONTENT)
 # mark onboarding complete in clerk metadata so the session claim flips
 async def complete_onboarding(auth: Auth) -> None:
     try:
-        await patch_user_metadata(auth.user_id, {"isOnboardingComplete": True})
+        await update_session_claim(auth.user_id, is_onboarding_complete=True)
     except ClerkError as exc:
         raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail=str(exc))
 
 
 @router.get("/bootstrap")
 # authenticated app shell: current user, available workspaces and active workspace
-async def read_bootstrap(auth: Auth, db: Session) -> BootstrapResponse:
+async def read_bootstrap(auth: Auth, db: Session) -> UserBootstrapResponse:
     user = await user_service.get(db, auth.user_id)
     if user is None:
         raise HTTPException(
@@ -106,7 +105,7 @@ async def read_bootstrap(auth: Auth, db: Session) -> BootstrapResponse:
             await workspace_service.set_last_workspace_id(
                 auth.user_id, str(active_workspace.workspace_id)
             )
-    return BootstrapResponse(
+    return UserBootstrapResponse(
         user=user,
         available_workspaces=available_workspaces,
         active_workspace=active_workspace,

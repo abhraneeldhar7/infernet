@@ -18,7 +18,7 @@ from app.repositories.base import (
 )
 
 
-class UsageLogDetails(entity.UsageLog):
+class UsageLogResponse(entity.UsageLog):
     card_name: str
     provider_name: str
     provider_key: str
@@ -26,15 +26,15 @@ class UsageLogDetails(entity.UsageLog):
     model_name: str | None = None
 
 
-class UsageLogPage(SQLModel):
+class UsageLogPageResponse(SQLModel):
     items: list[entity.UsageLog]
     total: int
     limit: int
     offset: int
 
 
-class UsageLogDetailsPage(SQLModel):
-    items: list[UsageLogDetails]
+class UsageLogListResponse(SQLModel):
+    items: list[UsageLogResponse]
     total: int
     limit: int
     offset: int
@@ -105,7 +105,7 @@ class UsageService:
         statuses: list[entity.UsageStatus] | None = None,
         limit: int = 100,
         offset: int = 0,
-    ) -> UsageLogPage:
+    ) -> UsageLogPageResponse:
         conditions = [UsageLogTable.workspace_id == workspace_id]
         if from_ is not None:
             conditions.append(UsageLogTable.created_at >= from_)
@@ -139,7 +139,7 @@ class UsageService:
             .scalars()
             .all()
         )
-        return UsageLogPage(items=items, total=total, limit=limit, offset=offset)
+        return UsageLogPageResponse(items=items, total=total, limit=limit, offset=offset)
 
     async def delete_for_workspace(self, db: AsyncSession, workspace_id: uuid.UUID) -> None:
         await usage_log_repository.delete(db, workspace_id=workspace_id)
@@ -148,7 +148,7 @@ class UsageService:
 async def enrich_usage_logs(
     db: AsyncSession,
     logs: list[entity.UsageLog],
-) -> list[UsageLogDetails]:
+) -> list[UsageLogResponse]:
     if not logs:
         return []
 
@@ -188,7 +188,7 @@ async def enrich_usage_logs(
         ).scalars()
         models = {(row.provider_key, row.model_id): row for row in rows}
 
-    details: list[UsageLogDetails] = []
+    details: list[UsageLogResponse] = []
     for log in logs:
         card = cards.get(log.card_id)
         provider = providers.get(log.provider_id)
@@ -207,7 +207,7 @@ async def enrich_usage_logs(
                 else provider.name
             )
         details.append(
-            UsageLogDetails(
+            UsageLogResponse(
                 **log.model_dump(),
                 card_name=card.name if card is not None else "",
                 provider_name=provider_label,

@@ -8,7 +8,7 @@ from pydantic import BaseModel
 from app.core.entity import Workspace, WorkspaceMember, WorkspaceMemberRole, WorkspaceType
 from app.endpoints.deps import Auth, Session
 from app.services.access_control import require_access
-from app.services.workspace_service import WorkspaceMemberDetails, workspace_service
+from app.services.workspace_service import WorkspaceMemberResponse, workspace_service
 from utils.images import compress_image
 from utils.limits import WORKSPACE_NAME_MAX, WORKSPACE_NAME_MIN
 
@@ -27,7 +27,7 @@ async def set_active(
 # list members of a workspace with their user details and role
 async def read_workspace_members(
     workspace_id: uuid.UUID, auth: Auth, db: Session
-) -> list[WorkspaceMemberDetails]:
+) -> list[WorkspaceMemberResponse]:
     require_access(auth, str(workspace_id), "view-workspace")
     return await workspace_service.list_member_details(db, workspace_id)
 
@@ -69,7 +69,7 @@ async def leave_workspace(workspace_id: uuid.UUID, auth: Auth, db: Session) -> N
     await workspace_service.remove_member(db, workspace_id, auth.user_id, actor_id=auth.user_id)
 
 
-class WorkspacePurge(BaseModel):
+class WorkspacePurgeRequest(BaseModel):
     cards: bool = False
     usage: bool = False
     providers: bool = False
@@ -78,7 +78,7 @@ class WorkspacePurge(BaseModel):
 @router.post("/{workspace_id}/purge", status_code=status.HTTP_204_NO_CONTENT)
 # permanently delete selected data categories in a workspace
 async def purge_workspace_data(
-    workspace_id: uuid.UUID, payload: WorkspacePurge, auth: Auth, db: Session
+    workspace_id: uuid.UUID, payload: WorkspacePurgeRequest, auth: Auth, db: Session
 ) -> None:
     require_access(auth, str(workspace_id), "edit-workspace")
     if not payload.cards and not payload.usage and not payload.providers:

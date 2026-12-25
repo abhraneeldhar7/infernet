@@ -37,12 +37,12 @@ class UserService:
         return updated
 
     async def upload_avatar(self, user: entity.User, content: bytes, content_type: str) -> str:
-        return await get_storage().put_avatar(user.user_id, content, content_type)
+        return await get_storage().put(f"users/{user.user_id}/avatar", content, content_type)
 
     async def delete_by_id(self, db: AsyncSession, user_id: str) -> bool:
         from app.services.card_service import card_service
 
-        await get_storage().delete_avatar(user_id)
+        await get_storage().delete(f"users/{user_id}/avatar")
         await card_service.invalidate_for_owner(db, user_id)
         result = await user_repository.delete(db, user_id=user_id) > 0
         if result:

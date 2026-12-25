@@ -5,7 +5,7 @@ from utils.helpers import utcnow
 
 from app.core import entity
 from app.core.cache import get_cache
-from app.core.clerk import ClerkError, patch_user_metadata
+from app.core.clerk import ClerkError, update_session_claim
 from app.core.redis import get_redis_client
 from app.core.storage import get_storage
 from app.repositories.base import (
@@ -21,12 +21,15 @@ from app.services.usage_service import usage_service
 from app.services.user_service import user_service
 
 
-class WorkspaceMemberDetails(entity.WorkspaceMember):
+class WorkspaceMemberResponse(entity.WorkspaceMember):
     user: entity.User
 
 
-def membership_claim(members: list[entity.WorkspaceMember]) -> list[dict]:
-    return [{"workspaceId": str(member.workspace_id), "role": str(member.role)} for member in members]
+def membership_claim(members: list[entity.WorkspaceMember]) -> list[entity.ClerkMembership]:
+    return [
+        entity.ClerkMembership(workspaceId=str(member.workspace_id), role=member.role)
+        for member in members
+    ]
 
 
 class WorkspaceService:
@@ -52,7 +55,7 @@ class WorkspaceService:
     async def list_members(self, db: AsyncSession, workspace_id: uuid.UUID) -> list[entity.WorkspaceMember]:
         return await workspace_member_repository.list(db, workspace_id=workspace_id)
 
-    async def list_member_details(self, db: AsyncSession, workspace_id: uuid.UUID) -> list[WorkspaceMemberDetails]:
+    async def list_member_details(self, db: AsyncSession, workspace_id: uuid.UUID) -> list[WorkspaceMemberResponse]:
         members = await workspace_member_repository.list(db, workspace_id=workspace_id)
         members = sorted(members, key=lambda m: m.created_at)
 
@@ -64,7 +67,7 @@ class WorkspaceService:
         }
 
         return [
-            WorkspaceMemberDetails(
+            WorkspaceMemberResponse(
                 **member.model_dump(),
                 user=users[member.user_id],
             )
@@ -136,7 +139,8 @@ class WorkspaceService:
         return updated
 
     async def upload_logo(self, workspace: entity.Workspace, content: bytes, content_type: str) -> str:
-        return await get_storage().put_workspace_logo(str(workspace.workspace_id), content, content_type)
+        key = f"workspaces/{workspace.workspace_id}/logo"
+        return await get_storage().put(key, content, content_type)
 
     async def delete(
         self, db: AsyncSession, workspace_id: uuid.UUID, actor_id: str | None = None
@@ -146,7 +150,7 @@ class WorkspaceService:
         for member in await self.list_members(db, workspace_id):
             await self.remove_member(db, workspace_id, member.user_id, actor_id=actor_id)
         await workspace_repository.delete(db, workspace_id=workspace_id)
-        await get_storage().delete_workspace_logo(str(workspace_id))
+        await get_storage().delete(f"workspaces/{workspace_id}/logo")
         await get_cache().invalidate_workspace(str(workspace_id))
         log_action(
             workspace_id,
@@ -254,7 +258,7 @@ class WorkspaceService:
             return
         members = await workspace_member_repository.list(db, user_id=user_id)
         try:
-            await patch_user_metadata(user.user_id, {"membership": membership_claim(members)})
+            await update_session_claim(user.user_id, membership=membership_claim(members))
         except ClerkError:
             pass
 
