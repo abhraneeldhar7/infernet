@@ -4,8 +4,6 @@ import RibbonEntityPopover from "@/components/tabs/ribbon-entity-popover";
 import RibbonCommand from "@/components/tabs/ribbon-command";
 import UserPopover from "@/components/ui/user-popover";
 import type { RibbonEntity, EntityKind } from "@/components/tabs/ribbon-entity-popover";
-import { Suspense } from "react";
-import { Skeleton } from "../ui/skeleton";
 import { Button } from "../ui/button";
 import { MailIcon } from "lucide-react";
 import Link from "next/link";
@@ -15,11 +13,15 @@ export type { RibbonEntity, EntityKind };
 type ScreenRibbonProps = {
   activeEntityId?: string;
   entityKind: EntityKind;
+  entities?: RibbonEntity[];
+  activeEntity?: RibbonEntity | null;
 };
 
 export default function ScreenRibbon({
   activeEntityId,
   entityKind,
+  entities,
+  activeEntity,
 }: ScreenRibbonProps) {
   return (
     <div className="w-full flex items-center justify-between px-3 py-2.5 border-b bg-background">
@@ -29,9 +31,12 @@ export default function ScreenRibbon({
 
         <span className="leading-none font-bold text-muted-foreground">/</span>
 
-        <Suspense fallback={<Skeleton className="h-[30px] w-30 rounded-sm" />}>
-          <RibbonEntityPopover activeEntityId={activeEntityId} entityKind={entityKind} />
-        </Suspense>
+        <RibbonEntityPopover
+          activeEntityId={activeEntityId}
+          entityKind={entityKind}
+          entities={entities}
+          activeEntity={activeEntity}
+        />
       </div>
 
       <div className="flex items-center gap-3">

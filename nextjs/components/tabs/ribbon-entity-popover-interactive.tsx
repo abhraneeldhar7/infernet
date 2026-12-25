@@ -1,11 +1,9 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { ChevronDown, PlusIcon } from "lucide-react";
 import { useWorkspaceProvider } from "@/components/providers/workspace-provider";
-import { useUserProvider } from "@/components/providers/user-provider";
-import type { User, Workspace } from "@/lib/schema";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -65,29 +63,17 @@ type RibbonEntityPopoverInteractiveProps = {
   activeEntity: RibbonEntity | null;
   entities: RibbonEntity[];
   entityKind: EntityKind;
-  activeWorkspace: Workspace | null;
-  availableWorkspaces: Workspace[];
-  user: User | null;
 };
 
 export default function RibbonEntityPopoverInteractive({
   activeEntity,
   entities,
   entityKind,
-  activeWorkspace,
-  availableWorkspaces,
-  user,
 }: RibbonEntityPopoverInteractiveProps) {
   const router = useRouter();
-  const { setActiveWorkspace, setWorkspaceData } = useWorkspaceProvider();
-  const { setUser } = useUserProvider();
+  const { setActiveWorkspace } = useWorkspaceProvider();
   const [open, setOpen] = useState(false);
   const [createOpen, setCreateOpen] = useState(false);
-
-  useEffect(() => {
-    setUser(user);
-    setWorkspaceData(activeWorkspace, availableWorkspaces);
-  }, [user, activeWorkspace, availableWorkspaces]);
 
   const selectEntity = async (entity: RibbonEntity) => {
     setOpen(false);
