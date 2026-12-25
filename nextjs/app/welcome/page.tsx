@@ -1,18 +1,18 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useAuth } from "@clerk/nextjs";
 
 import { UserDetailsScreen } from "@/components/onboarding/user-details-screen";
 import ConnectProviderScreen from "@/components/onboarding/connect-provider-screen";
 import CreateCardScreen from "@/components/onboarding/create-card-screen";
+import { bootstrapService } from "@/lib/services/bootstrap";
 import { userService } from "@/lib/services/user";
-import { workspaceService } from "@/lib/services/workspace";
 import { normalizeRedirect } from "@/lib/redirect";
 import { AppLogo } from "@/components/appLogo";
-import type { User, UserProvider, Workspace } from "@/lib/schema";
-import type { ProviderInfo } from "@/lib/services/provider";
+import type { ProviderInfo, UserProviderDetails } from "@/lib/services/provider";
+import type { User, Workspace } from "@/lib/entity";
 import { SSOVisuals } from "@/components/auth/SSO-visuals";
 
 type OnboardingScreen = "user-details" | "connect-provider" | "create-card";
@@ -37,6 +37,14 @@ async function fetchWithRetry(
 }
 
 export default function WelcomePage() {
+  return (
+    <Suspense fallback={<SSOVisuals />}>
+      <WelcomePageContent />
+    </Suspense>
+  );
+}
+
+function WelcomePageContent() {
   const router = useRouter();
   const { getToken } = useAuth();
   const searchParams = useSearchParams();
@@ -47,16 +55,16 @@ export default function WelcomePage() {
   const [user, setUser] = useState<User | null>(null);
   const [activeWorkspace, setActiveWorkspace] = useState<Workspace | null>(null);
   const [catalogue, setCatalogue] = useState<ProviderInfo[]>([]);
-  const [connectedUserProviders, setConnectedUserProviders] = useState<UserProvider[]>([]);
+  const [connectedUserProviders, setConnectedUserProviders] = useState<UserProviderDetails[]>([]);
 
   useEffect(() => {
     let mounted = true;
     fetchWithRetry(async () => {
-      const [me, { active: activeWorkspace }] = await Promise.all([
-        userService.me(),
-        workspaceService.active(true),
-      ]);
-      return { user: me.user, activeWorkspace };
+      const bootstrap = await bootstrapService.get();
+      return {
+        user: bootstrap.user,
+        activeWorkspace: bootstrap.active_workspace,
+      };
     })
       .then((result) => {
         if (mounted) {
