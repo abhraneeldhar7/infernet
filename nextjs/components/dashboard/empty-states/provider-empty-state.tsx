@@ -5,12 +5,11 @@ import { Button } from "@/components/ui/button";
 import { XIcon } from "lucide-react";
 
 import { cn } from "@/lib/utils";
-import { providerLogos, type ProviderLogoKey } from "@/lib/providers-catalog";
-import type { ProviderInfo } from "@/lib/services/provider";
-import type { UserProvider } from "@/lib/schema";
+import { providerCatalog, type ProviderCatalogKey } from "@/lib/providers-catalog";
+import type { ProviderInfo, UserProviderDetails } from "@/lib/services/provider";
 
 type ProviderEmptyStateProps = {
-  availablePools: UserProvider[];
+  availablePools: UserProviderDetails[];
   catalogue: ProviderInfo[];
   onDismiss: () => void;
 };
@@ -42,7 +41,7 @@ export default function ProviderEmptyState({
 
         <div className="flex gap-4 mt-5 items-center flex-wrap">
           {catalogue.map(({ provider_data }) => {
-            const logo = providerLogos[provider_data.key as ProviderLogoKey];
+            const logo = providerCatalog[provider_data.key as ProviderCatalogKey]?.image;
             const linked = availablePools.some(
               (p) => p.provider_key === provider_data.key,
             );
@@ -51,7 +50,7 @@ export default function ProviderEmptyState({
               return (
                 <Image
                   key={provider_data.key}
-                  src={logo.src}
+                  src={logo.url}
                   alt={provider_data.key}
                   width={200}
                   height={200}

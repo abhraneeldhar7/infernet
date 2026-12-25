@@ -2,79 +2,88 @@
 
 import { Button } from "@/components/ui/button";
 import AccessCard from "@/components/access-card/access-card";
-import type { CardWithNames } from "@/lib/services/card";
+import type { CardDetails } from "@/lib/services/card";
 
-const DUMMY_CARDS: CardWithNames[] = [
+const DUMMY_OWNER = {
+  user_id: "owner-1",
+  name: "Alice Johnson",
+  avatar_url: null,
+};
+
+const DUMMY_CARDS: CardDetails[] = [
   {
     card_id: "dummy-1",
     workspace_id: "ws-1",
     owner_id: "owner-1",
+    owner: DUMMY_OWNER,
     name: "Production API Card",
     inference: [
       {
         provider_id: "prov-1",
+        provider_key: "openai",
         model_id: "gpt-4o",
         provider_name: "OpenAI",
         model_name: "GPT-4o",
       },
     ],
     status: "active",
-    key_hash: "sk-...abcd1234",
+    key_hash: null,
     token_limit: 1000000,
     token_limit_window: null,
     created_at: new Date().toISOString(),
     updated_at: new Date().toISOString(),
-    owner_name: "Alice Johnson",
     used_tokens: 245000,
   },
   {
     card_id: "dummy-2",
     workspace_id: "ws-1",
     owner_id: "owner-1",
+    owner: DUMMY_OWNER,
     name: "Staging Card",
     inference: [
       {
         provider_id: "prov-2",
+        provider_key: "anthropic",
         model_id: "claude-3-5-sonnet",
         provider_name: "Anthropic",
         model_name: "Claude 3.5 Sonnet",
       },
     ],
     status: "active",
-    key_hash: "sk-...efgh5678",
+    key_hash: null,
     token_limit: 500000,
     token_limit_window: null,
     created_at: new Date().toISOString(),
     updated_at: new Date().toISOString(),
-    owner_name: "Alice Johnson",
     used_tokens: 89000,
   },
   {
     card_id: "dummy-3",
     workspace_id: "ws-1",
     owner_id: "owner-1",
+    owner: DUMMY_OWNER,
     name: "Dev Card",
     inference: [
       {
         provider_id: "prov-3",
+        provider_key: "google",
         model_id: "",
         provider_name: "Google",
         model_name: null,
       },
     ],
     status: "paused",
-    key_hash: "sk-...ijkl9012",
+    key_hash: null,
     token_limit: null,
     token_limit_window: null,
     created_at: new Date().toISOString(),
     updated_at: new Date().toISOString(),
-    owner_name: "Alice Johnson",
     used_tokens: 0,
   },
 ];
 
 type CardEmptyStateProps = {
-  cards?: CardWithNames[];
+  cards?: CardDetails[];
   onCreateCardClick?: () => void;
 };
 

@@ -2,10 +2,10 @@ import { cn } from "cn";
 import Image from "next/image";
 import { CircularProgress } from "@/components/ui/circular-progress";
 import { formatNumber } from "@/lib/utils";
-import type { CardWithNames } from "@/lib/services/card";
+import type { CardDetails } from "@/lib/services/card";
 
 export interface AccessCardProps {
-  card: CardWithNames;
+  card: CardDetails;
   className?: string;
 }
 
@@ -40,7 +40,7 @@ export default function AccessCard({
             height={100}
             width={100}
           />
-          <p className="text-[4.4cqw]">{card.owner_name}</p>
+          <p className="text-[4.4cqw]">{card.owner.name}</p>
         </div>
         <div className="flex-1 w-full pt-[10cqw]">
           <div className="px-1 space-y-[1cqw]">

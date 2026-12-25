@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type Dispatch, type SetStateAction } from "react";
+import { useState } from "react";
 
 import AccessCard from "@/components/access-card/access-card";
 import CreateCardForm, {
@@ -21,19 +21,18 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { useUserProvider } from "@/components/providers/user-provider";
-import type { ProviderInfo } from "@/lib/services/provider";
-import type { CardWithNames } from "@/lib/services/card";
+import type { ProviderInfo, UserProviderDetails } from "@/lib/services/provider";
+import type { CardDetails } from "@/lib/services/card";
+import type { Workspace } from "@/lib/entity";
 import { cn } from "@/lib/utils";
-import type { UserProvider, Workspace } from "@/lib/schema";
 
 type CreateCardDialogProps = {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   activeWorkspaceId: string;
   catalogue: ProviderInfo[];
-  connectedUserProviders: UserProvider[];
-  setConnectedUserProviders: Dispatch<SetStateAction<UserProvider[]>>;
-  onComplete: (card: CardWithNames) => void;
+  connectedUserProviders: UserProviderDetails[];
+  onComplete: (card: CardDetails) => void;
 };
 
 export default function CreateCardDialog({
@@ -42,7 +41,6 @@ export default function CreateCardDialog({
   activeWorkspaceId,
   catalogue,
   connectedUserProviders,
-  setConnectedUserProviders,
   onComplete,
 }: CreateCardDialogProps) {
   const { user } = useUserProvider();
@@ -57,7 +55,6 @@ export default function CreateCardDialog({
       user={user}
       catalogue={catalogue}
       connectedUserProviders={connectedUserProviders}
-      setConnectedUserProviders={setConnectedUserProviders}
       onComplete={onComplete}
     />
   );
@@ -70,7 +67,6 @@ function CreateCardDialogContent({
   user,
   catalogue,
   connectedUserProviders,
-  setConnectedUserProviders,
   onComplete,
 }: CreateCardDialogProps & {
   user: NonNullable<ReturnType<typeof useUserProvider>["user"]>;
@@ -81,7 +77,6 @@ function CreateCardDialogContent({
     user,
     catalogue,
     connectedUserProviders,
-    setConnectedUserProviders,
     onComplete,
   });
 

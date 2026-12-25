@@ -8,10 +8,10 @@ import { toast } from "sonner";
 
 import { buildPreviewCard, NEW_CARD_DEFAULTS } from "@/lib/defaults/card";
 import { getErrorMessage } from "@/lib/errors";
-import { providerLogos, type ProviderLogoKey } from "@/lib/providers-catalog";
-import type { CardInference, Model, TokenLimitWindow, User, UserProvider, Workspace } from "@/lib/schema";
-import { cardService, type CardInferenceWithNames, type CardWithNames } from "@/lib/services/card";
-import { providerService, type ProviderInfo } from "@/lib/services/provider";
+import { providerCatalog, type ProviderCatalogKey } from "@/lib/providers-catalog";
+import type { CardInference, Model, TokenLimitWindow, User, Workspace } from "@/lib/entity";
+import { cardService, type CardDetails, type CardInferenceDetails } from "@/lib/services/card";
+import { providerService, type ProviderInfo, type UserProviderDetails } from "@/lib/services/provider";
 import { cn, copyToClipboard, formatNumber } from "@/lib/utils";
 import {
   Combobox,
@@ -41,9 +41,9 @@ type UseCreateCardFormOptions = {
   activeWorkspace: Workspace;
   user: User;
   catalogue: ProviderInfo[];
-  connectedUserProviders: UserProvider[];
-  setConnectedUserProviders: Dispatch<SetStateAction<UserProvider[]>>;
-  onComplete: (card: CardWithNames) => void | Promise<void>;
+  connectedUserProviders: UserProviderDetails[];
+  setConnectedUserProviders?: Dispatch<SetStateAction<UserProviderDetails[]>>;
+  onComplete: (card: CardDetails) => void | Promise<void>;
 };
 
 export type CreateCardStep = "form" | "connect" | "key";
@@ -71,7 +71,7 @@ export function useCreateCardForm({
   const [stepDirection, setStepDirection] = useState<CreateCardStepDirection>("forward");
   const [loading, setLoading] = useState(false);
   const [finishing, setFinishing] = useState(false);
-  const [createdCard, setCreatedCard] = useState<CardWithNames | null>(null);
+  const [createdCard, setCreatedCard] = useState<CardDetails | null>(null);
 
   const step: CreateCardStep = apiKey !== null ? "key" : connectProviderKey !== null ? "connect" : "form";
   const connectProvider =
@@ -87,7 +87,7 @@ export function useCreateCardForm({
   }, []);
 
   const pickDefaultModel = useCallback(
-    (provider: UserProvider, models: Model[]) => {
+    (provider: UserProviderDetails, models: Model[]) => {
       const defaultModelId = catalogue.find(
         (item) => item.provider_data.key === provider.provider_key,
       )?.provider_data.default_model;
@@ -97,7 +97,7 @@ export function useCreateCardForm({
   );
 
   const addProvider = useCallback(
-    async (provider: UserProvider) => {
+    async (provider: UserProviderDetails) => {
       setPendingProviderId(provider.provider_id);
       try {
         const models = await loadModels(provider.provider_id);
@@ -166,12 +166,13 @@ export function useCreateCardForm({
     }
   };
 
-  const previewInference: CardInferenceWithNames[] = inference.map((entry) => {
+  const previewInference: CardInferenceDetails[] = inference.map((entry) => {
     const provider = connectedUserProviders.find((item) => item.provider_id === entry.provider_id);
     const model = modelsByProvider[entry.provider_id]?.find((item) => item.model_id === entry.model_id);
     return {
       ...entry,
       provider_name: provider?.name ?? "",
+      provider_key: provider?.provider_key ?? "",
       model_name: model?.display_name ?? null,
     };
   });
@@ -192,7 +193,9 @@ export function useCreateCardForm({
     setLoading(true);
     try {
       const res = await cardService.create(activeWorkspace.workspace_id, {
+        workspace_id: activeWorkspace.workspace_id,
         owner_id: user.user_id,
+        key_hash: "garbage",
         name: cardName,
         inference,
         token_limit: tokenLimit,
@@ -200,16 +203,7 @@ export function useCreateCardForm({
       });
       setStepDirection("forward");
       setApiKey(res.api_key);
-      setCreatedCard({
-        ...res.card,
-        owner_name: user.name,
-        inference: res.card.inference.map((entry, index) => ({
-          ...entry,
-          provider_name: previewInference[index]?.provider_name ?? "",
-          model_name: previewInference[index]?.model_name ?? null,
-        })),
-        used_tokens: 0,
-      });
+      setCreatedCard(res.card);
     } catch {
       // error shown by screen component
     } finally {
@@ -239,9 +233,9 @@ export function useCreateCardForm({
   };
 
   const handleProviderConnected = useCallback(
-    (updated: UserProvider) => {
-      setConnectedUserProviders((prev: UserProvider[]) => {
-        const existing = prev.findIndex((p: UserProvider) => p.provider_id === updated.provider_id);
+    (updated: UserProviderDetails) => {
+      setConnectedUserProviders?.((prev) => {
+        const existing = prev.findIndex((item) => item.provider_id === updated.provider_id);
         if (existing >= 0) {
           const next = [...prev];
           next[existing] = updated;
@@ -438,7 +432,7 @@ export default function CreateCardForm({ form }: CreateCardFormProps) {
               <PopoverContent align="start" className="w-72 p-1">
                 {form.catalogue.map((item) => {
                   const { provider_data } = item;
-                  const logo = providerLogos[provider_data.key as ProviderLogoKey];
+                  const logo = providerCatalog[provider_data.key as ProviderCatalogKey]?.image;
                   const connected = form.connectedUserProviders.find(
                     (provider) => provider.provider_key === provider_data.key,
                   );
@@ -456,7 +450,7 @@ export default function CreateCardForm({ form }: CreateCardFormProps) {
                       >
                         <span className="flex items-center gap-2">
                           <Image
-                            src={logo.src}
+                            src={logo.url}
                             alt={provider_data.label}
                             width={48}
                             height={48}
@@ -481,7 +475,7 @@ export default function CreateCardForm({ form }: CreateCardFormProps) {
                     >
                       <div className="flex items-center gap-2">
                         <Image
-                          src={logo.src}
+                          src={logo.url}
                           alt={provider_data.label}
                           width={48}
                           height={48}
@@ -516,6 +510,7 @@ export default function CreateCardForm({ form }: CreateCardFormProps) {
               <div className="flex items-center gap-2">
                 <FieldLabel htmlFor="token-limit">Token Limit</FieldLabel>
                 <Switch
+                  defaultChecked={false}
                   checked={form.tokenLimit !== null}
                   onCheckedChange={(checked) =>
                     form.setTokenLimit(checked ? NEW_CARD_DEFAULTS.token_limit : null)
