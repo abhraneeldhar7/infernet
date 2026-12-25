@@ -7,6 +7,7 @@ import { TriangleIcon } from "lucide-react";
 
 import CellUsageChart from "@/components/dashboard/cell-usage-chart";
 import ConnectProviderDialog from "@/components/dashboard/providers/connect-provider-dialog";
+import { useWorkspaceProvider } from "@/components/providers/workspace-provider";
 import { UserAvatar } from "@/components/ui/user-avatar";
 import { Button } from "@/components/ui/button";
 import {
@@ -17,21 +18,12 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { providerLogos, type ProviderLogoKey } from "@/lib/providers-catalog";
-import type { ProviderInfo } from "@/lib/services/provider";
+import { providerCatalog, type ProviderCatalogKey } from "@/lib/providers-catalog";
+import type { ProviderInfo, UserProviderDetails } from "@/lib/services/provider";
 import { cn } from "@/lib/utils";
-import type { UsageLog, User, UserProvider } from "@/lib/schema";
+import type { UsageLogDetails } from "@/lib/services/usage";
+import { usageRangeDates } from "@/lib/usage/range";
 import DashboardScreenTitle from "../scree-title";
-
-type ProvidersViewProps = {
-  activeWorkspaceId: string;
-  connectedUserProviders: UserProvider[];
-  catalogue: ProviderInfo[];
-  logs: UsageLog[];
-  usageFrom: string;
-  usageTo: string;
-  owners: Record<string, User | null>;
-};
 
 function buildUsageDays(from: string, to: string): string[] {
   const cursor = new Date(`${from}T00:00:00Z`);
@@ -46,7 +38,7 @@ function buildUsageDays(from: string, to: string): string[] {
   return days;
 }
 
-function buildUsageByProvider(logs: UsageLog[], days: string[]): Map<string, number[]> {
+function buildUsageByProvider(logs: UsageLogDetails[], days: string[]): Map<string, number[]> {
   const dayIndex = new Map(days.map((day, index) => [day, index]));
   const usageByProvider = new Map<string, number[]>();
 
@@ -68,18 +60,28 @@ function buildUsageByProvider(logs: UsageLog[], days: string[]): Map<string, num
   return usageByProvider;
 }
 
+type ProvidersViewProps = {
+  providers: UserProviderDetails[];
+  catalogue: ProviderInfo[];
+  logs: UsageLogDetails[];
+};
+
 export default function ProvidersView({
-  activeWorkspaceId,
-  connectedUserProviders: initialConnectedUserProviders,
+  providers: connectedUserProviders,
   catalogue,
   logs,
-  usageFrom,
-  usageTo,
-  owners,
 }: ProvidersViewProps) {
-  const [connectedUserProviders, setConnectedUserProviders] = useState(initialConnectedUserProviders);
+  const { activeWorkspace } = useWorkspaceProvider();
+  const activeWorkspaceId = activeWorkspace?.workspace_id;
+  const { from, to } = usageRangeDates({ kind: "preset", range: "7d" });
+
   const [connectProvider, setConnectProvider] = useState<ProviderInfo | null>(null);
   const [connectOpen, setConnectOpen] = useState(false);
+  const [showUnconnectedProviders, setShowUnconnectedProviders] = useState(true);
+
+  if (!activeWorkspaceId) {
+    return null;
+  }
 
   const connectedKeys = new Set(connectedUserProviders.map((provider) => provider.provider_key));
   const unconnectedCatalogue = catalogue.filter(
@@ -88,22 +90,20 @@ export default function ProvidersView({
   const connectedCatalogue = catalogue.filter(
     ({ provider_data }) => connectedKeys.has(provider_data.key),
   );
-  const usageDays = buildUsageDays(usageFrom, usageTo);
+  const usageDays = buildUsageDays(from, to);
   const usageByProvider = buildUsageByProvider(logs, usageDays);
   const emptyUsage = Array<number>(usageDays.length).fill(0);
 
-  const [showUnconnectedProviders, setShowUnconnectedProviders] = useState(true)
-
   const renderCatalogueRow = (provider: ProviderInfo, connected = false) => {
     const { provider_data, models_count } = provider;
-    const logo = providerLogos[provider_data.key as ProviderLogoKey];
+    const logo = providerCatalog[provider_data.key as ProviderCatalogKey]?.image;
 
     return (
       <TableRow key={provider_data.key}>
         <TableCell>
           <div className="flex items-center gap-3">
             <Image
-              src={logo.src}
+              src={logo.url}
               alt={provider_data.key}
               width={200}
               height={200}
@@ -163,8 +163,8 @@ export default function ProvidersView({
             const providerInfo = catalogue.find(
               ({ provider_data }) => provider_data.key === provider.provider_key,
             );
-            const logo = providerLogos[provider.provider_key as ProviderLogoKey];
-            const owner = owners[provider.owner_id] ?? null;
+            const logo = providerCatalog[provider.provider_key as ProviderCatalogKey]?.image;
+            const owner = provider.owner;
             const usage = usageByProvider.get(provider.provider_id) ?? emptyUsage;
 
             return (
@@ -173,7 +173,7 @@ export default function ProvidersView({
                   <div className="flex items-center gap-5 w-fit">
                     {logo && (
                       <Image
-                        src={logo.src}
+                        src={logo.url}
                         alt={provider.provider_key}
                         width={200}
                         height={200}
@@ -245,9 +245,6 @@ export default function ProvidersView({
         provider={connectProvider}
         open={connectOpen}
         onOpenChange={setConnectOpen}
-        onConnected={(provider) => {
-          setConnectedUserProviders((prev) => [...prev, provider]);
-        }}
       />
 
 

@@ -3,6 +3,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 
 import { Button } from "@/components/ui/button";
 import {
@@ -17,17 +18,16 @@ import { Field, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { getErrorMessage } from "@/lib/errors";
 import { USER_NAME_MAX, USER_NAME_MIN } from "@/lib/limits";
-import { providerLinks, providerLogos, type ProviderLogoKey } from "@/lib/providers-catalog";
-import { providerService, type ProviderInfo } from "@/lib/services/provider";
+import { providerCatalog, type ProviderCatalogKey } from "@/lib/providers-catalog";
+import { providerService, type ProviderInfo, type UserProviderDetails } from "@/lib/services/provider";
 import { cn } from "@/lib/utils";
-import type { UserProvider } from "@/lib/schema";
 
 type ConnectProviderDialogProps = {
   activeWorkspaceId: string;
   provider: ProviderInfo | null;
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
-  onConnected: (provider: UserProvider) => void;
+  onConnected?: (provider: UserProviderDetails) => void;
   inline?: boolean;
   onClose?: () => void;
   onLoadingChange?: (loading: boolean) => void;
@@ -43,10 +43,11 @@ export default function ConnectProviderDialog({
   onClose,
   onLoadingChange,
 }: ConnectProviderDialogProps) {
+  const router = useRouter();
   const [name, setName] = useState(provider?.provider_data.label ?? "");
   const [apiKey, setApiKey] = useState("");
-  const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [loading, setLoading] = useState(false);
 
   useEffect(() => {
     setName(provider?.provider_data.label ?? "");
@@ -57,8 +58,8 @@ export default function ConnectProviderDialog({
   if (!provider) return null;
 
   const { provider_data } = provider;
-  const logo = providerLogos[provider_data.key as ProviderLogoKey];
-  const link = providerLinks[provider_data.key];
+  const logo = providerCatalog[provider_data.key as ProviderCatalogKey]?.image;
+  const link = providerCatalog[provider_data.key as ProviderCatalogKey];
   const canSubmit =
     name.trim().length >= USER_NAME_MIN &&
     name.trim().length <= USER_NAME_MAX &&
@@ -76,8 +77,9 @@ export default function ConnectProviderDialog({
         api_key: apiKey,
         name: name.trim(),
       });
-      onConnected(updated);
       setApiKey("");
+      onConnected?.(updated);
+      router.refresh();
       if (inline) {
         onClose?.();
       } else {
@@ -95,7 +97,7 @@ export default function ConnectProviderDialog({
     <>
       <DialogTitle className="flex items-center gap-2">
         <Image
-          src={logo.src}
+          src={logo.url}
           alt={provider_data.key}
           width={200}
           height={200}
@@ -111,7 +113,7 @@ export default function ConnectProviderDialog({
       <DialogDescription>
         Go to{" "}
         <Link
-          href={link.url}
+          href={link.consoleUrl}
           target="_blank"
           rel="noopener noreferrer"
           className="text-muted-foreground mx-0.5"
@@ -213,7 +215,6 @@ export default function ConnectProviderDialog({
     <Dialog
       open={open}
       onOpenChange={(next) => {
-        if (!next) setLoading(false);
         onOpenChange?.(next);
       }}
     >
