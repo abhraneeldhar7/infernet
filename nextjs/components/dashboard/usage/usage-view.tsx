@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { format } from "date-fns";
 
 import { UsageChart } from "@/components/shared/usage-chart";
 import UsageMetricToggle from "@/components/shared/usage-metric-toggle";
@@ -9,173 +8,146 @@ import UsageRangeSelector from "@/components/shared/usage-range-selector";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Spinner } from "@/components/ui/spinner";
-import type { Model, UsageLog, User, UserProvider } from "@/lib/schema";
-import type { CardWithUsage } from "@/lib/services/card";
-import type { ProviderInfo } from "@/lib/services/provider";
-import { usageService } from "@/lib/services/usage";
+import type { Model } from "@/lib/entity";
+import { providerService } from "@/lib/services/provider";
 import {
+  usageService,
+  USAGE_PAGE_SIZE,
+  type UsageLogDetails,
+} from "@/lib/services/usage";
+import {
+  DEFAULT_USAGE_RANGE,
   usageRangeDates,
   type UsageMetric,
   type UsageRangeSelection,
 } from "@/lib/usage/range";
-import UsageFilters, { type UsageFilterType } from "./usage-filters";
 import UsageLogSheet from "./usage-log-sheet";
 import UsageLogs from "./usage-logs";
 
-const PAGE_SIZE = 20;
-
 type UsageViewProps = {
-  activeWorkspaceId: string;
-  initialLogs: UsageLog[];
-  initialRange: UsageRangeSelection;
-  initialCards: string[];
-  initialProviders: string[];
-  initialModels: string[];
-  initialOpenedId: string | null;
-  cards: CardWithUsage[];
-  providers: UserProvider[];
-  catalogue: ProviderInfo[];
-  owners: Record<string, User | null>;
-  models: Record<string, Model | null>;
+  workspaceId: string;
+  providerId?: string;
+  cardId?: string;
+  initialChartLogs: UsageLogDetails[];
+  initialLogs: UsageLogDetails[];
+  openId?: string;
 };
 
 export default function UsageView({
-  activeWorkspaceId,
+  workspaceId,
+  providerId,
+  cardId,
+  initialChartLogs,
   initialLogs,
-  initialRange,
-  initialCards,
-  initialProviders,
-  initialModels,
-  initialOpenedId,
-  cards,
-  providers,
-  catalogue,
-  owners,
-  models,
+  openId,
 }: UsageViewProps) {
-  const [logs, setLogs] = useState(initialLogs);
-  const [range, setRange] = useState(initialRange);
-  const [chartRange, setChartRange] = useState(initialRange);
-  const [metric, setMetric] = useState<UsageMetric>("tokens");
-  const [loading, setLoading] = useState(false);
-  const [filters, setFilters] = useState<Record<UsageFilterType, string[]>>({
-    card: initialCards,
-    provider: initialProviders,
-    model: initialModels,
-  });
+  const [range, setRange] = useState<UsageRangeSelection>(DEFAULT_USAGE_RANGE);
   const [page, setPage] = useState(1);
-  const [openedId, setOpenedId] = useState(initialOpenedId);
+  const [chartLogs, setChartLogs] = useState(initialChartLogs);
+  const [logs, setLogs] = useState(initialLogs);
+  const [total, setTotal] = useState<number>(0);
+  const [loading, setLoading] = useState(false);
+  const [metric, setMetric] = useState<UsageMetric>("tokens");
+  const [selectedLog, setSelectedLog] = useState<UsageLogDetails | null>(null);
+  const [selectedModel, setSelectedModel] = useState<Model | null>(null);
 
   useEffect(() => {
-    const params = new URLSearchParams();
-    if (range.kind === "preset") {
-      if (range.range !== "today") params.set("range", range.range);
-    } else {
-      params.set("range", "custom");
-      params.set("from", format(range.from, "yyyy-MM-dd"));
-      params.set("to", format(range.to, "yyyy-MM-dd"));
+    if (!openId || selectedLog) return;
+    const found =
+      initialLogs.find((log) => log.usage_id === openId) ??
+      initialChartLogs.find((log) => log.usage_id === openId);
+    if (found) {
+      setSelectedLog(found);
+      return;
     }
-    for (const type of ["card", "provider", "model"] as const) {
-      if (filters[type].length) params.set(type, filters[type].join(","));
-    }
-    if (openedId) params.set("log", openedId);
-    const query = params.toString();
-    window.history.replaceState(
-      null,
-      "",
-      query ? `${window.location.pathname}?${query}` : window.location.pathname,
-    );
-  }, [range, filters, openedId]);
+    const domain = usageRangeDates(range);
+    const filters = {
+      workspaceId,
+      cardIds: cardId ? [cardId] : undefined,
+      providerIds: providerId ? [providerId] : undefined,
+      ...domain,
+    };
+    void usageService
+      .logs({ ...filters, limit: 1000 })
+      .then((result) => {
+        const found = result.items.find((log) => log.usage_id === openId);
+        if (found) setSelectedLog(found);
+      })
+      .catch(() => {});
+  }, [openId, selectedLog, range, workspaceId, providerId, cardId, initialLogs, initialChartLogs]);
 
-  const handleRangeChange = async (nextRange: UsageRangeSelection) => {
-    setRange(nextRange);
+  useEffect(() => {
+    if (!selectedLog) {
+      setSelectedModel(null);
+      return;
+    }
+    let active = true;
+    providerService
+      .model(selectedLog.provider_key, selectedLog.model_id)
+      .then((model) => {
+        if (active) setSelectedModel(model);
+      })
+      .catch(() => {
+        if (active) setSelectedModel(null);
+      });
+    return () => {
+      active = false;
+    };
+  }, [selectedLog]);
+
+  const loadUsage = async (
+    nextRange: UsageRangeSelection,
+    nextPage: number,
+    reloadChart: boolean,
+  ) => {
+    const domain = usageRangeDates(nextRange);
+    const filters = {
+      workspaceId,
+      cardIds: cardId ? [cardId] : undefined,
+      providerIds: providerId ? [providerId] : undefined,
+      ...domain,
+    };
     setLoading(true);
     try {
-      const data = await usageService.logs({
-        workspaceId: activeWorkspaceId,
-        ...usageRangeDates(nextRange),
-      });
-      setLogs(data);
-      setChartRange(nextRange);
-      setPage(1);
-      setOpenedId(null);
-    } catch (error) {
-      console.error(error);
+      const [pageResult, chartResult] = await Promise.all([
+        usageService.logs({
+          ...filters,
+          limit: USAGE_PAGE_SIZE,
+          offset: (nextPage - 1) * USAGE_PAGE_SIZE,
+        }),
+        reloadChart
+          ? usageService.logs({ ...filters, limit: 1000 })
+          : Promise.resolve(null),
+      ]);
+      setLogs(pageResult.items);
+      setTotal(pageResult.total);
+      if (chartResult) setChartLogs(chartResult.items);
+    } catch (err) {
+      console.error(err);
     } finally {
       setLoading(false);
     }
   };
 
-  const handleFilterChange = (type: UsageFilterType, values: string[]) => {
-    const next: Record<UsageFilterType, string[]> = { card: [], provider: [], model: [] };
-    next[type] = values;
-    setFilters(next);
+  const handleRangeChange = (nextRange: UsageRangeSelection) => {
+    setRange(nextRange);
     setPage(1);
-    setOpenedId(null);
+    setSelectedLog(null);
+    void loadUsage(nextRange, 1, true);
   };
 
-  const activeFilterType: UsageFilterType | null = filters.card.length
-    ? "card"
-    : filters.provider.length
-      ? "provider"
-      : filters.model.length
-        ? "model"
-        : null;
+  const handlePageChange = (nextPage: number) => {
+    setPage(nextPage);
+    setSelectedLog(null);
+    void loadUsage(range, nextPage, false);
+  };
 
-  const providerById = new Map(providers.map((provider) => [provider.provider_id, provider]));
-  const cardById = new Map(cards.map((card) => [card.card_id, card]));
-
-  const providerLabel = (provider: UserProvider) =>
-    catalogue.find(({ provider_data }) => provider_data.key === provider.provider_key)
-      ?.provider_data.label ?? provider.name;
-
-  const modelKey = (providerId: string, modelId: string) => `${providerId}|${modelId}`;
-
-  const cardOptions = cards.map((card) => ({ value: card.card_id, label: card.name }));
-  const providerOptions = providers.map((provider) => ({
-    value: provider.provider_id,
-    label: providerLabel(provider),
-  }));
-  const modelOptions = Array.from(
-    new Map(
-      logs.map(
-        (log) =>
-          [log.model_id, models[modelKey(log.provider_id, log.model_id)]?.display_name ?? log.model_id] as const,
-      ),
-    ),
-  ).map(([value, label]) => ({ value, label }));
-
-  const filteredLogs = logs.filter(
-    (log) =>
-      (!filters.card.length || filters.card.includes(log.card_id)) &&
-      (!filters.provider.length || filters.provider.includes(log.provider_id)) &&
-      (!filters.model.length || filters.model.includes(log.model_id)),
-  );
-
-  const pageCount = Math.max(1, Math.ceil(filteredLogs.length / PAGE_SIZE));
+  const pageCount = Math.max(1, Math.ceil(total / USAGE_PAGE_SIZE));
   const currentPage = Math.min(page, pageCount);
-  const pagedLogs = filteredLogs.slice(
-    (currentPage - 1) * PAGE_SIZE,
-    currentPage * PAGE_SIZE,
-  );
-
-  const openedLog = filteredLogs.find((log) => log.usage_id === openedId) ?? null;
-  const openedProvider = openedLog ? (providerById.get(openedLog.provider_id) ?? null) : null;
 
   return (
     <div className="content-max mx-auto pb-20">
       <UsageRangeSelector value={range} onChange={handleRangeChange} />
-
-      <div className="mt-4">
-        <UsageFilters
-          active={activeFilterType}
-          cardOptions={cardOptions}
-          providerOptions={providerOptions}
-          modelOptions={modelOptions}
-          selected={filters}
-          onChange={handleFilterChange}
-        />
-      </div>
 
       <div className="mt-5 space-y-10">
         <div className="flex justify-between">
@@ -185,22 +157,18 @@ export default function UsageView({
           </div>
           <UsageMetricToggle value={metric} onChange={setMetric} />
         </div>
-        <UsageChart logs={filteredLogs} metric={metric} range={chartRange} />
+        <UsageChart logs={chartLogs} metric={metric} range={range} />
       </div>
 
       <div className="mt-20 space-y-3">
         <Label>Logs</Label>
 
-        {filteredLogs.length === 0 ? (
+        {logs.length === 0 ? (
           <p className="py-4 text-sm text-muted-foreground">No usage in this range.</p>
         ) : (
           <UsageLogs
-            logs={pagedLogs}
-            providers={providers}
-            catalogue={catalogue}
-            owners={owners}
-            models={models}
-            onOpen={(log) => setOpenedId(log.usage_id)}
+            logs={logs}
+            onOpen={(log) => setSelectedLog(log)}
           />
         )}
 
@@ -212,16 +180,16 @@ export default function UsageView({
             <Button
               size="xs"
               variant="ghost"
-              disabled={currentPage === 1}
-              onClick={() => setPage(currentPage - 1)}
+              disabled={currentPage === 1 || loading}
+              onClick={() => handlePageChange(currentPage - 1)}
             >
               Previous
             </Button>
             <Button
               size="xs"
               variant="ghost"
-              disabled={currentPage === pageCount}
-              onClick={() => setPage(currentPage + 1)}
+              disabled={currentPage === pageCount || loading}
+              onClick={() => handlePageChange(currentPage + 1)}
             >
               Next
             </Button>
@@ -230,11 +198,9 @@ export default function UsageView({
       </div>
 
       <UsageLogSheet
-        log={openedLog}
-        providerLabel={openedProvider ? providerLabel(openedProvider) : ""}
-        cardName={openedLog ? (cardById.get(openedLog.card_id)?.name ?? "") : ""}
-        model={openedLog ? (models[modelKey(openedLog.provider_id, openedLog.model_id)] ?? null) : null}
-        onClose={() => setOpenedId(null)}
+        log={selectedLog}
+        model={selectedModel}
+        onClose={() => setSelectedLog(null)}
       />
     </div>
   );
