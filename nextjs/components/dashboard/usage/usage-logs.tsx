@@ -11,12 +11,11 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { providerLogos, type ProviderLogoKey } from "@/lib/providers-catalog";
-import type { Model, UsageLog, User, UserProvider } from "@/lib/schema";
-import type { ProviderInfo } from "@/lib/services/provider";
+import { providerCatalog, type ProviderCatalogKey } from "@/lib/providers-catalog";
+import type { UsageLogDetails } from "@/lib/services/usage";
 import { cn, formatNumber, timeAgo } from "@/lib/utils";
 
-export function UsageStatusPill({ log }: { log: UsageLog }) {
+export function UsageStatusPill({ log }: { log: UsageLogDetails }) {
   const tone =
     log.status === "ok"
       ? "bg-[#51a670]/15 text-[#3f8a5c]"
@@ -36,24 +35,11 @@ export function UsageStatusPill({ log }: { log: UsageLog }) {
 }
 
 type UsageLogsProps = {
-  logs: UsageLog[];
-  providers: UserProvider[];
-  catalogue: ProviderInfo[];
-  owners: Record<string, User | null>;
-  models: Record<string, Model | null>;
-  onOpen: (log: UsageLog) => void;
+  logs: UsageLogDetails[];
+  onOpen: (log: UsageLogDetails) => void;
 };
 
-export default function UsageLogs({
-  logs,
-  providers,
-  catalogue,
-  owners,
-  models,
-  onOpen,
-}: UsageLogsProps) {
-  const providerById = new Map(providers.map((provider) => [provider.provider_id, provider]));
-
+export default function UsageLogs({ logs, onOpen }: UsageLogsProps) {
   return (
     <Table>
       <TableHeader>
@@ -67,16 +53,10 @@ export default function UsageLogs({
       </TableHeader>
       <TableBody>
         {logs.map((log) => {
-          const provider = providerById.get(log.provider_id);
-          const logo = provider
-            ? providerLogos[provider.provider_key as ProviderLogoKey]
-            : undefined;
-          const providerLabel = provider
-            ? (catalogue.find(({ provider_data }) => provider_data.key === provider.provider_key)
-                ?.provider_data.label ?? provider.name)
-            : "Unknown";
-          const owner = provider ? owners[provider.owner_id] : null;
-          const modelName = models[`${log.provider_id}|${log.model_id}`]?.display_name;
+          const logo = providerCatalog[log.provider_key as ProviderCatalogKey]?.image;
+          const providerLabel = log.provider_name || log.provider_key || "Unknown";
+          const owner = log.provider_owner;
+          const modelName = log.model_name ?? log.model_id;
 
           return (
             <TableRow
@@ -91,8 +71,8 @@ export default function UsageLogs({
                 <div className="flex items-center gap-2">
                   {logo && (
                     <Image
-                      src={logo.src}
-                      alt={provider?.provider_key ?? ""}
+                      src={logo.url}
+                      alt={log.provider_key}
                       width={16}
                       height={16}
                       className="size-4 shrink-0 object-contain"
@@ -107,7 +87,7 @@ export default function UsageLogs({
                   </div>
                 )}
               </TableCell>
-              <TableCell>{modelName ?? log.model_id}</TableCell>
+              <TableCell>{modelName}</TableCell>
               <TableCell className="text-right">{formatNumber(log.total_tokens)}</TableCell>
               <TableCell className="text-right text-muted-foreground">
                 {timeAgo(log.created_at)}

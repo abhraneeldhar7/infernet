@@ -17,7 +17,8 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import type { Model, UsageLog } from "@/lib/schema";
+import type { Model } from "@/lib/entity";
+import type { UsageLogDetails } from "@/lib/services/usage";
 import { usageCostLines } from "@/lib/usage/cost";
 import { timeAgo } from "@/lib/utils";
 import { UsageStatusPill } from "./usage-logs";
@@ -40,27 +41,22 @@ function DetailRow({ label, value }: { label: string; value: string }) {
 }
 
 type UsageLogSheetProps = {
-  log: UsageLog | null;
-  providerLabel: string;
-  cardName: string;
+  log: UsageLogDetails | null;
   model: Model | null;
   onClose: () => void;
 };
 
-export default function UsageLogSheet({
-  log,
-  providerLabel,
-  cardName,
-  model,
-  onClose,
-}: UsageLogSheetProps) {
+export default function UsageLogSheet({ log, model, onClose }: UsageLogSheetProps) {
+  const modelName = model?.display_name ?? log?.model_name ?? log?.model_id ?? "";
+  const providerLabel = log ? (log.provider_name || log.provider_key) : "";
+
   return (
     <Sheet open={!!log} onOpenChange={(open) => !open && onClose()}>
       <SheetContent side="right" className="sm:max-w-md">
         {log && (
           <>
             <SheetHeader>
-              <SheetTitle>{model?.display_name ?? log.model_id}</SheetTitle>
+              <SheetTitle>{modelName}</SheetTitle>
               <div className="flex items-center gap-2 text-xs text-muted-foreground">
                 <UsageStatusPill log={log} />
                 <span>{format(new Date(log.created_at), "MMM d, yyyy HH:mm")}</span>
@@ -71,8 +67,8 @@ export default function UsageLogSheet({
             <div className="flex flex-col gap-6 overflow-y-auto px-4 pb-6 text-sm">
               <div className="flex flex-col gap-1.5">
                 <DetailRow label="Provider" value={providerLabel} />
-                <DetailRow label="Model" value={model?.display_name ?? log.model_id} />
-                <DetailRow label="Card" value={cardName} />
+                <DetailRow label="Model" value={modelName} />
+                <DetailRow label="Card" value={log.card_name} />
               </div>
 
               {model ? (
