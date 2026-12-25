@@ -17,7 +17,8 @@ if str(ROOT) not in sys.path:
 from sqlalchemy import select
 
 from app.core.database import AsyncSessionLocal, dispose_engine
-from app.core.schema import Card, CardInference, CostSource, Model, UsageLog, UsageStatus, UserProvider
+from app.core import entity
+from app.core.schema import CardTable, ModelTable, UsageLogTable, UserProviderTable
 from app.services.pricing_service import cost_of
 from utils.helpers import utcnow
 
@@ -47,14 +48,14 @@ class Combo:
     card_id: uuid.UUID
     provider_id: uuid.UUID
     model_id: str
-    price: Model | None
+    price: ModelTable | None
 
 
 def _empty_tokens() -> dict[str, int]:
     return {field: 0 for field in _TOKEN_FIELDS}
 
 
-def _random_tokens(rng: random.Random, model_id: str, model: Model | None, partial: bool = False) -> dict[str, int]:
+def _random_tokens(rng: random.Random, model_id: str, model: ModelTable | None, partial: bool = False) -> dict[str, int]:
     limit = model.context_window if model and model.context_window else 128000
     max_input = int(min(max(limit * 0.4, 512), 24000))
 
@@ -83,26 +84,26 @@ def _random_tokens(rng: random.Random, model_id: str, model: Model | None, parti
     return tokens
 
 
-def _cost(price: Model | None, tokens: dict[str, int]) -> tuple[Decimal, CostSource]:
+def _cost(price: ModelTable | None, tokens: dict[str, int]) -> tuple[Decimal, entity.CostSource]:
     if price is None:
-        return Decimal("0"), CostSource.UNPRICED
-    return cost_of(price, tokens), CostSource.CALCULATED
+        return Decimal("0"), entity.CostSource.UNPRICED
+    return cost_of(price, tokens), entity.CostSource.CALCULATED
 
 
-def _build_row(rng: random.Random, combo: Combo, created_at: datetime) -> UsageLog:
+def _build_row(rng: random.Random, combo: Combo, created_at: datetime) -> UsageLogTable:
     status = rng.choices(
-        [UsageStatus.OK, UsageStatus.ERROR, UsageStatus.ABORTED],
+        [entity.UsageStatus.OK, entity.UsageStatus.ERROR, entity.UsageStatus.ABORTED],
         weights=[92, 5, 3],
     )[0]
 
-    if status == UsageStatus.OK:
+    if status == entity.UsageStatus.OK:
         tokens = _random_tokens(rng, combo.model_id, combo.price)
         http_status = 200
         error_code = None
         finish_reason = rng.choice(FINISH_REASONS)
         streamed = rng.random() < 0.65
         latency = int(250 + tokens["output_tokens"] * rng.uniform(3, 12) + tokens["input_tokens"] * 0.05 + rng.uniform(0, 400))
-    elif status == UsageStatus.ERROR:
+    elif status == entity.UsageStatus.ERROR:
         tokens = _empty_tokens()
         http_status = rng.choice([429, 429, 500, 502])
         error_code = "provider_unreachable" if http_status == 502 else "provider_error"
@@ -120,7 +121,7 @@ def _build_row(rng: random.Random, combo: Combo, created_at: datetime) -> UsageL
     tokens["total_tokens"] = tokens["input_tokens"] + tokens["output_tokens"]
     cost, source = _cost(combo.price, tokens)
 
-    return UsageLog(
+    return UsageLogTable(
         workspace_id=combo.workspace_id,
         card_id=combo.card_id,
         provider_id=combo.provider_id,
@@ -174,13 +175,13 @@ def _timestamp_for_day(rng: random.Random, day_start: datetime, now: datetime) -
 
 
 async def _load_combos(db, workspace_id: uuid.UUID | None) -> list[Combo]:
-    cards = list((await db.execute(select(Card))).scalars().all())
+    cards = list((await db.execute(select(CardTable))).scalars().all())
     providers = {
         provider.provider_id: provider
-        for provider in (await db.execute(select(UserProvider))).scalars().all()
+        for provider in (await db.execute(select(UserProviderTable))).scalars().all()
     }
 
-    selected: list[tuple[Card, CardInference, UserProvider]] = []
+    selected: list[tuple[CardTable, entity.CardInference, UserProviderTable]] = []
     for card in cards:
         if workspace_id is not None and card.workspace_id != workspace_id:
             continue
@@ -199,7 +200,7 @@ async def _load_combos(db, workspace_id: uuid.UUID | None) -> list[Combo]:
         (model.provider_key, model.model_id): model
         for model in (
             await db.execute(
-                select(Model).where(Model.provider_key.in_(keys), Model.model_id.in_(model_ids))
+                select(ModelTable).where(ModelTable.provider_key.in_(keys), ModelTable.model_id.in_(model_ids))
             )
         )
         .scalars()
@@ -223,7 +224,7 @@ async def seed_usage(
     per_day: int = 12,
     workspace_id: uuid.UUID | None = None,
     seed: int | None = None,
-) -> list[UsageLog]:
+) -> list[UsageLogTable]:
     rng = random.Random(seed)
     now = utcnow()
     start_day = (now - timedelta(days=days - 1)).replace(hour=0, minute=0, second=0, microsecond=0)
@@ -234,7 +235,7 @@ async def seed_usage(
             print("no cards with valid provider/model entries found")
             return []
 
-        rows: list[UsageLog] = []
+        rows: list[UsageLogTable] = []
         day = start_day
         while day <= now:
             for combo in combos:
@@ -251,8 +252,8 @@ async def seed_usage(
         return rows
 
 
-def _print_summary(rows: list[UsageLog]) -> None:
-    by_combo: dict[tuple, list[UsageLog]] = defaultdict(list)
+def _print_summary(rows: list[UsageLogTable]) -> None:
+    by_combo: dict[tuple, list[UsageLogTable]] = defaultdict(list)
     for row in rows:
         by_combo[(row.workspace_id, row.card_id, row.provider_id, row.model_id)].append(row)
 

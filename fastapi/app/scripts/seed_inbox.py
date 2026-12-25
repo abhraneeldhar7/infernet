@@ -14,7 +14,8 @@ if str(ROOT) not in sys.path:
 from sqlalchemy import select
 
 from app.core.database import AsyncSessionLocal, dispose_engine
-from app.core.schema import InboxItem, InboxKind, InboxScope, User, Workspace
+from app.core.entity import InboxKind, InboxScope
+from app.core.schema import InboxItemTable, UserTable, WorkspaceTable
 from utils.helpers import utcnow
 
 _MESSAGES = [
@@ -181,16 +182,16 @@ See [billing settings](https://example.com/billing) to update your details.""",
 ]
 
 
-async def seed_inbox(count: int = 20, user_id: str | None = None, workspace_id: uuid.UUID | None = None) -> list[InboxItem]:
+async def seed_inbox(count: int = 20, user_id: str | None = None, workspace_id: uuid.UUID | None = None) -> list[InboxItemTable]:
     async with AsyncSessionLocal() as db:
         if user_id is None:
-            user = (await db.execute(select(User).limit(1))).scalar_one_or_none()
+            user = (await db.execute(select(UserTable).limit(1))).scalar_one_or_none()
             if user is None:
                 print("no users found")
                 return []
             user_id = user.user_id
         if workspace_id is None:
-            workspace = (await db.execute(select(Workspace).limit(1))).scalar_one_or_none()
+            workspace = (await db.execute(select(WorkspaceTable).limit(1))).scalar_one_or_none()
             if workspace is None:
                 print("no workspaces found")
                 return []
@@ -198,13 +199,13 @@ async def seed_inbox(count: int = 20, user_id: str | None = None, workspace_id: 
 
         now = utcnow()
         rng = random.Random()
-        rows: list[InboxItem] = []
+        rows: list[InboxItemTable] = []
         for index in range(count):
             scope = InboxScope.USER if index % 2 == 0 else InboxScope.WORKSPACE
             title, content = _MESSAGES[index % len(_MESSAGES)]
             kind = InboxKind.ALERT if index % 3 == 0 else InboxKind.NOTIFICATION
             rows.append(
-                InboxItem(
+                InboxItemTable(
                     scope=scope,
                     kind=kind,
                     title=f"{title}" if index < len(_MESSAGES) else f"{title} #{index // len(_MESSAGES) + 1}",
