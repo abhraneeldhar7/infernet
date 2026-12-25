@@ -1,6 +1,6 @@
 from fastapi import APIRouter, Response
 
-from app.core.schema import Model
+from app.core.entity import Model
 from app.endpoints.deps import Auth, Session
 from app.services.errors import NotFound
 from app.services.model_service import model_service

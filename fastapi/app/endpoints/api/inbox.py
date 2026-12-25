@@ -2,7 +2,7 @@ import uuid
 
 from fastapi import APIRouter, HTTPException, Query, Response, status
 
-from app.core.schema import InboxItem, InboxScope
+from app.core.entity import InboxItem, InboxScope
 from app.endpoints.deps import Auth, Session
 from app.services.access_control import require_access
 from app.services.inbox_service import inbox_service

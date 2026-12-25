@@ -1,22 +1,28 @@
 import io
 
-from fastapi import APIRouter, File, Form, HTTPException, Response, UploadFile, status
+from fastapi import APIRouter, File, Form, HTTPException, UploadFile, status
 from PIL import Image
 from pydantic import BaseModel
 
 from app.core.clerk import ClerkError, patch_user_metadata
 from app.core.security import Membership
 from app.endpoints.deps import Auth, Session
-from app.core.schema import User
-from app.repositories.base import workspace_member_repository
-from app.services.errors import NotFound
+from app.core.entity import User, Workspace
+from app.services.access_control import require_access
 from app.services.user_service import user_service
+from app.services.workspace_service import workspace_service
 from utils.images import compress_image
 from utils.limits import USER_NAME_MAX, USER_NAME_MIN
 
 router = APIRouter(prefix="/users", tags=["users"])
 
 AVATAR_MIME = {"JPEG": "image/jpeg", "PNG": "image/png", "WEBP": "image/webp", "GIF": "image/gif"}
+
+
+class BootstrapResponse(BaseModel):
+    user: User
+    available_workspaces: list[Workspace]
+    active_workspace: Workspace | None = None
 
 
 class MeResponse(BaseModel):
@@ -36,21 +42,6 @@ async def current_user(auth: Auth, db: Session) -> User:
 async def read_me(auth: Auth, db: Session) -> MeResponse:
     user = await current_user(auth, db)
     return MeResponse(user=user, membership=auth.membership)
-
-
-@router.get("/{user_id}")
-# get a single user that shares at least one workspace with the caller
-async def read_user(user_id: str, auth: Auth, db: Session, response: Response) -> User:
-    user = await user_service.get(db, user_id)
-    if user is None:
-        raise NotFound("user not found")
-    if user_id != auth.user_id:
-        memberships = await workspace_member_repository.list(db, user_id=user_id)
-        workspace_ids = set(auth.workspace_ids())
-        if not any(str(member.workspace_id) in workspace_ids for member in memberships):
-            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="user not accessible")
-    response.headers["Vary"] = "Authorization"
-    return user
 
 
 @router.patch("/me")
@@ -90,3 +81,33 @@ async def complete_onboarding(auth: Auth) -> None:
         await patch_user_metadata(auth.user_id, {"isOnboardingComplete": True})
     except ClerkError as exc:
         raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail=str(exc))
+
+
+@router.get("/bootstrap")
+# authenticated app shell: current user, available workspaces and active workspace
+async def read_bootstrap(auth: Auth, db: Session) -> BootstrapResponse:
+    user = await user_service.get(db, auth.user_id)
+    if user is None:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED, detail="user not provisioned"
+        )
+    available_workspaces = await workspace_service.list_by_ids(db, auth.workspace_ids())
+    last_workspace_id = await workspace_service.get_last_workspace_id(auth.user_id)
+    active_workspace = next(
+        (item for item in available_workspaces if str(item.workspace_id) == last_workspace_id),
+        None,
+    )
+    active_workspace = active_workspace or (
+        available_workspaces[0] if available_workspaces else None
+    )
+    if active_workspace is not None:
+        require_access(auth, str(active_workspace.workspace_id), "view-workspace")
+        if str(active_workspace.workspace_id) != last_workspace_id:
+            await workspace_service.set_last_workspace_id(
+                auth.user_id, str(active_workspace.workspace_id)
+            )
+    return BootstrapResponse(
+        user=user,
+        available_workspaces=available_workspaces,
+        active_workspace=active_workspace,
+    )

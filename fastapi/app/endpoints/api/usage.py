@@ -3,10 +3,10 @@ from datetime import date, datetime, time, timedelta, timezone
 
 from fastapi import APIRouter, Query, Response
 
+from app.core.entity import UsageStatus
 from app.endpoints.deps import Auth, Session
-from app.core.schema import UsageLog
 from app.services.access_control import require_access
-from app.services.usage_service import usage_service
+from app.services.usage_service import UsageLogDetailsPage, enrich_usage_logs, usage_service
 
 router = APIRouter(prefix="/usage", tags=["usage"])
 
@@ -30,24 +30,37 @@ def _parse_to(value: str | None) -> datetime | None:
 
 
 @router.get("/logs")
-# usage logs for a workspace, filterable by card, provider, model and date range
+# usage logs for a workspace, filterable and paginated
 async def usage_logs(
     workspace_id: uuid.UUID,
     auth: Auth,
     db: Session,
     response: Response,
-    card_id: uuid.UUID | None = None,
-    provider_id: uuid.UUID | None = None,
-    model_id: str | None = None,
+    card_id: list[uuid.UUID] | None = Query(default=None),
+    provider_id: list[uuid.UUID] | None = Query(default=None),
+    model_id: list[str] | None = Query(default=None),
+    status: list[UsageStatus] | None = Query(default=None),
     from_: str | None = Query(default=None, alias="from"),
     to: str | None = None,
-) -> list[UsageLog]:
+    limit: int = Query(default=100, ge=1, le=1000),
+    offset: int = Query(default=0, ge=0),
+) -> UsageLogDetailsPage:
     require_access(auth, str(workspace_id), "view-usage")
     since = _parse_from(from_)
     until = _parse_to(to)
-    logs = await usage_service.logs(
-        db, workspace_id, since, until, card_id, provider_id, model_id
+    page = await usage_service.logs(
+        db,
+        workspace_id,
+        since,
+        until,
+        card_id,
+        provider_id,
+        model_id,
+        status,
+        limit,
+        offset,
     )
+    enriched_items = await enrich_usage_logs(db, page.items)
     response.headers["Vary"] = "Authorization"
     response.headers["Cache-Control"] = "private, max-age=60"
-    return logs
+    return UsageLogDetailsPage(items=enriched_items, total=page.total, limit=page.limit, offset=page.offset)
