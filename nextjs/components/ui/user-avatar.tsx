@@ -1,7 +1,7 @@
 "use client";
 
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import type { User } from "@/lib/schema";
+import type { User } from "@/lib/entity";
 
 type UserAvatarProps = {
   user: Pick<User, "name" | "avatar_url"> | null;
