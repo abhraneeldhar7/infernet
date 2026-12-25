@@ -13,8 +13,6 @@ class UnreadableSecret(Exception):
 
 
 class SecretCipher:
-    """for the user's personal providers api keys right?"""
-
     def __init__(self, raw: str) -> None:
         keys = [key.strip() for key in raw.split(",") if key.strip()]
         if not keys:

@@ -26,7 +26,7 @@ class Cache:
     def _model_key(self, provider_key: str, model_id: str) -> str:
         return f"model:{provider_key}:{model_id}"
 
-    def _provider_id_key(self, provider_id: str) -> str:
+    def _provider_key(self, provider_id: str) -> str:
         return f"provider:id:{provider_id}"
 
     def _workspace_key(self, workspace_id: str) -> str:
@@ -35,7 +35,7 @@ class Cache:
     def _card_id_key(self, card_id: str) -> str:
         return f"card:id:{card_id}"
 
-    def _card_key_hash_key(self, key_hash: str) -> str:
+    def _card_hash_key(self, key_hash: str) -> str:
         return f"card:key:{key_hash}"
 
     # Generic serialization
@@ -80,18 +80,18 @@ class Cache:
 
     # UserProvider cache (by id)
     async def get_provider_by_id(self, provider_id: str) -> UserProvider | None:
-        data = await self._redis.get(self._provider_id_key(provider_id))
+        data = await self._redis.get(self._provider_key(provider_id))
         if data is None:
             return None
         return self._deserialize(data, UserProvider)
 
     async def set_provider(self, provider: UserProvider) -> None:
         await self._redis.set(
-            self._provider_id_key(str(provider.provider_id)), self._serialize(provider), ex=self._ttl
+            self._provider_key(str(provider.provider_id)), self._serialize(provider), ex=self._ttl
         )
 
     async def invalidate_provider(self, provider_id: str) -> None:
-        await self._redis.delete(self._provider_id_key(provider_id))
+        await self._redis.delete(self._provider_key(provider_id))
 
     # Workspace cache
     async def get_workspace(self, workspace_id: str) -> Workspace | None:
@@ -114,7 +114,7 @@ class Cache:
         return self._deserialize(data, Card)
 
     async def get_card_by_key_hash(self, key_hash: str) -> Card | None:
-        data = await self._redis.get(self._card_key_hash_key(key_hash))
+        data = await self._redis.get(self._card_hash_key(key_hash))
         if data is None:
             return None
         return self._deserialize(data, Card)
@@ -122,10 +122,10 @@ class Cache:
     async def set_card(self, card: Card) -> None:
         data = self._serialize(card)
         await self._redis.set(self._card_id_key(str(card.card_id)), data, ex=self._ttl)
-        await self._redis.set(self._card_key_hash_key(card.key_hash), data, ex=self._ttl)
+        await self._redis.set(self._card_hash_key(card.key_hash), data, ex=self._ttl)
 
     async def invalidate_card(self, card_id: str, key_hash: str) -> None:
-        await self._redis.delete(self._card_id_key(card_id), self._card_key_hash_key(key_hash))
+        await self._redis.delete(self._card_id_key(card_id), self._card_hash_key(key_hash))
 
 
 _cache: Cache | None = None

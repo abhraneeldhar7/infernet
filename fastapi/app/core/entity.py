@@ -9,65 +9,6 @@ from sqlmodel import Field, SQLModel
 
 from utils.helpers import utcnow
 
-NumericFloat = Annotated[
-    Decimal,
-    PlainSerializer(lambda v: float(v), return_type=float, when_used="json"),
-]
-
-
-class WorkspaceMemberRole(StrEnum):
-    OWNER = "owner"
-    ADMIN = "admin"
-    MEMBER = "member"
-
-
-class WorkspaceType(StrEnum):
-    PERSONAL = "personal"
-    SHARED = "shared"
-
-
-class CardStatus(StrEnum):
-    ACTIVE = "active"
-    PAUSED = "paused"
-
-
-class TokenLimitWindow(StrEnum):
-    DAY = "day"
-    MONTH = "month"
-
-
-class UsageStatus(StrEnum):
-    OK = "ok"
-    ERROR = "error"
-    ABORTED = "aborted"
-    LIMIT_BLOCKED = "limit_blocked"
-
-
-class CostSource(StrEnum):
-    CALCULATED = "calculated"
-    REPORTED = "reported"
-    UNPRICED = "unpriced"
-
-
-class InboxScope(StrEnum):
-    USER = "user"
-    WORKSPACE = "workspace"
-
-
-class InboxKind(StrEnum):
-    NOTIFICATION = "notification"
-    ALERT = "alert"
-
-
-class SystemLogEntity(StrEnum):
-    USER = "user"
-    WORKSPACE = "workspace"
-    CARD = "card"
-    PROVIDER = "provider"
-    MODEL = "model"
-    PRICE = "price"
-
-
 class User(SQLModel):
     user_id: str
     email: EmailStr
@@ -75,6 +16,11 @@ class User(SQLModel):
     avatar_url: str | None = None
     created_at: datetime = Field(default_factory=utcnow)
 
+
+
+class WorkspaceType(StrEnum):
+    PERSONAL = "personal"
+    SHARED = "shared"
 
 class Workspace(SQLModel):
     workspace_id: uuid.UUID = Field(default_factory=uuid.uuid4)
@@ -85,12 +31,29 @@ class Workspace(SQLModel):
     updated_at: datetime = Field(default_factory=utcnow)
 
 
+
+class WorkspaceMemberRole(StrEnum):
+    OWNER = "owner"
+    ADMIN = "admin"
+    MEMBER = "member"
+
 class WorkspaceMember(SQLModel):
     workspace_id: uuid.UUID
     user_id: str
     role: WorkspaceMemberRole = WorkspaceMemberRole.MEMBER
     created_at: datetime = Field(default_factory=utcnow)
     updated_at: datetime = Field(default_factory=utcnow)
+
+
+class ClerkMembership(SQLModel):
+    workspaceId: str
+    role: WorkspaceMemberRole
+
+
+class ClerkSessionClaim(SQLModel):
+    membership: list[ClerkMembership] = Field(default_factory=list)
+    isOnboardingComplete: bool = False
+
 
 
 class UserProvider(SQLModel):
@@ -103,6 +66,12 @@ class UserProvider(SQLModel):
     created_at: datetime = Field(default_factory=utcnow)
     updated_at: datetime = Field(default_factory=utcnow)
 
+
+
+NumericFloat = Annotated[
+    Decimal,
+    PlainSerializer(lambda v: float(v), return_type=float, when_used="json"),
+]
 
 class ModelPricing(SQLModel):
     input_per_1m: NumericFloat = Field(default=Decimal(0))
@@ -119,8 +88,8 @@ class ModelPricing(SQLModel):
     video_per_second: NumericFloat = Field(default=Decimal(0))
     per_request: NumericFloat = Field(default=Decimal(0))
 
-
 MODEL_PRICE_FIELDS = tuple(ModelPricing.model_fields)
+
 
 
 class Model(ModelPricing):
@@ -140,10 +109,18 @@ class Model(ModelPricing):
     created_at: datetime = Field(default_factory=utcnow)
 
 
+
 class CardInference(SQLModel):
     provider_id: uuid.UUID
     model_id: str
 
+class CardStatus(StrEnum):
+    ACTIVE = "active"
+    PAUSED = "paused"
+
+class TokenLimitWindow(StrEnum):
+    DAY = "day"
+    MONTH = "month"
 
 class Card(SQLModel):
     model_config = ConfigDict(use_enum_values=True)
@@ -160,6 +137,18 @@ class Card(SQLModel):
     created_at: datetime = Field(default_factory=utcnow)
     updated_at: datetime = Field(default_factory=utcnow)
 
+
+
+class UsageStatus(StrEnum):
+    OK = "ok"
+    ERROR = "error"
+    ABORTED = "aborted"
+    LIMIT_BLOCKED = "limit_blocked"
+
+class CostSource(StrEnum):
+    CALCULATED = "calculated"
+    REPORTED = "reported"
+    UNPRICED = "unpriced"
 
 class UsageLog(SQLModel):
     model_config = ConfigDict(use_enum_values=True)
@@ -194,6 +183,15 @@ class UsageLog(SQLModel):
     created_at: datetime = Field(default_factory=utcnow)
 
 
+
+class InboxScope(StrEnum):
+    USER = "user"
+    WORKSPACE = "workspace"
+
+class InboxKind(StrEnum):
+    NOTIFICATION = "notification"
+    ALERT = "alert"
+
 class InboxItem(SQLModel):
     model_config = ConfigDict(use_enum_values=True)
 
@@ -207,6 +205,15 @@ class InboxItem(SQLModel):
     seen: bool = False
     created_at: datetime = Field(default_factory=utcnow)
 
+
+
+class SystemLogEntity(StrEnum):
+    USER = "user"
+    WORKSPACE = "workspace"
+    CARD = "card"
+    PROVIDER = "provider"
+    MODEL = "model"
+    PRICE = "price"
 
 class SystemLog(SQLModel):
     log_id: uuid.UUID = Field(default_factory=uuid.uuid4)
