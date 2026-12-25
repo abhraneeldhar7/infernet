@@ -1,13 +1,14 @@
 import { startOfDay, startOfMonth } from "date-fns";
 
-import type { UsageLog, TokenLimitWindow } from "@/lib/schema";
+import type { TokenLimitWindow } from "@/lib/schema";
+import type { UsageLogDetails } from "@/lib/services/usage";
 import { usageRangeDates, type UsageRangeSelection } from "./range";
 
 export function filterUsageForSelection(
-  logs: UsageLog[],
+  logs: UsageLogDetails[],
   selection: UsageRangeSelection,
   now: Date = new Date(),
-): UsageLog[] {
+): UsageLogDetails[] {
   if (selection.kind === "preset" && selection.range === "1h") {
     const cutoff = now.getTime() - 60 * 60 * 1000;
     const end = now.getTime();

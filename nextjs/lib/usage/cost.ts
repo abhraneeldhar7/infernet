@@ -1,4 +1,5 @@
-import type { Model, UsageLog } from "@/lib/schema";
+import type { Model } from "@/lib/schema";
+import type { UsageLogDetails } from "@/lib/services/usage";
 
 export type UsageCostLine = {
   label: string;
@@ -9,7 +10,7 @@ export type UsageCostLine = {
 const perMillion = (units: number, rate: number) => (units * rate) / 1_000_000;
 
 // mirrors fastapi/app/services/pricing_service.py cost_of
-export function usageCostLines(model: Model | null, log: UsageLog): UsageCostLine[] {
+export function usageCostLines(model: Model | null, log: UsageLogDetails): UsageCostLine[] {
   if (!model) return [];
 
   const billableInput = Math.max(
