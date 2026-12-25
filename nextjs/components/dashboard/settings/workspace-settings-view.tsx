@@ -2,8 +2,10 @@
 
 import { useState } from "react";
 
+import { useUserProvider } from "@/components/providers/user-provider";
+import { useWorkspaceProvider } from "@/components/providers/workspace-provider";
 import { Button } from "@/components/ui/button";
-import type { Workspace, WorkspaceMemberDetails } from "@/lib/schema";
+import type { WorkspaceMemberDetails } from "@/lib/services/workspace";
 import LeaveWorkspaceScreen from "./leave-workspace-screen";
 import MembersScreen from "./members-screen";
 import WorkspaceInfoScreen from "./workspace-info-screen";
@@ -16,22 +18,24 @@ const TABS: { id: SettingsTab; label: string }[] = [
   { id: "leave-workspace", label: "Leave workspace" },
 ];
 
-type WorkspaceSettingsViewProps = {
-  initialWorkspace: Workspace;
-  initialMembers: WorkspaceMemberDetails[];
-  currentUserId: string;
-};
-
 export default function WorkspaceSettingsView({
-  initialWorkspace,
-  initialMembers,
-  currentUserId,
-}: WorkspaceSettingsViewProps) {
+  members,
+}: {
+  members: WorkspaceMemberDetails[];
+}) {
+  const { activeWorkspace } = useWorkspaceProvider();
+  const { user } = useUserProvider();
   const [activeTab, setActiveTab] = useState<SettingsTab>("workspace-info");
 
-  const currentRole = initialMembers.find((member) => member.user.user_id === currentUserId)?.role;
+  if (!activeWorkspace || !user) {
+    return null;
+  }
+
+  const currentRole = members.find(
+    (member) => member.user.user_id === user.user_id,
+  )?.role;
   const leaveDisabled =
-    initialWorkspace.type === "personal" && currentRole === "owner";
+    activeWorkspace.type === "personal" && currentRole === "owner";
 
   return (
     <div className="content-max mx-auto">
@@ -54,19 +58,19 @@ export default function WorkspaceSettingsView({
         <div className="flex-[2] min-w-0">
           {activeTab === "workspace-info" && (
             <WorkspaceInfoScreen
-              workspace={initialWorkspace}
+              workspace={activeWorkspace}
               currentRole={currentRole}
             />
           )}
           {activeTab === "members" && (
             <MembersScreen
-              workspaceId={initialWorkspace.workspace_id}
-              initialMembers={initialMembers}
-              currentUserId={currentUserId}
+              workspaceId={activeWorkspace.workspace_id}
+              currentUserId={user.user_id}
+              members={members}
             />
           )}
           {activeTab === "leave-workspace" && (
-            <LeaveWorkspaceScreen workspaceId={initialWorkspace.workspace_id} />
+            <LeaveWorkspaceScreen workspaceId={activeWorkspace.workspace_id} />
           )}
         </div>
 

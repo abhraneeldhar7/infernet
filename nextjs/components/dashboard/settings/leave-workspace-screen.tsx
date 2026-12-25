@@ -17,8 +17,8 @@ export default function LeaveWorkspaceScreen({
 }: LeaveWorkspaceScreenProps) {
   const router = useRouter();
   const { getToken } = useAuth();
-  const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [loading, setLoading] = useState(false);
 
   const handleLeave = async () => {
     if (loading) return;
@@ -31,6 +31,7 @@ export default function LeaveWorkspaceScreen({
       router.refresh();
     } catch (caught) {
       setError(getErrorMessage(caught, "Failed to leave workspace"));
+    } finally {
       setLoading(false);
     }
   };

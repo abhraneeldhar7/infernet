@@ -4,6 +4,7 @@ import { useRef, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@clerk/nextjs";
 
+import { useWorkspaceProvider } from "@/components/providers/workspace-provider";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -19,7 +20,7 @@ import { Switch } from "@/components/ui/switch";
 import { WorkspaceLogo } from "@/components/ui/workspace-logo";
 import { getErrorMessage } from "@/lib/errors";
 import { WORKSPACE_NAME_MAX, WORKSPACE_NAME_MIN } from "@/lib/limits";
-import type { Workspace, WorkspaceMemberRole } from "@/lib/schema";
+import type { Workspace, WorkspaceMemberRole } from "@/lib/entity";
 import { workspaceService } from "@/lib/services/workspace";
 
 type WorkspaceInfoScreenProps = {
@@ -33,23 +34,26 @@ export default function WorkspaceInfoScreen({
 }: WorkspaceInfoScreenProps) {
   const router = useRouter();
   const { getToken } = useAuth();
+  const { activeWorkspace, availableWorkspaces, setWorkspaceData } =
+    useWorkspaceProvider();
   const [initialWorkspaceDetails, setInitialWorkspaceDetails] = useState(workspace);
   const [workspaceDetails, setWorkspaceDetails] = useState(workspace);
   const [image, setImage] = useState<File | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [loading, setLoading] = useState(false);
   const fileInput = useRef<HTMLInputElement>(null);
   const [deleteOpen, setDeleteOpen] = useState(false);
-  const [deleteLoading, setDeleteLoading] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
   const [burnOpen, setBurnOpen] = useState(false);
-  const [burnLoading, setBurnLoading] = useState(false);
   const [burnError, setBurnError] = useState<string | null>(null);
   const [burnData, setBurnData] = useState({
     cards: false,
     usage: false,
     providers: false,
   });
+
+  const [loading, setLoading] = useState(false);
+  const [deleteLoading, setDeleteLoading] = useState(false);
+  const [burnLoading, setBurnLoading] = useState(false);
 
   const deleteDisabled =
     workspace.type === "personal" && currentRole === "owner";
@@ -80,7 +84,7 @@ export default function WorkspaceInfoScreen({
     }
     setLoading(true);
     try {
-      const updated = await workspaceService.update(workspaceDetails.workspace_id, {
+      const updated = await workspaceService.update(workspace.workspace_id, {
         name: trimmed,
         image: image ?? undefined,
       });
@@ -90,6 +94,14 @@ export default function WorkspaceInfoScreen({
       if (fileInput.current) {
         fileInput.current.value = "";
       }
+      const nextWorkspaces = availableWorkspaces.map((item) =>
+        item.workspace_id === updated.workspace_id ? updated : item,
+      );
+      setWorkspaceData(
+        activeWorkspace?.workspace_id === updated.workspace_id ? updated : activeWorkspace,
+        nextWorkspaces,
+      );
+      router.refresh();
     } catch (caught) {
       setError(getErrorMessage(caught, "Failed to update workspace"));
     } finally {
@@ -102,13 +114,14 @@ export default function WorkspaceInfoScreen({
     setDeleteError(null);
     setDeleteLoading(true);
     try {
-      await workspaceService.remove(workspaceDetails.workspace_id);
+      await workspaceService.remove(workspace.workspace_id);
       await getToken({ skipCache: true });
       setDeleteOpen(false);
       router.push("/dashboard");
       router.refresh();
     } catch (caught) {
       setDeleteError(getErrorMessage(caught, "Failed to delete workspace"));
+    } finally {
       setDeleteLoading(false);
     }
   };
@@ -118,7 +131,7 @@ export default function WorkspaceInfoScreen({
     setBurnError(null);
     setBurnLoading(true);
     try {
-      await workspaceService.purge(workspaceDetails.workspace_id, burnData);
+      await workspaceService.purge(workspace.workspace_id, burnData);
       setBurnOpen(false);
       setBurnData({ cards: false, usage: false, providers: false });
       router.refresh();

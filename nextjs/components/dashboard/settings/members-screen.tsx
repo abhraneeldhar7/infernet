@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useRouter } from "next/navigation";
 import { Ellipsis } from "lucide-react";
 
 import { UserAvatar } from "@/components/ui/user-avatar";
@@ -15,10 +16,8 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { getErrorMessage } from "@/lib/errors";
-import type {
-  WorkspaceMemberDetails,
-  WorkspaceMemberRole,
-} from "@/lib/schema";
+import type { WorkspaceMemberRole } from "@/lib/entity";
+import type { WorkspaceMemberDetails } from "@/lib/services/workspace";
 import { workspaceService } from "@/lib/services/workspace";
 import { timeAgo } from "@/lib/utils";
 
@@ -26,39 +25,44 @@ const ROLES: WorkspaceMemberRole[] = ["owner", "admin", "member"];
 
 type MembersScreenProps = {
   workspaceId: string;
-  initialMembers: WorkspaceMemberDetails[];
   currentUserId: string;
+  members: WorkspaceMemberDetails[];
 };
 
 export default function MembersScreen({
   workspaceId,
-  initialMembers,
   currentUserId,
+  members,
 }: MembersScreenProps) {
-  const [members, setMembers] = useState(initialMembers);
+  const router = useRouter();
   const [error, setError] = useState<string | null>(null);
+  const [pending, setPending] = useState(false);
 
   const handleRoleChange = async (userId: string, role: WorkspaceMemberRole) => {
+    if (pending) return;
     setError(null);
+    setPending(true);
     try {
-      const updated = await workspaceService.updateMemberRole(workspaceId, userId, role);
-      setMembers((prev) =>
-        prev.map((member) =>
-          member.user.user_id === userId ? { ...member, role: updated.role } : member,
-        ),
-      );
+      await workspaceService.updateMemberRole(workspaceId, userId, role);
+      router.refresh();
     } catch (caught) {
       setError(getErrorMessage(caught, "Failed to update role"));
+    } finally {
+      setPending(false);
     }
   };
 
   const handleRemove = async (userId: string) => {
+    if (pending) return;
     setError(null);
+    setPending(true);
     try {
       await workspaceService.removeMember(workspaceId, userId);
-      setMembers((prev) => prev.filter((member) => member.user.user_id !== userId));
+      router.refresh();
     } catch (caught) {
       setError(getErrorMessage(caught, "Failed to remove member"));
+    } finally {
+      setPending(false);
     }
   };
 
