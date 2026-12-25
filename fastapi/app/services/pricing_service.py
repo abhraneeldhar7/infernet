@@ -3,29 +3,16 @@ from typing import Any
 
 from sqlalchemy import Numeric, String, column, update, values
 from sqlalchemy.ext.asyncio import AsyncSession
-
-from app.core.cache import get_cache
-from app.core.schema import Model
-from app.services.model_service import model_service
 from utils.helpers import chunks, utcnow
+
+from app.core import entity
+from app.core.cache import get_cache
+from app.core.schema import ModelTable
+from app.services.model_service import model_service
 
 _TOKENS_PER_MILLION = Decimal(1000000)
 
-_PRICE_COLUMNS = (
-    "input_per_1m",
-    "output_per_1m",
-    "cached_input_per_1m",
-    "cache_write_per_1m",
-    "reasoning_per_1m",
-    "audio_input_token_per_1m",
-    "audio_output_token_per_1m",
-    "image_input_token_per_1m",
-    "image_output_token_per_1m",
-    "image_per_unit",
-    "audio_per_second",
-    "video_per_second",
-    "per_request",
-)
+_PRICE_COLUMNS = entity.MODEL_PRICE_FIELDS
 
 
 def _bulk_price_update(provider_key: str, rows: list[dict], now: Any) -> Any:
@@ -41,8 +28,8 @@ def _bulk_price_update(provider_key: str, rows: list[dict], now: Any) -> Any:
         ]
     )
     return (
-        update(Model)
-        .where(Model.provider_key == provider_key, Model.model_id == prices.c.model_id)
+        update(ModelTable)
+        .where(ModelTable.provider_key == provider_key, ModelTable.model_id == prices.c.model_id)
         .values(
             **{name: prices.c[name] for name in _PRICE_COLUMNS},
             last_synced_price_at=now,
@@ -53,32 +40,17 @@ def _bulk_price_update(provider_key: str, rows: list[dict], now: Any) -> Any:
 
 def _decimal(value: Any) -> Decimal:
     if value is None:
-        return Decimal("0")
+        return Decimal(0)
     if isinstance(value, Decimal):
         return value
     return Decimal(str(value))
 
 
-def _rates_for(price: Model) -> dict[str, Decimal]:
-    rates = {
-        "input_per_1m": _decimal(price.input_per_1m),
-        "output_per_1m": _decimal(price.output_per_1m),
-        "cached_input_per_1m": _decimal(price.cached_input_per_1m),
-        "cache_write_per_1m": _decimal(price.cache_write_per_1m),
-        "reasoning_per_1m": _decimal(price.reasoning_per_1m),
-        "audio_input_token_per_1m": _decimal(price.audio_input_token_per_1m),
-        "audio_output_token_per_1m": _decimal(price.audio_output_token_per_1m),
-        "image_input_token_per_1m": _decimal(price.image_input_token_per_1m),
-        "image_output_token_per_1m": _decimal(price.image_output_token_per_1m),
-        "image_per_unit": _decimal(price.image_per_unit),
-        "audio_per_second": _decimal(price.audio_per_second),
-        "video_per_second": _decimal(price.video_per_second),
-        "per_request": _decimal(price.per_request),
-    }
-    return rates
+def _rates_for(price: entity.Model) -> dict[str, Decimal]:
+    return {name: _decimal(getattr(price, name)) for name in _PRICE_COLUMNS}
 
 
-def cost_of(price: Model, tokens: dict[str, Any]) -> Decimal:
+def cost_of(price: entity.Model, tokens: dict[str, Any]) -> Decimal:
     """the only place tokens become money.
 
     cached and cache-write tokens are already counted inside input tokens by
@@ -121,7 +93,7 @@ def cost_of(price: Model, tokens: dict[str, Any]) -> Decimal:
 
 
 class PricingService:
-    async def resolve_price(self, db: AsyncSession, model_id: str, provider_key: str) -> Model | None:
+    async def resolve_price(self, db: AsyncSession, model_id: str, provider_key: str) -> entity.Model | None:
         """the price for a catalogue model. missing row means unpriced, not an error."""
         return await model_service.get(db, provider_key, model_id)
 

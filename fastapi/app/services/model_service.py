@@ -1,33 +1,60 @@
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
-
-from app.core.cache import get_cache
-from app.core.schema import Model
 from utils.helpers import chunks, utcnow
+
+from app.core import entity
+from app.core.cache import get_cache
+from app.core.schema import ModelTable
+from app.repositories.base import model_repository
 
 
 class ModelService:
-    async def list_all(self, db: AsyncSession) -> list[Model]:
-        statement = select(Model).order_by(Model.provider_key, Model.model_id)
+    async def list_all(self, db: AsyncSession) -> list[entity.Model]:
+        statement = select(ModelTable).order_by(ModelTable.provider_key, ModelTable.model_id)
         return list((await db.execute(statement)).scalars().all())
 
-    async def list_for_provider(self, db: AsyncSession, provider_key: str) -> list[Model]:
+    async def list_for_provider(self, db: AsyncSession, provider_key: str) -> list[entity.Model]:
         statement = (
-            select(Model)
-            .where(Model.provider_key == provider_key)
-            .order_by(Model.provider_key, Model.model_id)
+            select(ModelTable)
+            .where(ModelTable.provider_key == provider_key)
+            .order_by(ModelTable.provider_key, ModelTable.model_id)
         )
         return list((await db.execute(statement)).scalars().all())
 
-    async def get(self, db: AsyncSession, provider_key: str, model_id: str) -> Model | None:
+    async def get(self, db: AsyncSession, provider_key: str, model_id: str) -> entity.Model | None:
         cached = await get_cache().get_model(provider_key, model_id)
         if cached is not None:
             return cached
-        model = await db.get(Model, (provider_key, model_id))
+        model = await model_repository.get(db, provider_key=provider_key, model_id=model_id)
         if model is not None:
             await get_cache().set_model(provider_key, model_id, model)
         return model
+
+    async def catalogue_counts(
+        self, db: AsyncSession, provider_keys: list[str]
+    ) -> tuple[dict[str, int], dict[str, int]]:
+        total_stmt = (
+            select(ModelTable.provider_key, func.count(ModelTable.model_id))
+            .where(
+                ModelTable.provider_key.in_(provider_keys),
+                ModelTable.is_deprecated.is_(False),
+            )
+            .group_by(ModelTable.provider_key)
+        )
+        free_stmt = (
+            select(ModelTable.provider_key, func.count(ModelTable.model_id))
+            .where(
+                ModelTable.provider_key.in_(provider_keys),
+                ModelTable.is_deprecated.is_(False),
+                ModelTable.input_per_1m == 0,
+                ModelTable.output_per_1m == 0,
+            )
+            .group_by(ModelTable.provider_key)
+        )
+        total_rows = {row.provider_key: row[1] for row in (await db.execute(total_stmt)).all()}
+        free_rows = {row.provider_key: row[1] for row in (await db.execute(free_stmt)).all()}
+        return total_rows, free_rows
 
     async def upsert_models(self, db: AsyncSession, provider_key: str, records: list[dict]) -> int:
         """one write per provider, repeated runs overwrite instead of skipping"""
@@ -51,28 +78,16 @@ class ModelService:
                 "supports_streaming": record["supports_streaming"],
                 "supports_tools": record["supports_tools"],
                 "is_deprecated": record["is_deprecated"],
-                "input_per_1m": 0,
-                "output_per_1m": 0,
-                "cached_input_per_1m": 0,
-                "cache_write_per_1m": 0,
-                "reasoning_per_1m": 0,
-                "audio_input_token_per_1m": 0,
-                "audio_output_token_per_1m": 0,
-                "image_input_token_per_1m": 0,
-                "image_output_token_per_1m": 0,
-                "image_per_unit": 0,
-                "audio_per_second": 0,
-                "video_per_second": 0,
-                "per_request": 0,
+                **{name: 0 for name in entity.MODEL_PRICE_FIELDS},
                 "indexed_at": now,
                 "created_at": now,
             }
             for model_id, record in unique.items()
         ]
         for chunk in chunks(rows):
-            statement = pg_insert(Model.__table__).values(chunk)
+            statement = pg_insert(ModelTable.__table__).values(chunk)
             statement = statement.on_conflict_do_update(
-                index_elements=[Model.__table__.c.provider_key, Model.__table__.c.model_id],
+                index_elements=[ModelTable.__table__.c.provider_key, ModelTable.__table__.c.model_id],
                 set_={
                     "display_name": statement.excluded.display_name,
                     "model_type": statement.excluded.model_type,
@@ -87,10 +102,7 @@ class ModelService:
                 },
             )
             await db.execute(statement)
-        
-        cache = get_cache()
-        await cache.invalidate_models(provider_key, unique.keys())
-
+        await get_cache().invalidate_models(provider_key, unique.keys())
         return len(rows)
 
 
