@@ -1,7 +1,7 @@
 import uuid
 from datetime import datetime
 
-from sqlalchemy import case, func, select, tuple_
+from sqlalchemy import and_, func, or_, select, tuple_
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlmodel import Field
 from utils.helpers import utcnow
@@ -19,15 +19,15 @@ from app.services.errors import NotFound
 from app.services.system_log_service import log_action
 
 
-class CardInferenceDetails(entity.CardInference):
+class CardInferenceResponse(entity.CardInference):
     provider_name: str
     provider_key: str
     model_name: str | None = None
 
 
-class CardDetails(entity.Card):
+class CardResponse(entity.Card):
     key_hash: str | None = None
-    inference: list[CardInferenceDetails] = Field(default_factory=list)
+    inference: list[CardInferenceResponse] = Field(default_factory=list)
     owner: entity.User
     used_tokens: int | None = None
 
@@ -51,56 +51,37 @@ class CardService:
             return {}
 
         now = utcnow()
-        day_start = _window_start(entity.TokenLimitWindow.DAY, now)
-        month_start = _window_start(entity.TokenLimitWindow.MONTH, now)
-        statement = (
-            select(
-                UsageLogTable.card_id,
-                func.coalesce(func.sum(UsageLogTable.total_tokens), 0).label("lifetime"),
-                func.coalesce(
-                    func.sum(
-                        case(
-                            (UsageLogTable.created_at >= day_start, UsageLogTable.total_tokens),
-                            else_=0,
-                        )
-                    ),
-                    0,
-                ).label("day"),
-                func.coalesce(
-                    func.sum(
-                        case(
-                            (UsageLogTable.created_at >= month_start, UsageLogTable.total_tokens),
-                            else_=0,
-                        )
-                    ),
-                    0,
-                ).label("month"),
-            )
-            .where(UsageLogTable.card_id.in_([card.card_id for card in limited]))
-            .group_by(UsageLogTable.card_id)
-        )
-        rows = (await db.execute(statement)).all()
-        sums = {card_id: (lifetime, day, month) for card_id, lifetime, day, month in rows}
-        used: dict[uuid.UUID, int] = {}
+        ranges = []
         for card in limited:
-            lifetime, day, month = sums.get(card.card_id, (0, 0, 0))
-            if card.token_limit_window == entity.TokenLimitWindow.DAY:
-                used[card.card_id] = int(day)
-            elif card.token_limit_window == entity.TokenLimitWindow.MONTH:
-                used[card.card_id] = int(month)
-            else:
-                used[card.card_id] = int(lifetime)
+            start = _window_start(card.token_limit_window, now)
+            conditions = [UsageLogTable.card_id == card.card_id, UsageLogTable.created_at <= now]
+            if start is not None:
+                conditions.append(UsageLogTable.created_at >= start)
+            ranges.append(and_(*conditions))
+
+        rows = (
+            await db.execute(
+                select(
+                    UsageLogTable.card_id,
+                    func.coalesce(func.sum(UsageLogTable.total_tokens), 0),
+                )
+                .where(or_(*ranges))
+                .group_by(UsageLogTable.card_id)
+            )
+        ).all()
+        used = {card.card_id: 0 for card in limited}
+        used.update({card_id: int(total) for card_id, total in rows})
         return used
 
     async def _details_for_cards(
         self,
         db: AsyncSession,
         cards: list[entity.Card],
-        used_tokens: dict[uuid.UUID, int] | None = None,
-    ) -> list[CardDetails]:
+    ) -> list[CardResponse]:
         if not cards:
             return []
 
+        used_tokens = await self._used_tokens_for_cards(db, cards)
         owner_ids = {card.owner_id for card in cards}
         provider_ids = {
             entry.provider_id for card in cards for entry in card.inference
@@ -136,10 +117,10 @@ class CardService:
             ).scalars()
             models = {(row.provider_key, row.model_id): row for row in rows}
 
-        details: list[CardDetails] = []
+        details: list[CardResponse] = []
         for card in cards:
             owner = owners[card.owner_id]
-            inference: list[CardInferenceDetails] = []
+            inference: list[CardInferenceResponse] = []
             for entry in card.inference:
                 provider = providers.get(entry.provider_id)
                 model = (
@@ -148,7 +129,7 @@ class CardService:
                     else None
                 )
                 inference.append(
-                    CardInferenceDetails(
+                    CardInferenceResponse(
                         provider_id=entry.provider_id,
                         model_id=entry.model_id,
                         provider_name=provider.name if provider is not None else "",
@@ -157,12 +138,12 @@ class CardService:
                     )
                 )
             details.append(
-                CardDetails(
+                CardResponse(
                     **card.model_dump(exclude={"inference", "key_hash"}),
                     key_hash=None,
                     inference=inference,
                     owner=owner,
-                    used_tokens=(used_tokens or {}).get(card.card_id),
+                    used_tokens=used_tokens.get(card.card_id),
                 )
             )
         return details
@@ -172,7 +153,7 @@ class CardService:
         db: AsyncSession,
         workspace_id: uuid.UUID,
         provider_id: uuid.UUID | None = None,
-    ) -> list[CardDetails]:
+    ) -> list[CardResponse]:
         cards = await card_repository.list(db, workspace_id=workspace_id)
         if provider_id is not None:
             cards = [
@@ -180,29 +161,22 @@ class CardService:
                 for card in cards
                 if any(entry.provider_id == provider_id for entry in card.inference)
             ]
-        used_tokens = await self._used_tokens_for_cards(db, cards)
-        return await self._details_for_cards(db, cards, used_tokens)
+        return await self._details_for_cards(db, cards)
 
-    async def find_card_by_id(self, db: AsyncSession, card_id: uuid.UUID) -> entity.Card | None:
+    async def get_by_id(self, db: AsyncSession, card_id: uuid.UUID) -> entity.Card:
         cache = get_cache()
         cached = await cache.get_card_by_id(str(card_id))
         if cached is not None:
             return cached
         card = await card_repository.get(db, card_id=card_id)
-        if card is not None:
-            await cache.set_card(card)
-        return card
-
-    async def get_card_by_id(self, db: AsyncSession, card_id: uuid.UUID) -> entity.Card:
-        card = await self.find_card_by_id(db, card_id)
         if card is None:
             raise NotFound("card not found")
+        await cache.set_card(card)
         return card
 
-    async def get_card_with_usage(self, db: AsyncSession, card_id: uuid.UUID) -> CardDetails:
-        card = await self.get_card_by_id(db, card_id)
-        used_tokens = await self._used_tokens_for_cards(db, [card])
-        return (await self._details_for_cards(db, [card], used_tokens))[0]
+    async def get_card_with_details(self, db: AsyncSession, card_id: uuid.UUID) -> CardResponse:
+        card = await self.get_by_id(db, card_id)
+        return (await self._details_for_cards(db, [card]))[0]
 
     async def get_card_by_key(self, db: AsyncSession, key_hash: str) -> entity.Card | None:
         card = await get_cache().get_card_by_key_hash(key_hash)
@@ -226,7 +200,7 @@ class CardService:
         token_limit: int | None = None,
         token_limit_window: entity.TokenLimitWindow | None = None,
         actor_id: str | None = None,
-    ) -> tuple[CardDetails, str]:
+    ) -> tuple[CardResponse, str]:
         api_key = card_keys().generate()
         now = utcnow()
         card = await card_repository.create(
@@ -244,10 +218,7 @@ class CardService:
                 updated_at=now,
             ),
         )
-        used_tokens = None if token_limit is None else 0
-        details = await self._details_for_cards(
-            db, [card], {card.card_id: used_tokens} if used_tokens is not None else {}
-        )
+        details = await self._details_for_cards(db, [card])
         log_action(
             workspace_id,
             actor_id,
@@ -273,10 +244,14 @@ class CardService:
 
     async def update(
         self, db: AsyncSession, card: entity.Card, changes: dict, actor_id: str | None = None
-    ) -> CardDetails:
-        updated = await card_repository.update(db, card, {**changes, "updated_at": utcnow()})
+    ) -> CardResponse:
+        update_data = {
+            key: value
+            for key, value in changes.items()
+            if key not in {"card_id", "workspace_id", "key_hash", "created_at"}
+        }
+        updated = await card_repository.update(db, card, {**update_data, "updated_at": utcnow()})
         await get_cache().invalidate_card(str(updated.card_id), updated.key_hash)
-        used_tokens = await self._used_tokens_for_cards(db, [updated])
         log_action(
             updated.workspace_id,
             actor_id,
@@ -284,11 +259,7 @@ class CardService:
             updated.card_id,
             "updated",
         )
-        return (
-            await self._details_for_cards(
-                db, [updated], {updated.card_id: used_tokens} if used_tokens is not None else {}
-            )
-        )[0]
+        return (await self._details_for_cards(db, [updated]))[0]
 
     async def delete(self, db: AsyncSession, card: entity.Card, actor_id: str | None = None) -> None:
         await card_repository.delete(db, card_id=card.card_id)

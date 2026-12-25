@@ -6,11 +6,11 @@ from pydantic import BaseModel
 from app.endpoints.deps import Auth, Session
 from app.core.entity import Card
 from app.services.access_control import require_access
-from app.services.card_service import CardDetails, card_service
+from app.services.card_service import CardResponse, card_service
 
 
 class CardCreateResponse(BaseModel):
-    card: CardDetails
+    card: CardResponse
     api_key: str
 
 
@@ -24,7 +24,7 @@ async def list_cards(
     auth: Auth,
     db: Session,
     provider_id: uuid.UUID | None = None,
-) -> list[CardDetails]:
+) -> list[CardResponse]:
     require_access(auth, str(workspace_id), "view-card")
     return await card_service.list_for_workspace(db, workspace_id, provider_id)
 
@@ -51,28 +51,24 @@ async def create_card(
 
 @router.get("/{card_id}")
 # get a single card by id
-async def read_card(card_id: uuid.UUID, auth: Auth, db: Session) -> CardDetails:
-    card = await card_service.get_card_with_usage(db, card_id)
+async def read_card(card_id: uuid.UUID, auth: Auth, db: Session) -> CardResponse:
+    card = await card_service.get_card_with_details(db, card_id)
     require_access(auth, str(card.workspace_id), "view-card")
     return card
 
 
 @router.patch("/{card_id}")
 # update a card (name, model pin, quotas, status)
-async def update_card(card_id: uuid.UUID, payload: Card, auth: Auth, db: Session) -> CardDetails:
-    card = await card_service.get_card_by_id(db, card_id)
+async def update_card(card_id: uuid.UUID, payload: Card, auth: Auth, db: Session) -> CardResponse:
+    card = await card_service.get_by_id(db, card_id)
     require_access(auth, str(card.workspace_id), "edit-card")
     changes = payload.model_dump(exclude_unset=True)
-    changes.pop("card_id", None)
-    changes.pop("workspace_id", None)
-    changes.pop("key_hash", None)
-    changes.pop("created_at", None)
     return await card_service.update(db, card, changes)
 
 
 @router.delete("/{card_id}", status_code=status.HTTP_204_NO_CONTENT)
 # delete a card
 async def delete_card(card_id: uuid.UUID, auth: Auth, db: Session) -> None:
-    card = await card_service.get_card_by_id(db, card_id)
+    card = await card_service.get_by_id(db, card_id)
     require_access(auth, str(card.workspace_id), "delete-card")
     await card_service.delete(db, card)
