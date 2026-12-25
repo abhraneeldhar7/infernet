@@ -64,12 +64,14 @@ app.include_router(webhooks_router.router)
 
 @app.get("/")
 def hello():
-    return{"paul":"atreides"}
-    
+    return {"paul": "atreides"}
+
+
 @app.get("/health")
 def health():
     return {"msg": "We cooking 🔥"}
-    
+
+
 @app.get("/ping")
 def ping() -> dict:
     return {"ok": True}
