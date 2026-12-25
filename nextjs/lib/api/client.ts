@@ -1,10 +1,18 @@
-import { auth } from "@clerk/nextjs/server";
-
 export type Method = "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
 
 export type ApiResponse<T> =
   | { ok: true; data: T }
   | { ok: false; error: string };
+
+type ClerkWindow = Window & {
+  Clerk?: {
+    loaded?: boolean;
+    load?: () => Promise<void>;
+    session?: {
+      getToken?: () => Promise<string | null>;
+    };
+  };
+};
 
 async function readError(response: Response): Promise<string> {
   try {
@@ -39,6 +47,7 @@ async function send<T>(
   body?: unknown,
 ): Promise<ApiResponse<T>> {
   const response = await fetch(url, {
+    cache: "no-store",
     method,
     headers: {
       ...headers,
@@ -59,15 +68,20 @@ async function send<T>(
 }
 
 async function getToken(): Promise<string | null> {
-  if (typeof window === "undefined") {
-    const { getToken } = await auth();
-    return getToken();
-  }
-  const clerk = (window as any).Clerk;
+  const clerk = (window as ClerkWindow).Clerk;
   if (!clerk) return null;
   if (!clerk.loaded) await clerk.load?.();
   if (!clerk.loaded) return null;
-  return clerk.session?.getToken?.() ?? null;
+  return (await clerk.session?.getToken?.()) ?? null;
+}
+
+export async function requestWithToken<T>(
+  url: string,
+  token: string | null,
+  method: Method = "GET",
+  body?: unknown,
+): Promise<ApiResponse<T>> {
+  return send<T>(url, token ? { Authorization: `Bearer ${token}` } : {}, method, body);
 }
 
 export async function request<T>(
@@ -75,8 +89,7 @@ export async function request<T>(
   method: Method = "GET",
   body?: unknown,
 ): Promise<ApiResponse<T>> {
-  const token = await getToken();
-  return send<T>(url, token ? { Authorization: `Bearer ${token}` } : {}, method, body);
+  return requestWithToken<T>(url, await getToken(), method, body);
 }
 
 export const apiRequest = request;
