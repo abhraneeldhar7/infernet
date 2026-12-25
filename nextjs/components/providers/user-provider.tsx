@@ -3,7 +3,7 @@
 import { createContext, useContext, useState, type ReactNode } from "react";
 import { useAuth } from "@clerk/nextjs";
 import { useRouter } from "next/navigation";
-import type { User } from "@/lib/schema";
+import type { User } from "@/lib/entity";
 
 type UserProviderContext = {
   user: User | null;

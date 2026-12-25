@@ -11,21 +11,22 @@ import { Field, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { getErrorMessage } from "@/lib/errors";
 import { USER_NAME_MAX, USER_NAME_MIN } from "@/lib/limits";
-import type { User } from "@/lib/schema";
+import type { User } from "@/lib/entity";
 import { userService } from "@/lib/services/user";
 
-type UserSettingsScreenProps = {
-  user: User;
-};
-
-export default function UserSettingsScreen({ user }: UserSettingsScreenProps) {
-  const { setUser, logout } = useUserProvider();
-  const [initialUserDetails, setInitialUserDetails] = useState(user);
-  const [userDetails, setUserDetails] = useState(user);
+export default function UserSettingsScreen() {
+  const { user, setUser, logout } = useUserProvider();
+  const [initialUserDetails, setInitialUserDetails] = useState<User | null>(user);
+  const [userDetails, setUserDetails] = useState<User | null>(user);
   const [image, setImage] = useState<File | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [loading, setLoading] = useState(false);
   const fileInput = useRef<HTMLInputElement>(null);
+
+  const [loading, setLoading] = useState(false);
+
+  if (!user || !userDetails || !initialUserDetails) {
+    return null;
+  }
 
   const hasChanges =
     userDetails.name !== initialUserDetails.name || image !== null;
@@ -120,7 +121,9 @@ export default function UserSettingsScreen({ user }: UserSettingsScreenProps) {
                 placeholder="your name"
                 value={userDetails.name}
                 onChange={(event) =>
-                  setUserDetails((prev) => ({ ...prev, name: event.target.value }))
+                  setUserDetails((prev) =>
+                    prev ? { ...prev, name: event.target.value } : prev,
+                  )
                 }
                 disabled={loading}
               />

@@ -1,7 +1,8 @@
 "use client";
 
 import { createContext, useContext, useState, type ReactNode } from "react";
-import type { Workspace } from "@/lib/schema";
+import { useRouter } from "next/navigation";
+import type { Workspace } from "@/lib/entity";
 import { workspaceService } from "@/lib/services/workspace";
 
 type WorkspaceProviderContext = {
@@ -22,6 +23,7 @@ export function WorkspaceProvider({
   initialAvailableWorkspaces: Workspace[];
   children: ReactNode;
 }) {
+  const router = useRouter();
   const [activeWorkspace, setActiveWorkspaceState] = useState<Workspace | null>(initialActiveWorkspace);
   const [availableWorkspaces, setAvailableWorkspacesState] = useState<Workspace[]>(initialAvailableWorkspaces);
 
@@ -30,9 +32,14 @@ export function WorkspaceProvider({
     if (workspace) {
       setActiveWorkspaceState(workspace);
     }
-    void workspaceService.setActive(workspaceId).catch((err) => {
-      console.error(err);
-    });
+    void workspaceService
+      .setActive(workspaceId)
+      .then(() => {
+        router.refresh();
+      })
+      .catch((err) => {
+        console.error(err);
+      });
   };
 
   const setWorkspaceData = (
