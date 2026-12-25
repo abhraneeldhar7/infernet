@@ -2,34 +2,51 @@ import uuid
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlmodel import SQLModel
 
-from app.core.schema import InboxItem, InboxScope
+from app.core.entity import InboxItem, InboxScope
+from app.core.schema import InboxItemTable
 from app.repositories.base import inbox_repository
 from app.services.errors import NotFound
 
 
-class InboxService:
-    async def list_user(self, db: AsyncSession, user_id: str, limit: int = 20, offset: int = 0) -> list[InboxItem]:
-        return await self._list(
-            db, InboxItem.scope == InboxScope.USER, InboxItem.user_id == user_id, limit=limit, offset=offset
-        )
+class InboxListResponse(SQLModel):
+    user: list[InboxItem]
+    workspace: list[InboxItem]
 
-    async def list_workspace(
-        self, db: AsyncSession, workspace_id: uuid.UUID, limit: int = 20, offset: int = 0
-    ) -> list[InboxItem]:
-        return await self._list(
+
+class InboxService:
+    async def list(
+        self,
+        db: AsyncSession,
+        user_id: str,
+        workspace_id: uuid.UUID | None = None,
+        limit: int = 20,
+        offset: int = 0,
+    ) -> InboxListResponse:
+        user_items = await self._list(
             db,
-            InboxItem.scope == InboxScope.WORKSPACE,
-            InboxItem.workspace_id == workspace_id,
+            InboxItemTable.scope == InboxScope.USER,
+            InboxItemTable.user_id == user_id,
             limit=limit,
             offset=offset,
         )
+        workspace_items: list[InboxItem] = []
+        if workspace_id is not None:
+            workspace_items = await self._list(
+                db,
+                InboxItemTable.scope == InboxScope.WORKSPACE,
+                InboxItemTable.workspace_id == workspace_id,
+                limit=limit,
+                offset=offset,
+            )
+        return InboxListResponse(user=user_items, workspace=workspace_items)
 
     async def _list(self, db: AsyncSession, *conditions, limit: int, offset: int) -> list[InboxItem]:
         statement = (
-            select(InboxItem)
+            select(InboxItemTable)
             .where(*conditions)
-            .order_by(InboxItem.created_at.desc())
+            .order_by(InboxItemTable.created_at.desc())
             .limit(limit)
             .offset(offset)
         )
