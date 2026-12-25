@@ -1,14 +1,14 @@
 from sqlalchemy.ext.asyncio import AsyncSession
+from utils.helpers import utcnow
 
+from app.core import entity
 from app.core.cache import get_cache
-from app.core.schema import User
 from app.core.storage import get_storage
 from app.repositories.base import user_repository
-from app.services.card_service import card_service
 
 
 class UserService:
-    async def get(self, db: AsyncSession, user_id: str) -> User | None:
+    async def get(self, db: AsyncSession, user_id: str) -> entity.User | None:
         cached = await get_cache().get_user(user_id)
         if cached is not None:
             return cached
@@ -19,20 +19,29 @@ class UserService:
 
     async def create(
         self, db: AsyncSession, user_id: str, email: str, name: str, avatar_url: str | None = None
-    ) -> User:
+    ) -> entity.User:
         return await user_repository.create(
-            db, User(user_id=user_id, email=email, name=name, avatar_url=avatar_url)
+            db,
+            entity.User(
+                user_id=user_id,
+                email=email,
+                name=name,
+                avatar_url=avatar_url,
+                created_at=utcnow(),
+            ),
         )
 
-    async def update(self, db: AsyncSession, user: User, changes: dict) -> User:
+    async def update(self, db: AsyncSession, user: entity.User, changes: dict) -> entity.User:
         updated = await user_repository.update(db, user, changes)
         await get_cache().invalidate_user(updated.user_id)
         return updated
 
-    async def upload_avatar(self, user: User, content: bytes, content_type: str) -> str:
+    async def upload_avatar(self, user: entity.User, content: bytes, content_type: str) -> str:
         return await get_storage().put_avatar(user.user_id, content, content_type)
 
     async def delete_by_id(self, db: AsyncSession, user_id: str) -> bool:
+        from app.services.card_service import card_service
+
         await get_storage().delete_avatar(user_id)
         await card_service.invalidate_for_owner(db, user_id)
         result = await user_repository.delete(db, user_id=user_id) > 0

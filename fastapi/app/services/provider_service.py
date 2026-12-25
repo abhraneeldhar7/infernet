@@ -1,37 +1,62 @@
 import uuid
-from sqlalchemy import select, func
-from sqlalchemy.ext.asyncio import AsyncSession
-from pydantic import BaseModel
 
+from pydantic import BaseModel
+from sqlalchemy.ext.asyncio import AsyncSession
+from utils.helpers import utcnow
+
+from app.core import entity
 from app.core.cache import get_cache
 from app.core.crypto import cipher
-from utils.helpers import utcnow
-from app.core.schema import UserProvider, Model
-from app.providers.providers import PROVIDERS, get_provider
-from app.repositories.base import user_provider_repository
+from app.providers.providers import PROVIDERS, Provider, get_provider
+from app.repositories.base import user_provider_repository, user_repository
 from app.services.errors import InvalidProvider
-
-
-class ProviderCatalogueEntry(BaseModel):
-    """rigid shape for public provider catalogue - not a DB table"""
-    key: str
-    label: str
-    base_url: str
-    home_url: str
-    default_model: str | None = None
-    models_url: str | None = None
+from app.services.model_service import model_service
+from app.services.system_log_service import log_action
 
 
 class ProviderCatalogueResponse(BaseModel):
-    provider_data: ProviderCatalogueEntry
+    provider_data: Provider
     models_count: dict[str, int]  # {"total": int, "free": int}
 
 
-class ProviderService:
-    async def list_for_workspace(self, db: AsyncSession, workspace_id: uuid.UUID) -> list[UserProvider]:
-        return await user_provider_repository.list(db, workspace_id=workspace_id)
+class UserProviderDetails(entity.UserProvider):
+    encrypted_key: None = None
+    owner: entity.User
 
-    async def get(self, db: AsyncSession, provider_id: uuid.UUID) -> UserProvider | None:
+
+class ProviderService:
+    async def _details_for_providers(
+        self, db: AsyncSession, providers: list[entity.UserProvider]
+    ) -> list[UserProviderDetails]:
+        if not providers:
+            return []
+        owners = {
+            owner.user_id: owner
+            for owner in await user_repository.list_in(
+                db, "user_id", {provider.owner_id for provider in providers}
+            )
+        }
+        return [
+            UserProviderDetails(
+                **provider.model_dump(exclude={"encrypted_key"}),
+                encrypted_key=None,
+                owner=owners[provider.owner_id],
+            )
+            for provider in providers
+        ]
+
+    async def list_for_workspace(
+        self, db: AsyncSession, workspace_id: uuid.UUID
+    ) -> list[UserProviderDetails]:
+        providers = await user_provider_repository.list(db, workspace_id=workspace_id)
+        return await self._details_for_providers(db, providers)
+
+    async def get_details(
+        self, db: AsyncSession, provider: entity.UserProvider
+    ) -> UserProviderDetails:
+        return (await self._details_for_providers(db, [provider]))[0]
+
+    async def get(self, db: AsyncSession, provider_id: uuid.UUID) -> entity.UserProvider | None:
         cached = await get_cache().get_provider_by_id(str(provider_id))
         if cached is not None:
             return cached
@@ -48,40 +73,79 @@ class ProviderService:
         provider_key: str,
         name: str,
         api_key: str,
-    ) -> UserProvider:
+        actor_id: str | None = None,
+    ) -> UserProviderDetails:
         if get_provider(provider_key) is None:
             raise InvalidProvider(f"unsupported provider {provider_key}")
+        now = utcnow()
         provider = await user_provider_repository.create(
             db,
-            UserProvider(
+            entity.UserProvider(
                 workspace_id=workspace_id,
                 owner_id=owner_id,
                 provider_key=provider_key,
                 name=name,
                 encrypted_key=cipher().encrypt(api_key),
+                created_at=now,
+                updated_at=now,
             ),
         )
-        await get_cache().invalidate_provider(str(provider.provider_id))
-        return provider
+        log_action(
+            workspace_id,
+            actor_id,
+            entity.SystemLogEntity.PROVIDER,
+            provider.provider_id,
+            "created",
+        )
+        return await self.get_details(db, provider)
 
-    async def update(self, db: AsyncSession, provider: UserProvider, changes: dict) -> UserProvider:
+    async def update(
+        self, db: AsyncSession, provider: entity.UserProvider, changes: dict, actor_id: str | None = None
+    ) -> UserProviderDetails:
         update_data = {**changes, "updated_at": utcnow()}
         if "api_key" in update_data:
             api_key = update_data.pop("api_key")
             if api_key is not None:
                 update_data["encrypted_key"] = cipher().encrypt(api_key)
+            else:
+                update_data["encrypted_key"] = None
         updated = await user_provider_repository.update(db, provider, update_data)
         await get_cache().invalidate_provider(str(updated.provider_id))
-        return updated
+        log_action(
+            updated.workspace_id,
+            actor_id,
+            entity.SystemLogEntity.PROVIDER,
+            updated.provider_id,
+            "updated",
+        )
+        return await self.get_details(db, updated)
 
-    async def delete(self, db: AsyncSession, provider_id: uuid.UUID) -> None:
+    async def delete(
+        self, db: AsyncSession, provider_id: uuid.UUID, actor_id: str | None = None
+    ) -> None:
+        provider = await user_provider_repository.get(db, provider_id=provider_id)
         await user_provider_repository.delete(db, provider_id=provider_id)
         await get_cache().invalidate_provider(str(provider_id))
+        if provider is not None:
+            log_action(
+                provider.workspace_id,
+                actor_id,
+                entity.SystemLogEntity.PROVIDER,
+                provider_id,
+                "deleted",
+            )
 
-    async def disconnect(self, db: AsyncSession, provider: UserProvider) -> UserProvider:
-        update_data = {"encrypted_key": None, "updated_at": utcnow()}
-        updated = await user_provider_repository.update(db, provider, update_data)
-        await get_cache().invalidate_provider(str(updated.provider_id))
+    async def disconnect(
+        self, db: AsyncSession, provider: entity.UserProvider, actor_id: str | None = None
+    ) -> UserProviderDetails:
+        updated = await self.update(db, provider, {"encrypted_key": None}, actor_id=actor_id)
+        log_action(
+            updated.workspace_id,
+            actor_id,
+            entity.SystemLogEntity.PROVIDER,
+            updated.provider_id,
+            "disconnected",
+        )
         return updated
 
     async def invalidate_for_workspace(self, db: AsyncSession, workspace_id: uuid.UUID) -> None:
@@ -89,41 +153,16 @@ class ProviderService:
         for provider in providers:
             await get_cache().invalidate_provider(str(provider.provider_id))
 
+    async def delete_for_workspace(self, db: AsyncSession, workspace_id: uuid.UUID) -> None:
+        await self.invalidate_for_workspace(db, workspace_id)
+        await user_provider_repository.delete(db, workspace_id=workspace_id)
+
     async def catalogue(self, db: AsyncSession) -> list[ProviderCatalogueResponse]:
-        """returns [ProviderCatalogueResponse]"""
         provider_keys = [info.key for info in PROVIDERS.values()]
-        
-        total_stmt = select(
-            Model.provider_key, 
-            func.count(Model.model_id)
-        ).where(
-            Model.provider_key.in_(provider_keys),
-            Model.is_deprecated.is_(False)
-        ).group_by(Model.provider_key)
-        
-        free_stmt = select(
-            Model.provider_key, 
-            func.count(Model.model_id)
-        ).where(
-            Model.provider_key.in_(provider_keys),
-            Model.is_deprecated.is_(False),
-            Model.input_per_1m == 0,
-            Model.output_per_1m == 0
-        ).group_by(Model.provider_key)
-        
-        total_rows = {row.provider_key: row[1] for row in (await db.execute(total_stmt)).all()}
-        free_rows = {row.provider_key: row[1] for row in (await db.execute(free_stmt)).all()}
-        
+        total_rows, free_rows = await model_service.catalogue_counts(db, provider_keys)
         return [
             ProviderCatalogueResponse(
-                provider_data=ProviderCatalogueEntry(
-                    key=info.key,
-                    label=info.label,
-                    base_url=info.base_url,
-                    home_url=info.home_url,
-                    default_model=info.default_model,
-                    models_url=info.models_url,
-                ),
+                provider_data=info,
                 models_count={
                     "total": total_rows.get(info.key, 0),
                     "free": free_rows.get(info.key, 0),

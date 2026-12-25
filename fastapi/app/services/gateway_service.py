@@ -4,44 +4,27 @@ import time
 from collections.abc import AsyncIterator
 from decimal import Decimal, InvalidOperation
 
+from app.core import entity
 from app.core.crypto import cipher
-from utils.helpers import utcnow
-from app.core.schema import Card, CostSource, Model, UsageStatus, UserProvider
 from app.providers.openai_compatible import OpenAICompatibleAdapter, ProviderError, sse_error_frame
 from app.providers.providers import get_provider
-from app.providers.usage import has_usage, normalize_usage
+from app.providers.usage import _EMPTY_USAGE, has_usage, normalize_usage
 from app.services.errors import InvalidProvider
 from app.services.pricing_service import cost_of, pricing_service
 from app.services.usage_service import usage_service
+from utils.helpers import utcnow
 
 logger = logging.getLogger(__name__)
 
-_EMPTY_USAGE = {
-    "input_tokens": 0,
-    "output_tokens": 0,
-    "cached_input_tokens": 0,
-    "reasoning_tokens": 0,
-    "cache_write_tokens": 0,
-    "audio_input_tokens": 0,
-    "audio_output_tokens": 0,
-    "image_input_tokens": 0,
-    "image_output_tokens": 0,
-    "image_count": 0,
-    "audio_seconds": 0,
-    "video_seconds": 0,
-    "request_count": 0,
-    "total_tokens": 0,
-}
 
-
-def _adapter(provider: UserProvider) -> OpenAICompatibleAdapter:
+def _adapter(provider: entity.UserProvider) -> OpenAICompatibleAdapter:
     info = get_provider(provider.provider_key)
     if info is None:
         raise InvalidProvider(f"unsupported provider {provider.provider_key}")
     return OpenAICompatibleAdapter(info.base_url)
 
 
-def _api_key(provider: UserProvider) -> str | None:
+def _api_key(provider: entity.UserProvider) -> str | None:
     if provider.encrypted_key is None:
         return None
     return cipher().decrypt(provider.encrypted_key)
@@ -52,11 +35,11 @@ def _locked_body(body: dict, model_id: str) -> dict:
     return {**body, "model": model_id}
 
 
-def _cost(price: Model | None, tokens: dict[str, int]) -> tuple[Decimal, CostSource]:
+def _cost(price: entity.Model | None, tokens: dict[str, int]) -> tuple[Decimal, entity.CostSource]:
     """money and where it came from. an unpriced model is zero, not an error."""
     if price is None:
-        return Decimal("0"), CostSource.UNPRICED
-    return cost_of(price, tokens), CostSource.CALCULATED
+        return Decimal("0"), entity.CostSource.UNPRICED
+    return cost_of(price, tokens), entity.CostSource.CALCULATED
 
 
 def _reported_cost(payload: dict) -> Decimal | None:
@@ -75,8 +58,8 @@ def _reported_cost(payload: dict) -> Decimal | None:
 
 async def complete(
     db,
-    card: Card,
-    provider: UserProvider,
+    card: entity.Card,
+    provider: entity.UserProvider,
     body: dict,
     model_id: str,
 ) -> dict:
@@ -90,26 +73,26 @@ async def complete(
         result = await adapter.chat(api_key, _locked_body(body, model_id))
     except ProviderError as exc:
         await _record(db, card, provider, model_id, _EMPTY_USAGE,
-                      status=UsageStatus.ERROR, http_status=exc.status, error_code="provider_error",
+                      status=entity.UsageStatus.ERROR, http_status=exc.status, error_code="provider_error",
                       latency_ms=_elapsed(started), created_at=started_at)
         raise
     except Exception:
         await _record(db, card, provider, model_id, _EMPTY_USAGE,
-                      status=UsageStatus.ERROR, http_status=502, error_code="provider_unreachable",
+                      status=entity.UsageStatus.ERROR, http_status=502, error_code="provider_unreachable",
                       latency_ms=_elapsed(started), created_at=started_at)
         raise
 
     await _record(db, card, provider, model_id, normalize_usage(result),
                   reported_cost=_reported_cost(result),
-                  status=UsageStatus.OK, http_status=200, finish_reason=_finish_reason(result),
+                  status=entity.UsageStatus.OK, http_status=200, finish_reason=_finish_reason(result),
                   latency_ms=_elapsed(started), created_at=started_at)
     return result
 
 
 async def stream(
     db,
-    card: Card,
-    provider: UserProvider,
+    card: entity.Card,
+    provider: entity.UserProvider,
     body: dict,
     model_id: str,
 ) -> AsyncIterator[bytes]:
@@ -126,7 +109,7 @@ async def stream(
 
     tokens = dict(_EMPTY_USAGE)
     reported_cost: Decimal | None = None
-    status = UsageStatus.OK
+    status = entity.UsageStatus.OK
     error_code = None
     finish_reason = None
     started_streaming = False
@@ -144,11 +127,11 @@ async def stream(
                 reported_cost = cost
             yield chunk
     except ProviderError:
-        status, error_code = UsageStatus.ERROR, "provider_error"
+        status, error_code = entity.UsageStatus.ERROR, "provider_error"
         raise
     except Exception as exc:  # noqa: BLE001, the client still needs a clean ending
         logger.warning("stream aborted for card %s: %s", card.card_id, exc)
-        status, error_code = UsageStatus.ABORTED, "stream_interrupted"
+        status, error_code = entity.UsageStatus.ABORTED, "stream_interrupted"
         if started_streaming:
             yield sse_error_frame("upstream stream interrupted")
         else:
@@ -163,8 +146,8 @@ async def stream(
 
 async def _record(
     db,
-    card: Card,
-    provider: UserProvider,
+    card: entity.Card,
+    provider: entity.UserProvider,
     model_id: str,
     tokens: dict[str, int],
     reported_cost: Decimal | None = None,
@@ -177,7 +160,7 @@ async def _record(
     """
     try:
         if reported_cost is not None:
-            cost, source = reported_cost, CostSource.REPORTED
+            cost, source = reported_cost, entity.CostSource.REPORTED
         else:
             price = await pricing_service.resolve_price(db, model_id, provider.provider_key)
             cost, source = _cost(price, tokens)

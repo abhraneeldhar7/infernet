@@ -1,24 +1,14 @@
 import uuid
 
-from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
+from utils.helpers import utcnow
 
+from app.core import entity
 from app.core.cache import get_cache
 from app.core.clerk import ClerkError, patch_user_metadata
 from app.core.redis import get_redis_client
-from app.core.schema import (
-    User,
-    Workspace,
-    WorkspaceMember,
-    WorkspaceMemberDetails,
-    WorkspaceMemberRole,
-    WorkspaceType,
-)
 from app.core.storage import get_storage
 from app.repositories.base import (
-    card_repository,
-    usage_log_repository,
-    user_provider_repository,
     user_repository,
     workspace_member_repository,
     workspace_repository,
@@ -26,14 +16,21 @@ from app.repositories.base import (
 from app.services.card_service import card_service
 from app.services.errors import NotFound
 from app.services.provider_service import provider_service
-from utils.helpers import utcnow
+from app.services.system_log_service import log_action
+from app.services.usage_service import usage_service
+from app.services.user_service import user_service
 
-def membership_claim(members: list[WorkspaceMember]) -> list[dict]:
+
+class WorkspaceMemberDetails(entity.WorkspaceMember):
+    user: entity.User
+
+
+def membership_claim(members: list[entity.WorkspaceMember]) -> list[dict]:
     return [{"workspaceId": str(member.workspace_id), "role": str(member.role)} for member in members]
 
 
 class WorkspaceService:
-    async def get(self, db: AsyncSession, workspace_id: uuid.UUID) -> Workspace:
+    async def get(self, db: AsyncSession, workspace_id: uuid.UUID) -> entity.Workspace:
         cache = get_cache()
         cache_key = str(workspace_id)
         cached = await cache.get_workspace(cache_key)
@@ -45,37 +42,78 @@ class WorkspaceService:
         await cache.set_workspace(cache_key, workspace)
         return workspace
 
-    async def list_for_user(self, db: AsyncSession, user_id: str) -> list[Workspace]:
+    async def list_for_user(self, db: AsyncSession, user_id: str) -> list[entity.Workspace]:
         memberships = await workspace_member_repository.list(db, user_id=user_id)
-        workspaces = [await self.get(db, membership.workspace_id) for membership in memberships]
+        workspaces = await workspace_repository.list_in(
+            db, "workspace_id", [membership.workspace_id for membership in memberships]
+        )
         return sorted(workspaces, key=lambda workspace: workspace.created_at)
 
-    async def list_members(self, db: AsyncSession, workspace_id: uuid.UUID) -> list[WorkspaceMember]:
+    async def list_members(self, db: AsyncSession, workspace_id: uuid.UUID) -> list[entity.WorkspaceMember]:
         return await workspace_member_repository.list(db, workspace_id=workspace_id)
 
     async def list_member_details(self, db: AsyncSession, workspace_id: uuid.UUID) -> list[WorkspaceMemberDetails]:
-        statement = (
-            select(WorkspaceMember, User)
-            .join(User, User.user_id == WorkspaceMember.user_id)
-            .where(WorkspaceMember.workspace_id == workspace_id)
-            .order_by(WorkspaceMember.created_at)
-        )
-        rows = (await db.execute(statement)).all()
+        members = await workspace_member_repository.list(db, workspace_id=workspace_id)
+        members = sorted(members, key=lambda m: m.created_at)
+
+        users = {
+            user.user_id: user
+            for user in await user_repository.list_in(
+                db, "user_id", {member.user_id for member in members}
+            )
+        }
+
         return [
-            WorkspaceMemberDetails(user=user, role=member.role, created_at=member.created_at)
-            for member, user in rows
+            WorkspaceMemberDetails(
+                **member.model_dump(),
+                user=users[member.user_id],
+            )
+            for member in members
         ]
 
-    async def list_by_ids(self, db: AsyncSession, workspace_ids: list[str]) -> list[Workspace]:
-        order = {uuid.UUID(workspace_id): index for index, workspace_id in enumerate(workspace_ids)}
-        statement = select(Workspace).where(Workspace.workspace_id.in_(order))
-        workspaces = list((await db.execute(statement)).scalars().all())
-        return sorted(workspaces, key=lambda workspace: order[workspace.workspace_id])
+    async def list_by_ids(self, db: AsyncSession, workspace_ids: list[str]) -> list[entity.Workspace]:
+        cache = get_cache()
+        workspaces: dict[str, entity.Workspace] = {}
+        workspace_misses: set[str] = set()
+        for workspace_id in workspace_ids:
+            cached = await cache.get_workspace(workspace_id)
+            if cached is not None:
+                workspaces[workspace_id] = cached
+            else:
+                workspace_misses.add(workspace_id)
+        if workspace_misses:
+            rows = await workspace_repository.list_in(
+                db,
+                "workspace_id",
+                [uuid.UUID(workspace_id) for workspace_id in workspace_misses],
+            )
+            for workspace in rows:
+                workspaces[str(workspace.workspace_id)] = workspace
+                await cache.set_workspace(str(workspace.workspace_id), workspace)
+        return [workspaces[workspace_id] for workspace_id in workspace_ids if workspace_id in workspaces]
 
     async def create(
-        self, db: AsyncSession, name: str = "Personal", type: WorkspaceType = WorkspaceType.PERSONAL
-    ) -> Workspace:
-        return await workspace_repository.create(db, Workspace(name=name, type=type))
+        self, db: AsyncSession, name: str = "Personal", type: entity.WorkspaceType = entity.WorkspaceType.PERSONAL
+    ) -> entity.Workspace:
+        now = utcnow()
+        workspace = await workspace_repository.create(
+            db,
+            entity.Workspace(
+                name=name,
+                type=type,
+                logo_url=None,
+                created_at=now,
+                updated_at=now,
+            ),
+        )
+        log_action(
+            workspace.workspace_id,
+            None,
+            entity.SystemLogEntity.WORKSPACE,
+            workspace.workspace_id,
+            "created",
+        )
+        return workspace
 
     async def get_last_workspace_id(self, user_id: str) -> str | None:
         return await get_redis_client().get(f"last_workspace:{user_id}")
@@ -83,22 +121,40 @@ class WorkspaceService:
     async def set_last_workspace_id(self, user_id: str, workspace_id: str) -> None:
         await get_redis_client().set(f"last_workspace:{user_id}", workspace_id)
 
-    async def update(self, db: AsyncSession, workspace: Workspace, changes: dict) -> Workspace:
+    async def update(
+        self, db: AsyncSession, workspace: entity.Workspace, changes: dict, actor_id: str | None = None
+    ) -> entity.Workspace:
         updated = await workspace_repository.update(db, workspace, {**changes, "updated_at": utcnow()})
         await get_cache().invalidate_workspace(str(updated.workspace_id))
+        log_action(
+            updated.workspace_id,
+            actor_id,
+            entity.SystemLogEntity.WORKSPACE,
+            updated.workspace_id,
+            "updated",
+        )
         return updated
 
-    async def upload_logo(self, workspace: Workspace, content: bytes, content_type: str) -> str:
+    async def upload_logo(self, workspace: entity.Workspace, content: bytes, content_type: str) -> str:
         return await get_storage().put_workspace_logo(str(workspace.workspace_id), content, content_type)
 
-    async def delete(self, db: AsyncSession, workspace_id: uuid.UUID) -> None:
+    async def delete(
+        self, db: AsyncSession, workspace_id: uuid.UUID, actor_id: str | None = None
+    ) -> None:
         await card_service.invalidate_for_workspace(db, workspace_id)
         await provider_service.invalidate_for_workspace(db, workspace_id)
         for member in await self.list_members(db, workspace_id):
-            await self.remove_member(db, workspace_id, member.user_id)
+            await self.remove_member(db, workspace_id, member.user_id, actor_id=actor_id)
         await workspace_repository.delete(db, workspace_id=workspace_id)
         await get_storage().delete_workspace_logo(str(workspace_id))
         await get_cache().invalidate_workspace(str(workspace_id))
+        log_action(
+            workspace_id,
+            actor_id,
+            entity.SystemLogEntity.WORKSPACE,
+            workspace_id,
+            "deleted",
+        )
 
     async def purge(
         self,
@@ -110,40 +166,72 @@ class WorkspaceService:
         providers: bool,
     ) -> None:
         if usage:
-            await usage_log_repository.delete(db, workspace_id=workspace_id)
+            await usage_service.delete_for_workspace(db, workspace_id)
         if cards:
-            await card_service.invalidate_for_workspace(db, workspace_id)
-            await card_repository.delete(db, workspace_id=workspace_id)
+            await card_service.delete_for_workspace(db, workspace_id)
         if providers:
-            await provider_service.invalidate_for_workspace(db, workspace_id)
-            await user_provider_repository.delete(db, workspace_id=workspace_id)
+            await provider_service.delete_for_workspace(db, workspace_id)
 
     async def add_member(
         self,
         db: AsyncSession,
         workspace_id: uuid.UUID,
         user_id: str,
-        role: WorkspaceMemberRole = WorkspaceMemberRole.MEMBER,
-    ) -> WorkspaceMember:
+        role: entity.WorkspaceMemberRole = entity.WorkspaceMemberRole.MEMBER,
+        actor_id: str | None = None,
+    ) -> entity.WorkspaceMember:
         member = await workspace_member_repository.get(db, workspace_id=workspace_id, user_id=user_id)
         if member is not None:
             member = await workspace_member_repository.update(
                 db, member, {"role": role, "updated_at": utcnow()}
             )
         else:
+            now = utcnow()
             member = await workspace_member_repository.create(
-                db, WorkspaceMember(workspace_id=workspace_id, user_id=user_id, role=role)
+                db,
+                entity.WorkspaceMember(
+                    workspace_id=workspace_id,
+                    user_id=user_id,
+                    role=role,
+                    created_at=now,
+                    updated_at=now,
+                ),
             )
         await self.sync_claim(db, user_id)
+        log_action(
+            workspace_id,
+            actor_id,
+            entity.SystemLogEntity.WORKSPACE,
+            workspace_id,
+            "member_granted",
+        )
         return member
 
-    async def remove_member(self, db: AsyncSession, workspace_id: uuid.UUID, user_id: str) -> None:
+    async def remove_member(
+        self,
+        db: AsyncSession,
+        workspace_id: uuid.UUID,
+        user_id: str,
+        actor_id: str | None = None,
+    ) -> None:
         await workspace_member_repository.delete(db, workspace_id=workspace_id, user_id=user_id)
         await self.sync_claim(db, user_id)
+        log_action(
+            workspace_id,
+            actor_id,
+            entity.SystemLogEntity.WORKSPACE,
+            workspace_id,
+            "member_revoked",
+        )
 
     async def set_member_role(
-        self, db: AsyncSession, workspace_id: uuid.UUID, user_id: str, role: WorkspaceMemberRole
-    ) -> WorkspaceMember:
+        self,
+        db: AsyncSession,
+        workspace_id: uuid.UUID,
+        user_id: str,
+        role: entity.WorkspaceMemberRole,
+        actor_id: str | None = None,
+    ) -> entity.WorkspaceMember:
         member = await workspace_member_repository.get(db, workspace_id=workspace_id, user_id=user_id)
         if member is None:
             raise NotFound("member not found")
@@ -151,10 +239,17 @@ class WorkspaceService:
             db, member, {"role": role, "updated_at": utcnow()}
         )
         await self.sync_claim(db, user_id)
+        log_action(
+            workspace_id,
+            actor_id,
+            entity.SystemLogEntity.WORKSPACE,
+            workspace_id,
+            "member_updated",
+        )
         return updated
 
     async def sync_claim(self, db: AsyncSession, user_id: str) -> None:
-        user = await user_repository.get(db, user_id=user_id)
+        user = await user_service.get(db, user_id)
         if user is None:
             return
         members = await workspace_member_repository.list(db, user_id=user_id)
