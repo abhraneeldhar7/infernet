@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { UserAvatar } from "@/components/ui/user-avatar";
 import { WorkspaceLogo } from "@/components/ui/workspace-logo";
-import type { InboxItem, User } from "@/lib/schema";
+import type { InboxItem, User } from "@/lib/entity";
 import { timeAgo } from "@/lib/utils";
 
 type RecentInboxProps = {
