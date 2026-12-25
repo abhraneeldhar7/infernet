@@ -17,15 +17,15 @@ import {
   DialogFooter,
   DialogHeader,
 } from "@/components/ui/dialog";
-import type { Workspace, User, UserProvider } from "@/lib/schema";
-import type { ProviderInfo } from "@/lib/services/provider";
+import type { Workspace, User } from "@/lib/entity";
+import type { ProviderInfo, UserProviderDetails } from "@/lib/services/provider";
 
 type CreateCardScreenProps = {
   activeWorkspace: Workspace;
   user: User;
   catalogue: ProviderInfo[];
-  connectedUserProviders: UserProvider[];
-  setConnectedUserProviders: Dispatch<SetStateAction<UserProvider[]>>;
+  connectedUserProviders: UserProviderDetails[];
+  setConnectedUserProviders: Dispatch<SetStateAction<UserProviderDetails[]>>;
   onFinishOnboarding: () => Promise<void>;
 };
 

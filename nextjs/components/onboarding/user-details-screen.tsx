@@ -5,7 +5,7 @@ import Image from "next/image";
 import { useAuth } from "@clerk/nextjs";
 
 import { providerService } from "@/lib/services/provider";
-import type { ProviderInfo } from "@/lib/services/provider";
+import type { ProviderInfo, UserProviderDetails } from "@/lib/services/provider";
 import { userService } from "@/lib/services/user";
 
 import { Button } from "@/components/ui/button";
@@ -13,14 +13,14 @@ import { Field, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { getErrorMessage } from "@/lib/errors";
 import { USER_NAME_MAX, USER_NAME_MIN } from "@/lib/limits";
-import type { User, UserProvider, Workspace } from "@/lib/schema";
+import type { User, Workspace } from "@/lib/entity";
 
 type UserDetailsScreenProps = {
   user: User;
   activeWorkspace: Workspace;
   setUser: (user: User) => void;
   setCatalogue: Dispatch<SetStateAction<ProviderInfo[]>>;
-  setConnectedUserProviders: Dispatch<SetStateAction<UserProvider[]>>;
+  setConnectedUserProviders: Dispatch<SetStateAction<UserProviderDetails[]>>;
   setCurrentScreen: (screen: "user-details" | "connect-provider" | "create-card") => void;
 };
 

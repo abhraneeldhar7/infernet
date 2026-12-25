@@ -5,9 +5,9 @@ import { useState, type Dispatch, type SetStateAction } from "react";
 import { toast } from "sonner";
 
 import { providerService } from "@/lib/services/provider";
-import type { ProviderInfo } from "@/lib/services/provider";
-import type { UserProvider, Workspace } from "@/lib/schema";
-import { providerLogos, type ProviderLogoKey } from "@/lib/providers-catalog";
+import type { ProviderInfo, UserProviderDetails } from "@/lib/services/provider";
+import type { Workspace } from "@/lib/entity";
+import { providerCatalog, type ProviderCatalogKey } from "@/lib/providers-catalog";
 import { cn } from "@/lib/utils";
 import { getErrorMessage } from "@/lib/errors";
 import { Button } from "../ui/button";
@@ -25,8 +25,8 @@ import ConnectProviderDialog from "@/components/dashboard/providers/connect-prov
 type ConnectProviderScreenProps = {
   activeWorkspace: Workspace;
   catalogue: ProviderInfo[];
-  connectedUserProviders: UserProvider[];
-  setConnectedUserProviders: Dispatch<SetStateAction<UserProvider[]>>;
+  connectedUserProviders: UserProviderDetails[];
+  setConnectedUserProviders: Dispatch<SetStateAction<UserProviderDetails[]>>;
   setCurrentScreen: (screen: "connect-provider" | "create-card") => void;
 };
 
@@ -56,8 +56,8 @@ export default function ConnectProviderScreen({
     try {
       await providerService.delete(linked.provider_id);
 
-      setConnectedUserProviders((prev: UserProvider[]) =>
-        prev.filter((p: UserProvider) => p.provider_id !== linked.provider_id),
+      setConnectedUserProviders((prev: UserProviderDetails[]) =>
+        prev.filter((p: UserProviderDetails) => p.provider_id !== linked.provider_id),
       );
 
       setOpenDisconnectConfirmKey(null);
@@ -77,7 +77,7 @@ export default function ConnectProviderScreen({
 
       <div className="flex flex-col gap-1 w-full">
         {catalogue.map(({ provider_data, models_count }) => {
-          const logo = providerLogos[provider_data.key as ProviderLogoKey];
+          const logo = providerCatalog[provider_data.key as ProviderCatalogKey]?.image;
           const isLinked = isConnected(provider_data.key);
 
           return (
@@ -89,7 +89,7 @@ export default function ConnectProviderScreen({
                 <span className="text-[0.6em] text-foreground/50 font-semibold leading-none">{provider_data.label}</span>
                 <div className="flex gap-10">
                   <Image
-                    src={logo.src}
+                    src={logo.url}
                     alt={provider_data.key}
                     width={200}
                     height={200}
@@ -143,8 +143,8 @@ export default function ConnectProviderScreen({
                       open={openConnectKey === provider_data.key}
                       onOpenChange={(next) => setOpenConnectKey(next ? provider_data.key : null)}
                       onConnected={(updated) => {
-                        setConnectedUserProviders((prev: UserProvider[]) => {
-                          const existing = prev.findIndex((p: UserProvider) => p.provider_id === updated.provider_id);
+                        setConnectedUserProviders((prev: UserProviderDetails[]) => {
+                          const existing = prev.findIndex((p: UserProviderDetails) => p.provider_id === updated.provider_id);
                           if (existing >= 0) {
                             const next = [...prev];
                             next[existing] = updated;

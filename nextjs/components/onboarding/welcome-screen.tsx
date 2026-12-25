@@ -5,8 +5,8 @@ import { useRouter } from "next/navigation";
 
 import { useAuth } from "@clerk/nextjs";
 import { userService } from "@/lib/services/user";
-import type { ProviderInfo } from "@/lib/services/provider";
-import type { User, UserProvider, Workspace } from "@/lib/schema";
+import type { ProviderInfo, UserProviderDetails } from "@/lib/services/provider";
+import type { User, Workspace } from "@/lib/entity";
 import { UserDetailsScreen } from "@/components/onboarding/user-details-screen";
 import ConnectProviderScreen from "@/components/onboarding/connect-provider-screen";
 import CreateCardScreen from "@/components/onboarding/create-card-screen";
@@ -28,7 +28,7 @@ export default function WelcomeScreen({
 
   const [user, setUser] = useState<User>(initialUser);
   const [catalogue, setCatalogue] = useState<ProviderInfo[]>([]);
-  const [connectedUserProviders, setConnectedUserProviders] = useState<UserProvider[]>([]);
+  const [connectedUserProviders, setConnectedUserProviders] = useState<UserProviderDetails[]>([]);
   const [activeWorkspace] = useState<Workspace | null>(initialActiveWorkspace);
   const [currentScreen, setCurrentScreen] = useState<OnboardingScreen>("user-details");
 
