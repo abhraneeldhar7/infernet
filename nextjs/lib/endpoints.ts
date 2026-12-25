@@ -1,6 +1,7 @@
 export const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL!;
 
-type Params = Record<string, string | number | boolean | null | undefined>;
+type ParamValue = string | number | boolean | null | undefined | Array<string | number>;
+type Params = Record<string, ParamValue>;
 
 function build(path: string, params: Params = {}): string {
   const filled = path.replace(/:([a-zA-Z_]+)/g, (_, key: string) => {
@@ -16,7 +17,13 @@ function build(path: string, params: Params = {}): string {
     if (value === undefined || value === null || path.includes(`:${key}`)) {
       continue;
     }
-    query.set(key, String(value));
+    if (Array.isArray(value)) {
+      for (const entry of value) {
+        query.append(key, String(entry));
+      }
+    } else {
+      query.set(key, String(value));
+    }
   }
 
   const suffix = query.toString();
@@ -25,16 +32,14 @@ function build(path: string, params: Params = {}): string {
 
 export const ENDPOINTS = {
   ping: () => build("/ping"),
+  bootstrap: () => build("/api/users/bootstrap"),
   user: {
     me: () => build("/api/users/me"),
-    get: (userId: string) => build("/api/users/:userId", { userId }),
     update: () => build("/api/users/me"),
-    completeOnboarding: () => build("/api/users/me/onboarding"),
+    completeOnboarding: () => build("/api/users/onboarding"),
   },
   workspace: {
-    list: () => build("/api/workspaces/list-available"),
-    active: (newUser?: boolean) => build("/api/workspaces/active", { new_user: newUser }),
-    get: (workspaceId: string) => build("/api/workspaces/:workspaceId", { workspaceId }),
+    active: () => build("/api/workspaces/active"),
     update: (workspaceId: string) => build("/api/workspaces/:workspaceId", { workspaceId }),
     members: (workspaceId: string) => build("/api/workspaces/:workspaceId/members", { workspaceId }),
     member: (workspaceId: string, userId: string) =>
@@ -44,31 +49,25 @@ export const ENDPOINTS = {
     remove: (workspaceId: string) => build("/api/workspaces/:workspaceId", { workspaceId }),
   },
   model: {
+    list: (params: Params) => build("/api/providers/models", params),
     get: (providerKey: string, modelId: string) =>
-      build("/api/models", { provider_key: providerKey, model_id: modelId }),
+      build("/api/providers/models", { provider_key: providerKey, model_id: modelId }),
   },
   provider: {
-    list: (workspaceId?: string) => build("/api/providers/", { workspace_id: workspaceId }),
+    list: (workspaceId: string) => build("/api/providers", { workspace_id: workspaceId }),
+    catalogue: () => build("/api/providers/catalogue"),
     connect: (workspaceId: string) => build("/api/providers/connect", { workspace_id: workspaceId }),
     get: (providerId: string) => build("/api/providers/:providerId", { providerId }),
-    update: (providerId: string) => build("/api/providers/:providerId", { providerId }),
     delete: (providerId: string) => build("/api/providers/:providerId", { providerId }),
-    disconnect: (providerId: string) => build("/api/providers/:providerId/disconnect", { providerId }),
-    models: (providerId: string) => build("/api/providers/:providerId/models", { providerId }),
   },
   card: {
     list: (workspaceId: string, providerId?: string) =>
       build("/api/cards", { workspace_id: workspaceId, provider_id: providerId }),
     create: (workspaceId: string) => build("/api/cards", { workspace_id: workspaceId }),
     get: (cardId: string) => build("/api/cards/:cardId", { cardId }),
-    update: (cardId: string) => build("/api/cards/:cardId", { cardId }),
-    remove: (cardId: string) => build("/api/cards/:cardId", { cardId }),
   },
   usage: {
     logs: (filters: Params) => build("/api/usage/logs", filters),
-  },
-  dashboard: {
-    recent: (workspaceId: string) => build("/api/dashboard/recent", { workspace_id: workspaceId }),
   },
   inbox: {
     list: (params: Params) => build("/api/inbox", params),

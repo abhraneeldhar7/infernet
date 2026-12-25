@@ -68,6 +68,10 @@ async function send<T>(
 }
 
 async function getToken(): Promise<string | null> {
+  if (typeof window === "undefined") {
+    const { getServerToken } = await import("@/lib/api/server-token");
+    return getServerToken();
+  }
   const clerk = (window as ClerkWindow).Clerk;
   if (!clerk) return null;
   if (!clerk.loaded) await clerk.load?.();
