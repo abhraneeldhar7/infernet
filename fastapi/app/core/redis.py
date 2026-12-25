@@ -108,6 +108,12 @@ class RedisClient:
     async def zcount(self, key: str, min_: float, max_: float) -> int:
         return await self._client.zcount(self._key(key), min_, max_)
 
+    async def clear_prefix(self) -> int:
+        keys = [key async for key in self._client.scan_iter(match=f"{self._prefix}*")]
+        if not keys:
+            return 0
+        return await self._client.delete(*keys)
+
     async def ping(self) -> bool:
         return await self._client.ping()
 

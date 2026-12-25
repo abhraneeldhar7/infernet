@@ -5,7 +5,7 @@ from clerk_backend_api import AuthenticateRequestOptions, Clerk
 from fastapi import Request
 
 from app.core.config import get_settings
-from app.core.schema import WorkspaceMemberRole
+from app.core.entity import WorkspaceMemberRole
 
 clerk_client = Clerk(bearer_auth=get_settings().CLERK_SECRET_KEY)
 

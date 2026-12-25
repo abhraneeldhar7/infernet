@@ -37,17 +37,17 @@ def verify_webhook(payload: bytes, headers: dict[str, str]) -> dict:
 
 
 def _deep_merge(base: dict, overlay: dict) -> dict:
-    # base: {"membership": [{"workspaceId": "1", "role": "owner"}]}
-    # overlay: {"isOnboardingComplete": True}
-    # -> {"membership": [{"workspaceId": "1", "role": "owner"}], "isOnboardingComplete": True}
+    # existing: {"membership": [{"workspaceId": "1", "role": "owner"}]}
+    # input: {"isOnboardingComplete": True}
+    # output: {"membership": [{"workspaceId": "1", "role": "owner"}], "isOnboardingComplete": True}
     #
-    # base: {"a": {"x": 1}}
-    # overlay: {"a": {"y": 2}}
-    # -> {"a": {"x": 1, "y": 2}}
+    # existing: {"a": {"x": 1}}
+    # input: {"a": {"y": 2}}
+    # output: {"a": {"x": 1, "y": 2}}
     #
-    # base: {"a": 1}
-    # overlay: {"a": 2}
-    # -> {"a": 2}
+    # existing: {"a": 1}
+    # input: {"a": 2}
+    # output: {"a": 2}
     """recursively merge overlay into base, returning a new dict"""
     result = dict(base)
     for key, value in overlay.items():

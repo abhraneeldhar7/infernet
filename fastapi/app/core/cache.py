@@ -1,13 +1,8 @@
-from __future__ import annotations
-
 import json
 from collections.abc import Iterable
-from typing import TYPE_CHECKING
 
+from app.core.entity import Card, Model, User, UserProvider, Workspace
 from app.core.redis import get_redis_client
-
-if TYPE_CHECKING:
-    from app.core.schema import User, Model, Workspace, Card, UserProvider
 
 
 # Cache TTL - 10 minutes
@@ -44,7 +39,7 @@ class Cache:
         return f"card:key:{key_hash}"
 
     # Generic serialization
-    def _serialize(self, obj: User | Model | Workspace | Card | UserProvider | list) -> str:
+    def _serialize( self, obj: User | Model | Workspace | Card | UserProvider | list) -> str:
         if hasattr(obj, "model_dump"):
             return json.dumps(obj.model_dump(mode="json"))
         if isinstance(obj, list):
@@ -57,8 +52,6 @@ class Cache:
 
     # User cache
     async def get_user(self, user_id: str) -> User | None:
-        from app.core.schema import User
-
         data = await self._redis.get(self._user_key(user_id))
         if data is None:
             return None
@@ -72,8 +65,6 @@ class Cache:
 
     # Model cache (provider_key:model_id as single entity, TTL only)
     async def get_model(self, provider_key: str, model_id: str) -> Model | None:
-        from app.core.schema import Model
-
         data = await self._redis.get(self._model_key(provider_key, model_id))
         if data is None:
             return None
@@ -89,8 +80,6 @@ class Cache:
 
     # UserProvider cache (by id)
     async def get_provider_by_id(self, provider_id: str) -> UserProvider | None:
-        from app.core.schema import UserProvider
-
         data = await self._redis.get(self._provider_id_key(provider_id))
         if data is None:
             return None
@@ -106,8 +95,6 @@ class Cache:
 
     # Workspace cache
     async def get_workspace(self, workspace_id: str) -> Workspace | None:
-        from app.core.schema import Workspace
-
         data = await self._redis.get(self._workspace_key(workspace_id))
         if data is None:
             return None
@@ -121,16 +108,12 @@ class Cache:
 
     # Card cache (same card stored under id key and key_hash key)
     async def get_card_by_id(self, card_id: str) -> Card | None:
-        from app.core.schema import Card
-
         data = await self._redis.get(self._card_id_key(card_id))
         if data is None:
             return None
         return self._deserialize(data, Card)
 
     async def get_card_by_key_hash(self, key_hash: str) -> Card | None:
-        from app.core.schema import Card
-
         data = await self._redis.get(self._card_key_hash_key(key_hash))
         if data is None:
             return None
@@ -153,6 +136,3 @@ def get_cache() -> Cache:
     if _cache is None:
         _cache = Cache()
     return _cache
-
-
-__all__ = ["Cache", "get_cache"]
