@@ -1,6 +1,12 @@
 import { apiRequest } from "@/lib/api/client";
 import { ENDPOINTS } from "@/lib/endpoints";
-import type { Model, UserProvider } from "@/lib/schema";
+import type { Model, UserProvider } from "@/lib/entity";
+import type { UserSummary } from "@/lib/services/user";
+
+export type UserProviderDetails = UserProvider & {
+  encrypted_key: null;
+  owner: UserSummary;
+};
 
 export type ProviderCatalogueEntry = {
   key: string;
@@ -8,7 +14,10 @@ export type ProviderCatalogueEntry = {
   base_url: string;
   home_url: string;
   default_model: string | null;
-  models_url: string | null;
+  models_url: string;
+  api_key_env: string | null;
+  auth: string;
+  models_params: [string, string][];
 };
 
 export type ProviderInfo = {
@@ -19,11 +28,6 @@ export type ProviderInfo = {
   };
 };
 
-export type UpdateProviderInput = {
-  name?: string;
-  api_key?: string;
-};
-
 export type ConnectProviderInput = {
   provider_key: string;
   api_key: string;
@@ -32,19 +36,19 @@ export type ConnectProviderInput = {
 
 export const providerService = {
   catalogue: async (): Promise<ProviderInfo[]> => {
-    const res = await apiRequest<ProviderInfo[]>(ENDPOINTS.provider.list());
+    const res = await apiRequest<ProviderInfo[]>(ENDPOINTS.provider.catalogue());
     if (!res.ok) throw new Error(res.error);
     return res.data;
   },
 
-  list: async (workspaceId: string): Promise<UserProvider[]> => {
-    const res = await apiRequest<UserProvider[]>(ENDPOINTS.provider.list(workspaceId));
+  list: async (workspaceId: string): Promise<UserProviderDetails[]> => {
+    const res = await apiRequest<UserProviderDetails[]>(ENDPOINTS.provider.list(workspaceId));
     if (!res.ok) throw new Error(res.error);
     return res.data;
   },
 
-  connect: async (workspaceId: string, input: ConnectProviderInput): Promise<UserProvider> => {
-    const res = await apiRequest<UserProvider>(
+  connect: async (workspaceId: string, input: ConnectProviderInput): Promise<UserProviderDetails> => {
+    const res = await apiRequest<UserProviderDetails>(
       ENDPOINTS.provider.connect(workspaceId),
       "POST",
       input,
@@ -53,18 +57,8 @@ export const providerService = {
     return res.data;
   },
 
-  get: async (providerId: string): Promise<UserProvider> => {
-    const res = await apiRequest<UserProvider>(ENDPOINTS.provider.get(providerId));
-    if (!res.ok) throw new Error(res.error);
-    return res.data;
-  },
-
-  update: async (providerId: string, input: UpdateProviderInput): Promise<UserProvider> => {
-    const res = await apiRequest<UserProvider>(
-      ENDPOINTS.provider.update(providerId),
-      "PATCH",
-      input,
-    );
+  get: async (providerId: string): Promise<UserProviderDetails> => {
+    const res = await apiRequest<UserProviderDetails>(ENDPOINTS.provider.get(providerId));
     if (!res.ok) throw new Error(res.error);
     return res.data;
   },
@@ -75,14 +69,14 @@ export const providerService = {
     return res.data;
   },
 
-  disconnect: async (providerId: string): Promise<void> => {
-    const res = await apiRequest<void>(ENDPOINTS.provider.disconnect(providerId), "PATCH");
+  models: async (providerId: string): Promise<Model[]> => {
+    const res = await apiRequest<Model[]>(ENDPOINTS.model.list({ provider_id: providerId }));
     if (!res.ok) throw new Error(res.error);
     return res.data;
   },
 
-  models: async (providerId: string): Promise<Model[]> => {
-    const res = await apiRequest<Model[]>(ENDPOINTS.provider.models(providerId));
+  model: async (providerKey: string, modelId: string): Promise<Model> => {
+    const res = await apiRequest<Model>(ENDPOINTS.model.get(providerKey, modelId));
     if (!res.ok) throw new Error(res.error);
     return res.data;
   },

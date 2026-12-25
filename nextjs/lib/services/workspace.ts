@@ -1,11 +1,10 @@
 import { apiRequest } from "@/lib/api/client";
 import { ENDPOINTS } from "@/lib/endpoints";
-import type {
-  Workspace,
-  WorkspaceMember,
-  WorkspaceMemberDetails,
-  WorkspaceMemberRole,
-} from "@/lib/schema";
+import type { User, Workspace, WorkspaceMember, WorkspaceMemberRole } from "@/lib/entity";
+
+export type WorkspaceMemberDetails = WorkspaceMember & {
+  user: User;
+};
 
 export type UpdateWorkspaceInput = {
   name?: string;
@@ -18,40 +17,14 @@ export type WorkspacePurgeInput = {
   providers: boolean;
 };
 
-export type WorkspaceActiveResponse = {
-  active: Workspace | null;
-  workspaces: Workspace[];
-};
-
 export const workspaceService = {
-  list: async (): Promise<Workspace[]> => {
-    const res = await apiRequest<Workspace[]>(ENDPOINTS.workspace.list());
-    if (!res.ok) throw new Error(res.error);
-    return res.data;
-  },
-
-  active: async (newUser = false): Promise<WorkspaceActiveResponse> => {
-    const res = await apiRequest<WorkspaceActiveResponse>(
-      ENDPOINTS.workspace.active(newUser),
-    );
-    if (!res.ok) throw new Error(res.error);
-    return res.data;
-  },
-
-  setActive: async (workspaceId: string): Promise<WorkspaceActiveResponse> => {
-    const res = await apiRequest<WorkspaceActiveResponse>(
+  setActive: async (workspaceId: string): Promise<void> => {
+    const res = await apiRequest<void>(
       ENDPOINTS.workspace.active(),
       "PUT",
       { workspace_id: workspaceId },
     );
     if (!res.ok) throw new Error(res.error);
-    return res.data;
-  },
-
-  get: async (workspaceId: string): Promise<Workspace> => {
-    const res = await apiRequest<Workspace>(ENDPOINTS.workspace.get(workspaceId));
-    if (!res.ok) throw new Error(res.error);
-    return res.data;
   },
 
   update: async (workspaceId: string, input: UpdateWorkspaceInput): Promise<Workspace> => {

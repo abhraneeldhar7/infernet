@@ -1,15 +1,12 @@
 import { apiRequest } from "@/lib/api/client";
 import { ENDPOINTS } from "@/lib/endpoints";
-import type { User, WorkspaceMemberRole } from "@/lib/schema";
+import type { ClerkMembership, User } from "@/lib/entity";
 
-export type Membership = {
-  workspace_id: string;
-  role: WorkspaceMemberRole;
-};
+export type UserSummary = Pick<User, "user_id" | "name" | "avatar_url">;
 
 export type MeResponse = {
   user: User;
-  membership: Membership[];
+  membership: ClerkMembership[];
 };
 
 export type UpdateUserInput = {
@@ -20,12 +17,6 @@ export type UpdateUserInput = {
 export const userService = {
   me: async (): Promise<MeResponse> => {
     const res = await apiRequest<MeResponse>(ENDPOINTS.user.me());
-    if (!res.ok) throw new Error(res.error);
-    return res.data;
-  },
-
-  getById: async (userId: string): Promise<User> => {
-    const res = await apiRequest<User>(ENDPOINTS.user.get(userId));
     if (!res.ok) throw new Error(res.error);
     return res.data;
   },

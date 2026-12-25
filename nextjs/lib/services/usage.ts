@@ -1,30 +1,54 @@
-﻿import { apiRequest } from "@/lib/api/client";
+import { apiRequest } from "@/lib/api/client";
 import { ENDPOINTS } from "@/lib/endpoints";
-import type { UsageLog } from "@/lib/schema";
+import type { UsageLog } from "@/lib/entity";
+import type { UserSummary } from "@/lib/services/user";
+
+export const USAGE_PAGE_SIZE = 20;
+
+export type UsageLogDetails = UsageLog & {
+  card_name: string;
+  provider_name: string;
+  provider_key: string;
+  provider_owner: UserSummary | null;
+  model_name: string | null;
+};
+
+export type UsageLogPage = {
+  items: UsageLogDetails[];
+  total: number;
+  limit: number;
+  offset: number;
+};
 
 export type UsageFilters = {
   workspaceId: string;
-  cardId?: string;
-  providerId?: string;
-  modelId?: string;
+  cardIds?: string[];
+  providerIds?: string[];
+  modelIds?: string[];
+  statuses?: string[];
   from?: string;
   to?: string;
+  limit?: number;
+  offset?: number;
 };
 
-function params(filters: UsageFilters): Record<string, string> {
+function params(filters: UsageFilters): Record<string, string | number | string[] | undefined> {
   return {
     workspace_id: filters.workspaceId,
-    ...(filters.cardId ? { card_id: filters.cardId } : {}),
-    ...(filters.providerId ? { provider_id: filters.providerId } : {}),
-    ...(filters.modelId ? { model_id: filters.modelId } : {}),
-    ...(filters.from ? { from: filters.from } : {}),
-    ...(filters.to ? { to: filters.to } : {}),
+    card_id: filters.cardIds?.length ? filters.cardIds : undefined,
+    provider_id: filters.providerIds?.length ? filters.providerIds : undefined,
+    model_id: filters.modelIds?.length ? filters.modelIds : undefined,
+    status: filters.statuses?.length ? filters.statuses : undefined,
+    from: filters.from,
+    to: filters.to,
+    limit: filters.limit,
+    offset: filters.offset,
   };
 }
 
 export const usageService = {
-  logs: async (filters: UsageFilters): Promise<UsageLog[]> => {
-    const res = await apiRequest<UsageLog[]>(ENDPOINTS.usage.logs(params(filters)));
+  logs: async (filters: UsageFilters): Promise<UsageLogPage> => {
+    const res = await apiRequest<UsageLogPage>(ENDPOINTS.usage.logs(params(filters)));
     if (!res.ok) throw new Error(res.error);
     return res.data;
   },
