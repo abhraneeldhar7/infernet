@@ -8,16 +8,16 @@ from app.endpoints.deps import Auth, Session
 from app.providers.openai_compatible import OpenAICompatibleAdapter, ProviderError
 from app.providers.providers import get_provider
 from app.services.access_control import require_access
-from app.services.errors import InvalidProvider, NotFound
+from app.services.errors import AppError, InvalidProvider, NotFound
 from app.services.model_service import model_service
 from app.services.provider_service import (
     ProviderCatalogueResponse,
-    UserProviderDetails,
+    UserProviderResponse,
     provider_service,
 )
 
 
-class ProviderCreatePayload(BaseModel):
+class ProviderConnectRequest(BaseModel):
     provider_key: str
     api_key: str
     name: str
@@ -38,18 +38,18 @@ async def list_providers(
     workspace_id: uuid.UUID,
     auth: Auth,
     db: Session,
-) -> list[UserProviderDetails]:
+) -> list[UserProviderResponse]:
     require_access(auth, str(workspace_id), "view-provider")
     return await provider_service.list_for_workspace(db, workspace_id)
 
 
 @router.post("/connect", status_code=status.HTTP_201_CREATED)
 async def connect_provider(
-    payload: ProviderCreatePayload,
+    payload: ProviderConnectRequest,
     auth: Auth,
     db: Session,
     workspace_id: uuid.UUID,
-) -> UserProviderDetails:
+) -> UserProviderResponse:
     require_access(auth, str(workspace_id), "create-provider")
     provider = get_provider(payload.provider_key)
     if provider is None:
@@ -85,7 +85,7 @@ async def connect_provider(
 # get a single provider account by id
 async def read_provider(
     provider_id: uuid.UUID, auth: Auth, db: Session
-) -> UserProviderDetails:
+) -> UserProviderResponse:
     provider = await provider_service.get(db, provider_id)
     if provider is None:
         raise NotFound("provider not found")
@@ -97,7 +97,7 @@ async def read_provider(
 # update a provider account (name, etc.)
 async def update_provider(
     provider_id: uuid.UUID, payload: UserProvider, auth: Auth, db: Session
-) -> UserProviderDetails:
+) -> UserProviderResponse:
     provider = await provider_service.get(db, provider_id)
     if provider is None:
         raise NotFound("provider not found")
@@ -135,15 +135,33 @@ async def delete_provider(provider_id: uuid.UUID, auth: Auth, db: Session) -> No
     await provider_service.delete(db, provider_id, actor_id=auth.user_id)
 
 
-@router.get("/{provider_id}/models")
-# list indexed models for a provider account
-async def list_provider_models(
-    provider_id: uuid.UUID, auth: Auth, db: Session, response: Response
-) -> list[Model]:
-    provider = await provider_service.get(db, provider_id)
-    if provider is None:
-        raise NotFound("provider not found")
-    require_access(auth, str(provider.workspace_id), "view-provider")
+@router.get("/models")
+# list models for a provider account or provider key, or read one by model_id
+async def read_models(
+    auth: Auth,
+    db: Session,
+    response: Response,
+    provider_id: uuid.UUID | None = None,
+    provider_key: str | None = None,
+    model_id: str | None = None,
+) -> Model | list[Model]:
+    if provider_id is not None:
+        provider = await provider_service.get(db, provider_id)
+        if provider is None:
+            raise NotFound("provider not found")
+        require_access(auth, str(provider.workspace_id), "view-provider")
+        provider_key = provider.provider_key
+    elif provider_key is not None:
+        if get_provider(provider_key) is None:
+            raise InvalidProvider(f"unsupported provider {provider_key}")
+    else:
+        raise AppError("provider_id or provider_key is required")
+
     response.headers["Vary"] = "Authorization"
     response.headers["Cache-Control"] = "private, max-age=86400"
-    return await model_service.list_for_provider(db, provider.provider_key)
+    if model_id is not None:
+        model = await model_service.get(db, provider_key, model_id)
+        if model is None:
+            raise NotFound("model not found")
+        return model
+    return await model_service.list_for_provider(db, provider_key)
