@@ -7,7 +7,7 @@ import { cn } from "@/lib/utils";
 type WorkspaceLogoProps = {
   workspaceId: string;
   logoUrl: string | null;
-  size?: "default" | "sm" | "lg";
+  size?: "default" | "sm" | "xs" | "lg";
   className?: string;
   onClick?: () => void;
 };
@@ -30,7 +30,7 @@ export function WorkspaceLogo({
       onClick={onClick}
       className={cn(
         "shrink-0 object-cover rounded-xs",
-        size === "sm" ? "size-6" : size === "lg" ? "size-12" : "size-8",
+        size === "xs" ? "size-4" : size === "sm" ? "size-6" : size === "lg" ? "size-12" : "size-8",
         className,
       )}
     />
