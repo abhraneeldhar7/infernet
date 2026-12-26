@@ -102,9 +102,8 @@ export default function WorkspaceSettingsView({
     if (query.length < 2) return;
     let cancelled = false;
     const timer = setTimeout(() => {
-      if (!activeWorkspace) return;
       void workspaceService
-        .searchUsers(activeWorkspace.workspace_id, query)
+        .searchUsers(query)
         .then((users) => {
           if (cancelled) return;
           setSearchResults(users);
@@ -122,7 +121,7 @@ export default function WorkspaceSettingsView({
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [addMemberOpen, searchQuery, activeWorkspace]);
+  }, [addMemberOpen, searchQuery]);
 
   if (!activeWorkspace || !user) {
     return null;

@@ -52,10 +52,8 @@ export const workspaceService = {
     return res.data;
   },
 
-  searchUsers: async (workspaceId: string, query: string): Promise<User[]> => {
-    const res = await apiRequest<User[]>(
-      ENDPOINTS.workspace.searchMembers(workspaceId, query),
-    );
+  searchUsers: async (query: string): Promise<User[]> => {
+    const res = await apiRequest<User[]>(ENDPOINTS.user.search(query));
     if (!res.ok) throw new Error(res.error);
     return res.data;
   },
@@ -66,7 +64,7 @@ export const workspaceService = {
     role: WorkspaceMemberRole,
   ): Promise<WorkspaceMemberDetails> => {
     const res = await apiRequest<WorkspaceMemberDetails>(
-      ENDPOINTS.workspace.addMember(workspaceId),
+      ENDPOINTS.workspace.members(workspaceId),
       "POST",
       { user_id: userId, role },
     );
@@ -78,11 +76,11 @@ export const workspaceService = {
     workspaceId: string,
     userId: string,
     role: WorkspaceMemberRole,
-  ): Promise<WorkspaceMember> => {
-    const res = await apiRequest<WorkspaceMember>(
-      ENDPOINTS.workspace.member(workspaceId, userId),
-      "PATCH",
-      { role },
+  ): Promise<WorkspaceMemberDetails> => {
+    const res = await apiRequest<WorkspaceMemberDetails>(
+      ENDPOINTS.workspace.members(workspaceId),
+      "POST",
+      { user_id: userId, role },
     );
     if (!res.ok) throw new Error(res.error);
     return res.data;
@@ -90,8 +88,9 @@ export const workspaceService = {
 
   removeMember: async (workspaceId: string, userId: string): Promise<void> => {
     const res = await apiRequest<void>(
-      ENDPOINTS.workspace.member(workspaceId, userId),
+      ENDPOINTS.workspace.members(workspaceId),
       "DELETE",
+      { user_id: userId },
     );
     if (!res.ok) throw new Error(res.error);
     return res.data;
