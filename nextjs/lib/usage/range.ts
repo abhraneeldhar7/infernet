@@ -1,4 +1,4 @@
-import { format, startOfMonth, subDays } from "date-fns";
+import { format, startOfMonth, subDays, subHours } from "date-fns";
 
 export type UsageMetric = "tokens" | "usd";
 
@@ -22,10 +22,9 @@ export function usageRangeDates(
   }
   const today = format(now, "yyyy-MM-dd");
   if (selection.range === "1h") {
-    const fromDate = now.getHours() < 1 ? subDays(now, 1) : now;
     return {
-      from: format(fromDate, "yyyy-MM-dd'T'HH:mm"),
-      to: format(now, "yyyy-MM-dd'T'HH:mm"),
+      from: subHours(now, 1).toISOString(),
+      to: now.toISOString(),
     };
   }
   if (selection.range === "7d") {

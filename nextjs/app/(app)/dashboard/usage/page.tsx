@@ -3,12 +3,7 @@ import { bootstrapService } from "@/lib/services/bootstrap";
 import { usageService } from "@/lib/services/usage";
 import { DEFAULT_USAGE_RANGE, usageRangeDates } from "@/lib/usage/range";
 
-export default async function UsagePage({
-  searchParams,
-}: {
-  searchParams: Promise<{ openId?: string }>;
-}) {
-  const { openId } = await searchParams;
+export default async function UsagePage() {
   const { active_workspace } = await bootstrapService.get();
   const workspaceId = active_workspace.workspace_id;
   const timeRange = usageRangeDates(DEFAULT_USAGE_RANGE);
@@ -18,10 +13,5 @@ export default async function UsagePage({
     limit: 1000,
   });
 
-  return (
-    <UsageView
-      initialLogs={result.items}
-      openId={openId ?? null}
-    />
-  );
+  return <UsageView initialLogs={result.items} initialTotal={result.total} />;
 }
