@@ -52,6 +52,28 @@ export const workspaceService = {
     return res.data;
   },
 
+  searchUsers: async (workspaceId: string, query: string): Promise<User[]> => {
+    const res = await apiRequest<User[]>(
+      ENDPOINTS.workspace.searchMembers(workspaceId, query),
+    );
+    if (!res.ok) throw new Error(res.error);
+    return res.data;
+  },
+
+  addMember: async (
+    workspaceId: string,
+    userId: string,
+    role: WorkspaceMemberRole,
+  ): Promise<WorkspaceMemberDetails> => {
+    const res = await apiRequest<WorkspaceMemberDetails>(
+      ENDPOINTS.workspace.addMember(workspaceId),
+      "POST",
+      { user_id: userId, role },
+    );
+    if (!res.ok) throw new Error(res.error);
+    return res.data;
+  },
+
   updateMemberRole: async (
     workspaceId: string,
     userId: string,

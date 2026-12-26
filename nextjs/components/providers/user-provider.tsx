@@ -3,11 +3,12 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 import { useAuth } from "@clerk/nextjs";
 import { useRouter } from "next/navigation";
-import type { User } from "@/lib/entity";
+import type { ClerkMembership, User } from "@/lib/entity";
 import { getClientBootstrap } from "@/lib/services/bootstrap-client";
 
 type UserProviderContext = {
   user: User | null;
+  membership: ClerkMembership[];
   setUser: (user: User | null) => void;
   logout: () => Promise<void>;
 };
@@ -18,12 +19,15 @@ export function UserProvider({ children }: { children: ReactNode }) {
   const { signOut } = useAuth();
   const router = useRouter();
   const [user, setUser] = useState<User | null>(null);
+  const [membership, setMembership] = useState<ClerkMembership[]>([]);
 
   useEffect(() => {
     let active = true;
     void getClientBootstrap()
       .then((bootstrap) => {
-        if (active) setUser(bootstrap.user);
+        if (!active) return;
+        setUser(bootstrap.user);
+        setMembership(bootstrap.membership);
       })
       .catch((err) => {
         console.error(err);
@@ -39,7 +43,7 @@ export function UserProvider({ children }: { children: ReactNode }) {
   };
 
   return (
-    <UserContext.Provider value={{ user, setUser, logout }}>
+    <UserContext.Provider value={{ user, membership, setUser, logout }}>
       {children}
     </UserContext.Provider>
   );

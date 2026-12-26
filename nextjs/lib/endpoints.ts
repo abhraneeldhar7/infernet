@@ -42,6 +42,9 @@ export const ENDPOINTS = {
     active: () => build("/api/workspaces/active"),
     update: (workspaceId: string) => build("/api/workspaces/:workspaceId", { workspaceId }),
     members: (workspaceId: string) => build("/api/workspaces/:workspaceId/members", { workspaceId }),
+    searchMembers: (workspaceId: string, query: string) =>
+      build("/api/workspaces/:workspaceId/members/search", { workspaceId, q: query }),
+    addMember: (workspaceId: string) => build("/api/workspaces/:workspaceId/members", { workspaceId }),
     member: (workspaceId: string, userId: string) =>
       build("/api/workspaces/:workspaceId/members/:userId", { workspaceId, userId }),
     leave: (workspaceId: string) => build("/api/workspaces/:workspaceId/leave", { workspaceId }),

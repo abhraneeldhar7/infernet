@@ -2,10 +2,11 @@ import { cache } from "react";
 
 import { apiRequest } from "@/lib/api/client";
 import { ENDPOINTS } from "@/lib/endpoints";
-import type { User, Workspace } from "@/lib/entity";
+import type { ClerkMembership, User, Workspace } from "@/lib/entity";
 
 export type Bootstrap = {
   user: User;
+  membership: ClerkMembership[];
   available_workspaces: Workspace[];
   active_workspace: Workspace;
 };
