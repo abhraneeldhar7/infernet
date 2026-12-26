@@ -1,11 +1,11 @@
 import io
 import uuid
 
-from fastapi import APIRouter, Body, File, Form, HTTPException, Query, UploadFile, status
+from fastapi import APIRouter, Body, File, Form, HTTPException, UploadFile, status
 from PIL import Image
 from pydantic import BaseModel
 
-from app.core.entity import User, Workspace, WorkspaceMember, WorkspaceMemberRole, WorkspaceType
+from app.core.entity import Workspace, WorkspaceMemberRole, WorkspaceType
 from app.endpoints.deps import Auth, Session
 from app.services.access_control import require_access
 from app.services.user_service import user_service
@@ -33,25 +33,16 @@ async def read_workspace_members(
     return await workspace_service.list_member_details(db, workspace_id)
 
 
-@router.get("/{workspace_id}/members/search")
-# search users by name or email to add to a workspace
-async def search_workspace_members(
-    workspace_id: uuid.UUID, auth: Auth, db: Session, q: str = Query(min_length=2)
-) -> list[User]:
-    require_access(auth, str(workspace_id), "manage-members")
-    return await user_service.search(db, q)
-
-
-class AddWorkspaceMemberRequest(BaseModel):
+class WorkspaceMemberRequest(BaseModel):
     user_id: str
     role: WorkspaceMemberRole = WorkspaceMemberRole.MEMBER
 
 
 @router.post("/{workspace_id}/members")
-# add a user to a workspace with a role
-async def add_workspace_member(
+# add a member or update their role
+async def set_workspace_member(
     workspace_id: uuid.UUID,
-    payload: AddWorkspaceMemberRequest,
+    payload: WorkspaceMemberRequest,
     auth: Auth,
     db: Session,
 ) -> WorkspaceMemberResponse:
@@ -65,28 +56,20 @@ async def add_workspace_member(
     return WorkspaceMemberResponse(**member.model_dump(), user=user)
 
 
-@router.patch("/{workspace_id}/members/{user_id}")
-# change a workspace member's role
-async def update_workspace_member(
-    workspace_id: uuid.UUID,
-    user_id: str,
-    auth: Auth,
-    db: Session,
-    role: WorkspaceMemberRole = Body(...),
-) -> WorkspaceMember:
-    require_access(auth, str(workspace_id), "manage-members")
-    return await workspace_service.set_member_role(
-        db, workspace_id, user_id, role, actor_id=auth.user_id
-    )
+class RemoveWorkspaceMemberRequest(BaseModel):
+    user_id: str
 
 
-@router.delete("/{workspace_id}/members/{user_id}", status_code=status.HTTP_204_NO_CONTENT)
+@router.delete("/{workspace_id}/members", status_code=status.HTTP_204_NO_CONTENT)
 # remove a member from a workspace
 async def remove_workspace_member(
-    workspace_id: uuid.UUID, user_id: str, auth: Auth, db: Session
+    workspace_id: uuid.UUID,
+    payload: RemoveWorkspaceMemberRequest,
+    auth: Auth,
+    db: Session,
 ) -> None:
     require_access(auth, str(workspace_id), "manage-members")
-    await workspace_service.remove_member(db, workspace_id, user_id, actor_id=auth.user_id)
+    await workspace_service.remove_member(db, workspace_id, payload.user_id, actor_id=auth.user_id)
 
 
 @router.post("/{workspace_id}/leave", status_code=status.HTTP_204_NO_CONTENT)

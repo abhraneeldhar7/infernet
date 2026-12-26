@@ -1,6 +1,6 @@
 import io
 
-from fastapi import APIRouter, File, Form, HTTPException, UploadFile, status
+from fastapi import APIRouter, File, Form, HTTPException, Query, UploadFile, status
 from PIL import Image
 from pydantic import BaseModel
 
@@ -42,6 +42,12 @@ async def current_user(auth: Auth, db: Session) -> User:
 async def read_me(auth: Auth, db: Session) -> UserMeResponse:
     user = await current_user(auth, db)
     return UserMeResponse(user=user, membership=auth.membership)
+
+
+@router.get("/search")
+# search users by name or email
+async def search_users(auth: Auth, db: Session, q: str = Query(min_length=2)) -> list[User]:
+    return await user_service.search(db, q)
 
 
 @router.patch("/me")
