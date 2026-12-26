@@ -3,16 +3,16 @@ import { LogOutIcon, SettingsIcon } from "lucide-react";
 import { UserAvatar } from "./user-avatar";
 import { Button } from "./button";
 import { Popover, PopoverContent, PopoverTrigger } from "./popover";
-import { Skeleton } from "./skeleton";
 import { ThemeSwitcher } from "./theme-switcher";
 import Link from "next/link";
 import { useUserProvider } from "@/components/providers/user-provider";
+import { Skeleton } from "./skeleton";
 
 export default function UserPopover() {
     const { user, logout } = useUserProvider();
 
     if (!user) {
-        return <Skeleton className="aspect-square rounded-[50%] size-8" />;
+        return <Skeleton className="size-8 rounded-full shrink-0" />;
     }
 
     return (<>

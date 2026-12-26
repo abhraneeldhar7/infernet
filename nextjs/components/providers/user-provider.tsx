@@ -1,9 +1,10 @@
 "use client";
 
-import { createContext, useContext, useState, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 import { useAuth } from "@clerk/nextjs";
 import { useRouter } from "next/navigation";
 import type { User } from "@/lib/entity";
+import { getClientBootstrap } from "@/lib/services/bootstrap-client";
 
 type UserProviderContext = {
   user: User | null;
@@ -13,16 +14,24 @@ type UserProviderContext = {
 
 const UserContext = createContext<UserProviderContext | null>(null);
 
-export function UserProvider({
-  initialUser,
-  children,
-}: {
-  initialUser: User | null;
-  children: ReactNode;
-}) {
+export function UserProvider({ children }: { children: ReactNode }) {
   const { signOut } = useAuth();
   const router = useRouter();
-  const [user, setUser] = useState<User | null>(initialUser);
+  const [user, setUser] = useState<User | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    void getClientBootstrap()
+      .then((bootstrap) => {
+        if (active) setUser(bootstrap.user);
+      })
+      .catch((err) => {
+        console.error(err);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const logout = async () => {
     await signOut();
