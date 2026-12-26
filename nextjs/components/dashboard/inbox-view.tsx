@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { XIcon } from "lucide-react";
+import { MailIcon, TriangleExclamationPointIcon, XIcon } from "lucide-react";
 
 import MarkdownRender from "@/components/markdown-render/markdown-render";
 import { Button } from "@/components/ui/button";
@@ -13,7 +13,6 @@ type InboxViewProps = {
   workspaceId?: string;
   openId?: string;
   initialItems: InboxItem[];
-  initialWorkspaceItems: InboxItem[];
 };
 
 const PAGE_SIZE = 20;
@@ -22,49 +21,71 @@ export default function InboxView({
   workspaceId,
   openId,
   initialItems,
-  initialWorkspaceItems,
 }: InboxViewProps) {
-  const [scope, setScope] = useState<"user" | "workspace">("user");
+  const initialSelected = openId
+    ? (initialItems.find((item) => item.inbox_id === openId) ?? null)
+    : null;
+  const [scope, setScope] = useState<"user" | "workspace">(
+    initialSelected?.scope ?? "user",
+  );
   const [page, setPage] = useState(1);
   const [items, setItems] = useState<InboxItem[]>(initialItems);
-  const [selectedInbox, setSelectedInbox] = useState<InboxItem | null>(null);
+  const [selectedInbox, setSelectedInbox] = useState<InboxItem | null>(
+    initialSelected,
+  );
 
-  const currentScopeItems =
-    scope === "user" ? initialItems : initialWorkspaceItems;
-  const hasMore = items.length === page * PAGE_SIZE;
+  const scopedItems = items.filter((item) => item.scope === scope);
+  const hasMore = scopedItems.length === page * PAGE_SIZE;
 
   useEffect(() => {
-    if (!openId || selectedInbox) return;
-    const found = currentScopeItems.find((item) => item.inbox_id === openId);
-    if (found) {
-      setSelectedInbox(found);
-      return;
-    }
+    if (!openId) return;
+    if (initialItems.some((item) => item.inbox_id === openId)) return;
     void inboxService
-      .list({ workspaceId, limit: page * PAGE_SIZE, offset: 0 })
+      .list({ workspaceId })
       .then((result) => {
-        const found = result[scope].find((item) => item.inbox_id === openId);
-        if (found) setSelectedInbox(found);
+        const userItem = result.user.find((item) => item.inbox_id === openId);
+        if (userItem) {
+          setScope("user");
+          setSelectedInbox(userItem);
+          return;
+        }
+        const workspaceItem = result.workspace.find(
+          (item) => item.inbox_id === openId,
+        );
+        if (workspaceItem) {
+          setScope("workspace");
+          setSelectedInbox(workspaceItem);
+        }
       })
-      .catch(() => {});
-  }, [openId, selectedInbox, scope, page, workspaceId, currentScopeItems]);
+      .catch(() => { });
+  }, [openId, workspaceId, initialItems]);
 
   const selectScope = (nextScope: "user" | "workspace") => {
-    setSelectedInbox(null);
     setScope(nextScope);
-    setItems(nextScope === "user" ? initialItems : initialWorkspaceItems);
     setPage(1);
+  };
+
+  const setOpenIdParam = (inboxId: string | null) => {
+    const url = new URL(window.location.href);
+    if (inboxId) {
+      url.searchParams.set("openId", inboxId);
+    } else {
+      url.searchParams.delete("openId");
+    }
+    window.history.replaceState(null, "", `${url.pathname}${url.search}${url.hash}`);
   };
 
   const openItem = (item: InboxItem) => {
     setSelectedInbox(item);
+    setOpenIdParam(item.inbox_id);
     if (!item.seen) {
-      void inboxService.markSeen(item.inbox_id).catch(() => {});
+      void inboxService.markSeen(item.inbox_id).catch(() => { });
     }
   };
 
   const closeItem = () => {
     setSelectedInbox(null);
+    setOpenIdParam(null);
   };
 
   const loadMore = async () => {
@@ -74,24 +95,24 @@ export default function InboxView({
       limit: nextPage * PAGE_SIZE,
       offset: 0,
     });
-    setItems(result[scope]);
+    setItems([...result.user, ...result.workspace]);
     setPage(nextPage);
   };
 
   return (
-    <div className="content-max mx-auto flex gap-6">
+    <div className="content-max mx-auto flex md:gap-10">
       <div
         className={cn(
-          "max-w-[500px] w-full flex-col gap-3 md:flex md:flex-1",
-          selectedInbox ? "hidden" : "flex",
+          "w-full md:flex-1 flex flex-col gap-4",
+          selectedInbox ? "max-w-[unset] hidden md:flex" : "max-w-[500px] mx-auto",
         )}
       >
-        <div className="rounded-sm border border-border/70 flex p-0.5 w-fit">
-          <Button size="xs" variant={scope === "user" ? "secondary" : "ghost"} onClick={() => selectScope("user")}>
+        <div className="rounded-sm border border-border/70 flex p-1 w-fit">
+          <Button size="sm" variant={scope === "user" ? "secondary" : "ghost"} onClick={() => selectScope("user")}>
             Me
           </Button>
           <Button
-            size="xs"
+            size="sm"
             variant={scope === "workspace" ? "secondary" : "ghost"}
             onClick={() => selectScope("workspace")}
           >
@@ -100,24 +121,30 @@ export default function InboxView({
         </div>
 
         <div className="flex flex-col gap-1">
-          {items.length === 0 && (
+          {scopedItems.length === 0 && (
             <p className="text-sm text-muted-foreground py-4">No messages.</p>
           )}
-          {items.map((item) => (
+          {scopedItems.map((item) => (
             <button
               key={item.inbox_id}
               type="button"
               onClick={() => openItem(item)}
               className={cn(
-                "w-full text-left flex flex-col gap-1 rounded-sm px-3 py-2 hover:bg-muted",
-                selectedInbox?.inbox_id === item.inbox_id && "bg-muted",
+                "w-full flex gap-4 items-start justify-between transition-all hover:bg-muted/60 p-1 pr-2 rounded-sm",
+                selectedInbox?.inbox_id === item.inbox_id && "bg-muted/70",
               )}
             >
-              <span className="text-sm font-medium truncate">{item.title}</span>
-              <span className="flex items-center gap-2 text-xs text-muted-foreground">
-                <span>{item.kind === "alert" ? "Alert" : "Notification"}</span>
-                <span>{timeAgo(item.created_at)}</span>
-              </span>
+              <div className="flex items-start gap-4">
+                <div className="size-10 rounded-sm border shadow-sm flex items-center justify-center">
+                  {item.kind == "alert" ? <TriangleExclamationPointIcon size={14} /> :
+                    <MailIcon size={14} />
+                  }
+                </div>
+                <span className="font-medium truncate">{item.title}</span>
+              </div>
+
+              <span className="text-sm text-muted-foreground">{timeAgo(item.created_at)}</span>
+
             </button>
           ))}
         </div>
@@ -129,14 +156,18 @@ export default function InboxView({
         )}
       </div>
 
-      <div className={cn("flex-3 min-w-0", selectedInbox ? "block" : "hidden md:block")}>
+      <div className={cn("min-w-0 overflow-hidden md:mt-12", selectedInbox ? "block flex-2" : "hidden md:block flex-0")}>
         {selectedInbox && (
           <div className="flex flex-col gap-4">
-            <div className="flex items-center gap-2">
-              <Button size="icon-sm" variant="ghost" className="md:hidden" onClick={closeItem}>
+            <div className="flex items-center gap-5 md:justify-between md:flex-row-reverse">
+              <Button size="icon-sm" variant="secondary" onClick={closeItem}>
                 <XIcon />
               </Button>
-              <h1 className="text-lg font-medium">{selectedInbox.title}</h1>
+
+              <div className="flex gap-5 items-center justify-between md:justify-start w-full">
+                <h1 className="text-lg font-medium">{selectedInbox.title}</h1>
+                <span className="text-sm text-muted-foreground block">{timeAgo(selectedInbox.created_at)}</span>
+              </div>
             </div>
             <MarkdownRender content={selectedInbox.content} />
           </div>

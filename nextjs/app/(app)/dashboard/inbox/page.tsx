@@ -23,8 +23,7 @@ export default async function InboxPage({
     <InboxView
       workspaceId={workspaceId}
       openId={openId}
-      initialItems={items.user}
-      initialWorkspaceItems={items.workspace}
+      initialItems={[...items.user, ...items.workspace]}
     />
   );
 }
