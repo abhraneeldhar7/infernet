@@ -5,7 +5,7 @@ import type { User } from "@/lib/entity";
 
 type UserAvatarProps = {
   user: Pick<User, "name" | "avatar_url"> | null;
-  size?: "default" | "sm" | "xs";
+  size?: "default" | "sm" | "xs" | "lg";
 };
 
 export function UserAvatar({ user, size = "default" }: UserAvatarProps) {
