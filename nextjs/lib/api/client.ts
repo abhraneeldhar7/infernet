@@ -47,7 +47,6 @@ async function send<T>(
   body?: unknown,
 ): Promise<ApiResponse<T>> {
   const response = await fetch(url, {
-    cache: "no-store",
     method,
     headers: {
       ...headers,
