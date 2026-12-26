@@ -14,13 +14,10 @@ export default function ScreenShell({ ribbon, tabs, children }: ScreenShellProps
                 {ribbon}
                 <ScreenTabs tabs={tabs} />
             </div>
-
             <div className="pt-29 px-5 min-h-screen">
                 {children}
             </div>
-
             <Footer />
-
         </div>
     );
 }
