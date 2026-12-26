@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@clerk/nextjs";
 import { Ellipsis } from "lucide-react";
@@ -161,9 +161,8 @@ export default function WorkspaceSettingsView({
     }
   };
 
-  const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    if (loading || !hasChanges) return;
+  const handleSave = async () => {
+    if (loading || !hasChanges || !canEditWorkspace) return;
     setError(null);
     const trimmed = workspaceDetails.name.trim();
     if (trimmed.length < WORKSPACE_NAME_MIN || trimmed.length > WORKSPACE_NAME_MAX) {
@@ -189,7 +188,6 @@ export default function WorkspaceSettingsView({
         activeWorkspace.workspace_id === updated.workspace_id ? updated : activeWorkspace,
         nextWorkspaces,
       );
-      router.refresh();
     } catch (caught) {
       setError(getErrorMessage(caught, "Failed to update workspace"));
     } finally {
@@ -455,7 +453,7 @@ export default function WorkspaceSettingsView({
                 </TableCell>
                 <TableCell className="capitalize">
                   <span className="rounded-xs leading-none text-xs px-2 py-1 bg-muted border">{member.role}</span>
-                  </TableCell>
+                </TableCell>
                 <TableCell className="text-muted-foreground text-right">
                   {timeAgo(member.created_at)}
                 </TableCell>
@@ -573,7 +571,12 @@ export default function WorkspaceSettingsView({
             >
               Cancel
             </Button>
-            <Button type="submit" loading={loading}>
+            <Button
+              className="w-17"
+              type="button"
+              loading={loading}
+              onClick={() => void handleSave()}
+            >
               Save
             </Button>
           </div>
