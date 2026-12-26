@@ -16,7 +16,7 @@ export default function InboxLoading() {
 
   return (
     <div className="content-max mx-auto flex md:gap-10">
-      <div className="w-full md:flex-1 md:flex md:flex-col gap-5 max-w-[500px] mx-auto">
+      <div className="w-full md:flex-1 flex flex-col gap-4 max-w-[500px] mx-auto">
         <div className="rounded-sm border border-border/70 flex p-1 w-fit">
           <Button size="sm" variant="secondary">Me</Button>
           <Button size="sm" variant="ghost">Workspace</Button>
