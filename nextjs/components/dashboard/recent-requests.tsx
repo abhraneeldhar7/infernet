@@ -1,10 +1,10 @@
 "use client";
 
-import Image from "next/image";
 import { ArrowRightIcon } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
+import { ProviderLogo } from "@/components/ui/provider-logo";
 import { providerCatalog, type ProviderCatalogKey } from "@/lib/providers-catalog";
 import type { UsageLogDetails } from "@/lib/services/usage";
 import { cn, timeAgo } from "@/lib/utils";
@@ -19,7 +19,7 @@ type RecentRequestsProps = {
 function UsageBar({ status }: { status?: UsageLogDetails["status"] }) {
   const color = !status ? "bg-muted" : status === "ok" ? "bg-[#51a670]" : "bg-[red]";
   return <div className={cn("h-10 w-2 shrink-0 rounded-[2px] relative overflow-hidden", color)}>
-    <div className="h-10 w-[150%] absolute top-[-50%] left-[50%] translate-x-[-50%] rounded-[50%] bg-[white] blur-[10px] z-2" />
+    <div className="h-10 w-[150%] absolute bottom-[-50%] dark:bottom-[unset] dark:top-[-50%] left-[50%] translate-x-[-50%] rounded-[50%] bg-[black]/50 dark:bg-[white] blur-[10px] z-2" />
   </div>;
 }
 
@@ -31,17 +31,7 @@ function RecentRequestRow({ log }: { log: UsageLogDetails }) {
   return (
     <Link href="/usage" className="flex items-center gap-3 text-sm transition-all hover:bg-muted px-2.5 py-2 rounded-sm cursor-pointer duration-fast">
       {logo ? (
-        <Image
-          src={logo.url}
-          alt={log.provider_key}
-          width={20}
-          height={20}
-          className={cn(
-            "size-6 object-contain shrink-0",
-            logo.light_invert && "invert dark:invert-0",
-            logo.dark_invert && "invert-0 dark:invert",
-          )}
-        />
+        <ProviderLogo providerKey={log.provider_key} size="sm" />
       ) : (
         <div className="size-6 rounded bg-muted shrink-0" />
       )}

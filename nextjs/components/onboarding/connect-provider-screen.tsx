@@ -1,16 +1,15 @@
 "use client";
 
-import Image from "next/image";
 import { useState, type Dispatch, type SetStateAction } from "react";
 import { toast } from "sonner";
 
 import { providerService } from "@/lib/services/provider";
 import type { ProviderInfo, UserProviderDetails } from "@/lib/services/provider";
 import type { Workspace } from "@/lib/entity";
-import { providerCatalog, type ProviderCatalogKey } from "@/lib/providers-catalog";
 import { cn } from "@/lib/utils";
 import { getErrorMessage } from "@/lib/errors";
 import { Button } from "../ui/button";
+import { ProviderLogo } from "../ui/provider-logo";
 import {
   Dialog,
   DialogContent,
@@ -77,7 +76,6 @@ export default function ConnectProviderScreen({
 
       <div className="flex flex-col gap-1 w-full">
         {catalogue.map(({ provider_data, models_count }) => {
-          const logo = providerCatalog[provider_data.key as ProviderCatalogKey]?.image;
           const isLinked = isConnected(provider_data.key);
 
           return (
@@ -88,14 +86,7 @@ export default function ConnectProviderScreen({
               <div className="flex flex-col gap-3">
                 <span className="text-[0.6em] text-foreground/50 font-semibold leading-none">{provider_data.label}</span>
                 <div className="flex gap-10">
-                  <Image
-                    src={logo.url}
-                    alt={provider_data.key}
-                    width={200}
-                    height={200}
-                    preload
-                    className={cn("size-8 object-contain", logo.light_invert && "invert dark:invert-0", logo.dark_invert && "invert-0 dark:invert")}
-                  />
+                  <ProviderLogo providerKey={provider_data.key} />
                   <div className="flex flex-col gap-2">
                     <span className="text-sm leading-none">{models_count.free} <span className="opacity-80 ml-1">free models</span></span>
                     <span className="text-sm leading-none">{models_count.total} <span className="opacity-80 ml-1">total models</span></span>

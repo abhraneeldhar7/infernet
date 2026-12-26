@@ -1,21 +1,19 @@
 "use client";
 
-import Image from "next/image";
 import { Button } from "@/components/ui/button";
+import { ProviderLogo } from "@/components/ui/provider-logo";
 import { XIcon } from "lucide-react";
 
-import { cn } from "@/lib/utils";
-import { providerCatalog, type ProviderCatalogKey } from "@/lib/providers-catalog";
 import type { ProviderInfo, UserProviderDetails } from "@/lib/services/provider";
 
 type ProviderEmptyStateProps = {
-  availablePools: UserProviderDetails[];
+  availableProviders: UserProviderDetails[];
   catalogue: ProviderInfo[];
   onDismiss: () => void;
 };
 
 export default function ProviderEmptyState({
-  availablePools,
+  availableProviders,
   catalogue,
   onDismiss,
 }: ProviderEmptyStateProps) {
@@ -35,31 +33,22 @@ export default function ProviderEmptyState({
         <h2 className="text-xl leading-none">Connect your providers</h2>
         <p>
           You currently have{" "}
-          <span className="font-bold">{availablePools.length}</span>{" "}
-          provider{availablePools.length > 1 && "s"} connected to infernet.
+          <span className="font-bold">{availableProviders.length}</span>{" "}
+          provider{availableProviders.length > 1 && "s"} connected to infernet.
         </p>
 
         <div className="flex gap-4 mt-5 items-center flex-wrap">
           {catalogue.map(({ provider_data }) => {
-            const logo = providerCatalog[provider_data.key as ProviderCatalogKey]?.image;
-            const linked = availablePools.some(
+            const linked = availableProviders.some(
               (p) => p.provider_key === provider_data.key,
             );
 
             if (!linked)
               return (
-                <Image
+                <ProviderLogo
                   key={provider_data.key}
-                  src={logo.url}
-                  alt={provider_data.key}
-                  width={200}
-                  height={200}
-                  preload
-                  className={cn(
-                    "size-6 object-contain",
-                    logo.light_invert && "invert dark:invert-0",
-                    logo.dark_invert && "invert-0 dark:invert",
-                  )}
+                  providerKey={provider_data.key}
+                  size="sm"
                 />
               );
           })}

@@ -2,13 +2,11 @@
 
 import { useCallback, useEffect, useRef, useState, type Dispatch, type SetStateAction } from "react";
 
-import Image from "next/image";
 import { CheckIcon, CopyIcon, KeySquareIcon, PlusIcon, XIcon } from "lucide-react";
 import { toast } from "sonner";
 
 import { buildPreviewCard, NEW_CARD_DEFAULTS } from "@/lib/defaults/card";
 import { getErrorMessage } from "@/lib/errors";
-import { providerCatalog, type ProviderCatalogKey } from "@/lib/providers-catalog";
 import type { CardInference, Model, TokenLimitWindow, User, Workspace } from "@/lib/entity";
 import { cardService, type CardDetails, type CardInferenceDetails } from "@/lib/services/card";
 import { providerService, type ProviderInfo, type UserProviderDetails } from "@/lib/services/provider";
@@ -31,6 +29,7 @@ import {
 } from "@/components/ui/select";
 import { Button } from "@/components/ui/button";
 import { DialogDescription, DialogTitle } from "@/components/ui/dialog";
+import { ProviderLogo } from "@/components/ui/provider-logo";
 import { Field, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -63,7 +62,7 @@ export function useCreateCardForm({
   const modelsCache = useRef<Record<string, Model[]>>({});
   const [initialLoading, setInitialLoading] = useState(connectedUserProviders.length > 0);
   const [pendingProviderId, setPendingProviderId] = useState<string | null>(null);
-  const [tokenLimit, setTokenLimit] = useState<number | null>(NEW_CARD_DEFAULTS.token_limit);
+  const [tokenLimit, setTokenLimit] = useState<number | null>(null);
   const [tokenWindow, setTokenWindow] = useState<TokenLimitWindow | null>(NEW_CARD_DEFAULTS.token_limit_window);
   const [copied, setCopied] = useState(false);
   const [apiKey, setApiKey] = useState<string | null>(null);
@@ -432,7 +431,6 @@ export default function CreateCardForm({ form }: CreateCardFormProps) {
               <PopoverContent align="start" className="w-72 p-1">
                 {form.catalogue.map((item) => {
                   const { provider_data } = item;
-                  const logo = providerCatalog[provider_data.key as ProviderCatalogKey]?.image;
                   const connected = form.connectedUserProviders.find(
                     (provider) => provider.provider_key === provider_data.key,
                   );
@@ -449,17 +447,7 @@ export default function CreateCardForm({ form }: CreateCardFormProps) {
                         className="flex w-full items-center justify-between gap-2 rounded-sm p-1.5 text-left hover:bg-muted disabled:opacity-60"
                       >
                         <span className="flex items-center gap-2">
-                          <Image
-                            src={logo.url}
-                            alt={provider_data.label}
-                            width={48}
-                            height={48}
-                            className={cn(
-                              "size-6 object-contain",
-                              logo.light_invert && "invert dark:invert-0",
-                              logo.dark_invert && "invert-0 dark:invert",
-                            )}
-                          />
+                          <ProviderLogo providerKey={provider_data.key} size="sm" />
                           <span className="text-sm">{provider_data.label}</span>
                         </span>
                         {form.pendingProviderId === connected.provider_id && (
@@ -474,17 +462,7 @@ export default function CreateCardForm({ form }: CreateCardFormProps) {
                       className="flex items-center justify-between gap-2 rounded-sm p-1.5 hover:bg-muted"
                     >
                       <div className="flex items-center gap-2">
-                        <Image
-                          src={logo.url}
-                          alt={provider_data.label}
-                          width={48}
-                          height={48}
-                          className={cn(
-                            "size-6 object-contain",
-                            logo.light_invert && "invert dark:invert-0",
-                            logo.dark_invert && "invert-0 dark:invert",
-                          )}
-                        />
+                        <ProviderLogo providerKey={provider_data.key} size="sm" />
                         <span className="text-sm">{provider_data.label}</span>
                       </div>
                       <Button
