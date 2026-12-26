@@ -1,8 +1,9 @@
 "use client";
 
-import { createContext, useContext, useState, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import type { Workspace } from "@/lib/entity";
+import { getClientBootstrap } from "@/lib/services/bootstrap-client";
 import { workspaceService } from "@/lib/services/workspace";
 
 type WorkspaceProviderContext = {
@@ -14,18 +15,26 @@ type WorkspaceProviderContext = {
 
 const WorkspaceContext = createContext<WorkspaceProviderContext | null>(null);
 
-export function WorkspaceProvider({
-  initialActiveWorkspace,
-  initialAvailableWorkspaces,
-  children,
-}: {
-  initialActiveWorkspace: Workspace | null;
-  initialAvailableWorkspaces: Workspace[];
-  children: ReactNode;
-}) {
+export function WorkspaceProvider({ children }: { children: ReactNode }) {
   const router = useRouter();
-  const [activeWorkspace, setActiveWorkspaceState] = useState<Workspace | null>(initialActiveWorkspace);
-  const [availableWorkspaces, setAvailableWorkspacesState] = useState<Workspace[]>(initialAvailableWorkspaces);
+  const [activeWorkspace, setActiveWorkspaceState] = useState<Workspace | null>(null);
+  const [availableWorkspaces, setAvailableWorkspacesState] = useState<Workspace[]>([]);
+
+  useEffect(() => {
+    let active = true;
+    void getClientBootstrap()
+      .then((bootstrap) => {
+        if (!active) return;
+        setActiveWorkspaceState(bootstrap.active_workspace);
+        setAvailableWorkspacesState(bootstrap.available_workspaces);
+      })
+      .catch((err) => {
+        console.error(err);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const setActiveWorkspace = (workspaceId: string) => {
     const workspace = availableWorkspaces.find((w) => w.workspace_id === workspaceId);
