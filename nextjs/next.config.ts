@@ -4,7 +4,7 @@ const nextConfig: NextConfig = {
   experimental: {
     agentFeedback: true,
     staleTimes: {
-      dynamic: 60,
+      dynamic: 300,
     },
   },
   images: {
