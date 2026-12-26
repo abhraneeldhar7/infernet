@@ -240,7 +240,7 @@
 }
 
 .markdownCodeBlockHeader {
-    padding: 4px 0.5em;
+    padding: 4px;
     padding-left: 0.7em;
     display: flex;
     align-items: center;
