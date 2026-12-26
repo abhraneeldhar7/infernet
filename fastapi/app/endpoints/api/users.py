@@ -20,6 +20,7 @@ AVATAR_MIME = {"JPEG": "image/jpeg", "PNG": "image/png", "WEBP": "image/webp", "
 
 class UserBootstrapResponse(BaseModel):
     user: User
+    membership: list[ClerkMembership]
     available_workspaces: list[Workspace]
     active_workspace: Workspace | None = None
 
@@ -107,6 +108,7 @@ async def read_bootstrap(auth: Auth, db: Session) -> UserBootstrapResponse:
             )
     return UserBootstrapResponse(
         user=user,
+        membership=auth.membership,
         available_workspaces=available_workspaces,
         active_workspace=active_workspace,
     )

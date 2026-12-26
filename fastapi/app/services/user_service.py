@@ -1,8 +1,10 @@
+from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from utils.helpers import utcnow
 
 from app.core import entity
 from app.core.cache import get_cache
+from app.core.schema import UserTable
 from app.core.storage import get_storage
 from app.repositories.base import user_repository
 
@@ -38,6 +40,22 @@ class UserService:
 
     async def upload_avatar(self, user: entity.User, content: bytes, content_type: str) -> str:
         return await get_storage().put(f"users/{user.user_id}/avatar", content, content_type)
+
+    async def search(self, db: AsyncSession, query: str, limit: int = 20) -> list[entity.User]:
+        term = query.strip()
+        if not term:
+            return []
+        statement = (
+            select(UserTable)
+            .where(
+                or_(
+                    UserTable.email.ilike(f"%{term}%"),
+                    UserTable.name.ilike(f"%{term}%"),
+                )
+            )
+            .limit(limit)
+        )
+        return list((await db.execute(statement)).scalars().all())
 
     async def delete_by_id(self, db: AsyncSession, user_id: str) -> bool:
         from app.services.card_service import card_service

@@ -67,8 +67,10 @@ Action: TypeAlias = Literal[
     "delete-provider",
     "view-workspace",
     "edit-workspace",
+    "delete-workspace",
+    "burn-data",
     "view-usage",
-    "manage_members",
+    "manage-members",
 ]
 
 ROLE_PERMISSIONS: dict[WorkspaceRole, set[Action]] = {
@@ -83,8 +85,10 @@ ROLE_PERMISSIONS: dict[WorkspaceRole, set[Action]] = {
         "delete-provider",
         "view-workspace",
         "edit-workspace",
+        "delete-workspace",
+        "burn-data",
         "view-usage",
-        "manage_members",
+        "manage-members",
     },
     "admin": {
         "view-card",
@@ -97,8 +101,10 @@ ROLE_PERMISSIONS: dict[WorkspaceRole, set[Action]] = {
         "delete-provider",
         "view-workspace",
         "edit-workspace",
+        "delete-workspace",
+        "burn-data",
         "view-usage",
-        "manage_members",
+        "manage-members",
     },
     "member": {
         "view-card",
