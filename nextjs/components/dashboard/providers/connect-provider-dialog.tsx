@@ -1,6 +1,5 @@
 "use client";
 
-import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -16,15 +15,15 @@ import {
 } from "@/components/ui/dialog";
 import { Field, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import { ProviderLogo } from "@/components/ui/provider-logo";
 import { getErrorMessage } from "@/lib/errors";
 import { USER_NAME_MAX, USER_NAME_MIN } from "@/lib/limits";
 import { providerCatalog, type ProviderCatalogKey } from "@/lib/providers-catalog";
 import { providerService, type ProviderInfo, type UserProviderDetails } from "@/lib/services/provider";
-import { cn } from "@/lib/utils";
 
 type ConnectProviderDialogProps = {
   activeWorkspaceId: string;
-  provider: ProviderInfo | null;
+  provider: ProviderInfo;
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
   onConnected?: (provider: UserProviderDetails) => void;
@@ -44,21 +43,18 @@ export default function ConnectProviderDialog({
   onLoadingChange,
 }: ConnectProviderDialogProps) {
   const router = useRouter();
-  const [name, setName] = useState(provider?.provider_data.label ?? "");
+  const [name, setName] = useState(provider.provider_data.label ?? "");
   const [apiKey, setApiKey] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {
-    setName(provider?.provider_data.label ?? "");
+    setName(provider.provider_data.label ?? "");
     setApiKey("");
     setError(null);
-  }, [provider?.provider_data.key, provider?.provider_data.label]);
-
-  if (!provider) return null;
+  }, [provider.provider_data.key, provider.provider_data.label]);
 
   const { provider_data } = provider;
-  const logo = providerCatalog[provider_data.key as ProviderCatalogKey]?.image;
   const link = providerCatalog[provider_data.key as ProviderCatalogKey];
   const canSubmit =
     name.trim().length >= USER_NAME_MIN &&
@@ -96,18 +92,7 @@ export default function ConnectProviderDialog({
   const header = (
     <>
       <DialogTitle className="flex items-center gap-2">
-        <Image
-          src={logo.url}
-          alt={provider_data.key}
-          width={200}
-          height={200}
-          preload
-          className={cn(
-            "size-6 object-contain",
-            logo.light_invert && "invert dark:invert-0",
-            logo.dark_invert && "invert-0 dark:invert",
-          )}
-        />
+        <ProviderLogo providerKey={provider_data.key} size="sm" />
         {provider_data.label}
       </DialogTitle>
       <DialogDescription>

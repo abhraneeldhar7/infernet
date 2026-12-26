@@ -68,15 +68,17 @@ export default function CreateCardScreen({
         />
       </div>
 
-      <ConnectProviderDialog
-        activeWorkspaceId={activeWorkspace.workspace_id}
-        provider={form.connectProvider}
-        open={form.step === "connect"}
-        onOpenChange={(next) => {
-          if (!next) form.cancelConnect();
-        }}
-        onConnected={form.handleProviderConnected}
-      />
+      {form.connectProvider && (
+        <ConnectProviderDialog
+          activeWorkspaceId={activeWorkspace.workspace_id}
+          provider={form.connectProvider}
+          open={form.step === "connect"}
+          onOpenChange={(next) => {
+            if (!next) form.cancelConnect();
+          }}
+          onConnected={form.handleProviderConnected}
+        />
+      )}
 
       <Dialog open={form.step === "key"} onOpenChange={() => { }}>
         <DialogContent showCloseButton={false}>
