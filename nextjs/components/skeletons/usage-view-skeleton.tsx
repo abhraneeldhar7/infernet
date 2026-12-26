@@ -103,7 +103,7 @@ export function UsageChartSkeleton() {
           </Button>
         </div>
       </div>
-      <UsageChart logs={waveLogs(phase)} metric="tokens" range={DEFAULT_USAGE_RANGE} />
+      <UsageChart logs={waveLogs(phase)} metric="tokens" range={DEFAULT_USAGE_RANGE} disableTooltip />
     </div>
   );
 }

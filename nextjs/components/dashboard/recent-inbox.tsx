@@ -26,7 +26,7 @@ function RecentInboxRow({
   workspaceLogoUrl: string | null;
 }) {
   return (
-    <Link href="/usage" className="flex items-center gap-3 text-sm transition-all hover:bg-muted p-2 pr-2.5 rounded-sm cursor-pointer duration-fast">
+    <Link href={`/dashboard/inbox?openId=${item.inbox_id}`} className="flex items-center gap-3 text-sm transition-all hover:bg-muted p-2 pr-2.5 rounded-sm cursor-pointer duration-fast">
       {item.scope === "user" ? (
         <UserAvatar user={user} size="sm" />
       ) : (

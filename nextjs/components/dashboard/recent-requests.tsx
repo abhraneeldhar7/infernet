@@ -29,7 +29,7 @@ function RecentRequestRow({ log }: { log: UsageLogDetails }) {
   const modelLabel = log.model_name ?? log.model_id;
 
   return (
-    <Link href="/usage" className="flex items-center gap-3 text-sm transition-all hover:bg-muted px-2.5 py-2 rounded-sm cursor-pointer duration-fast">
+    <Link href={`/dashboard/usage?openId=${log.usage_id}`} className="flex items-center gap-3 text-sm transition-all hover:bg-muted px-2.5 py-2 rounded-sm cursor-pointer duration-fast">
       {logo ? (
         <ProviderLogo providerKey={log.provider_key} size="sm" />
       ) : (

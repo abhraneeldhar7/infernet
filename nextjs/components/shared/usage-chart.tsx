@@ -19,9 +19,10 @@ type UsageChartProps = {
   logs: UsageLogDetails[]
   metric: UsageMetric
   range: UsageRangeSelection
+  disableTooltip?: boolean
 }
 
-export function UsageChart({ logs, metric, range }: UsageChartProps) {
+export function UsageChart({ logs, metric, range, disableTooltip }: UsageChartProps) {
   const useTime =
     range.kind === "preset"
       ? range.range === "1h" || range.range === "today"
@@ -91,21 +92,24 @@ export function UsageChart({ logs, metric, range }: UsageChartProps) {
           minTickGap={32}
           tickFormatter={formatTick}
         />
-        <ChartTooltip
-          cursor={false}
-          content={
-            <ChartTooltipContent
-              labelFormatter={formatLabel}
-              indicator="dot"
-              formatter={(value) => formatValue(value as number | string)}
-            />
-          }
-        />
+        {!disableTooltip && (
+          <ChartTooltip
+            cursor={false}
+            content={
+              <ChartTooltipContent
+                labelFormatter={formatLabel}
+                indicator="dot"
+                formatter={(value) => formatValue(value as number | string)}
+              />
+            }
+          />
+        )}
         <Area
           dataKey="value"
           type="monotone"
           fill="url(#fillValue)"
           stroke="var(--color-value)"
+          activeDot={!disableTooltip}
         />
         <ChartLegend content={<ChartLegendContent />} />
       </AreaChart>
