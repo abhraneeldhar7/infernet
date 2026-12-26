@@ -19,14 +19,13 @@ export function WorkspaceLogo({
   className,
   onClick,
 }: WorkspaceLogoProps) {
-  const dimension = size === "sm" ? 24 : 32;
 
   return (
     <Image
       src={logoUrl ?? `/api/workspace-logo/${workspaceId}`}
       alt=""
-      width={dimension}
-      height={dimension}
+      width={100}
+      height={100}
       unoptimized
       onClick={onClick}
       className={cn(
