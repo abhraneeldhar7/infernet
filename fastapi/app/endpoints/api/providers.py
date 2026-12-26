@@ -81,6 +81,38 @@ async def connect_provider(
     )
 
 
+@router.get("/models")
+# list models for a provider account or provider key, or read one by model_id
+async def read_models(
+    auth: Auth,
+    db: Session,
+    response: Response,
+    provider_id: uuid.UUID | None = None,
+    provider_key: str | None = None,
+    model_id: str | None = None,
+) -> Model | list[Model]:
+    if provider_id is not None:
+        provider = await provider_service.get(db, provider_id)
+        if provider is None:
+            raise NotFound("provider not found")
+        require_access(auth, str(provider.workspace_id), "view-provider")
+        provider_key = provider.provider_key
+    elif provider_key is not None:
+        if get_provider(provider_key) is None:
+            raise InvalidProvider(f"unsupported provider {provider_key}")
+    else:
+        raise AppError("provider_id or provider_key is required")
+
+    response.headers["Vary"] = "Authorization"
+    response.headers["Cache-Control"] = "private, max-age=86400"
+    if model_id is not None:
+        model = await model_service.get(db, provider_key, model_id)
+        if model is None:
+            raise NotFound("model not found")
+        return model
+    return await model_service.list_for_provider(db, provider_key)
+
+
 @router.get("/{provider_id}")
 # get a single provider account by id
 async def read_provider(
@@ -133,35 +165,3 @@ async def delete_provider(provider_id: uuid.UUID, auth: Auth, db: Session) -> No
         raise NotFound("provider not found")
     require_access(auth, str(provider.workspace_id), "delete-provider")
     await provider_service.delete(db, provider_id, actor_id=auth.user_id)
-
-
-@router.get("/models")
-# list models for a provider account or provider key, or read one by model_id
-async def read_models(
-    auth: Auth,
-    db: Session,
-    response: Response,
-    provider_id: uuid.UUID | None = None,
-    provider_key: str | None = None,
-    model_id: str | None = None,
-) -> Model | list[Model]:
-    if provider_id is not None:
-        provider = await provider_service.get(db, provider_id)
-        if provider is None:
-            raise NotFound("provider not found")
-        require_access(auth, str(provider.workspace_id), "view-provider")
-        provider_key = provider.provider_key
-    elif provider_key is not None:
-        if get_provider(provider_key) is None:
-            raise InvalidProvider(f"unsupported provider {provider_key}")
-    else:
-        raise AppError("provider_id or provider_key is required")
-
-    response.headers["Vary"] = "Authorization"
-    response.headers["Cache-Control"] = "private, max-age=86400"
-    if model_id is not None:
-        model = await model_service.get(db, provider_key, model_id)
-        if model is None:
-            raise NotFound("model not found")
-        return model
-    return await model_service.list_for_provider(db, provider_key)

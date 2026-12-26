@@ -34,7 +34,9 @@ def _auth_options() -> AuthenticateRequestOptions:
 
 
 def _parse_session_claim(payload: dict, user_id: str) -> VerifiedRequest:
-    return VerifiedRequest.model_validate({**payload, "user_id": user_id})
+    data = {**payload, "user_id": user_id}
+    data = {k: v for k, v in data.items() if v is not None}
+    return VerifiedRequest.model_validate(data)
 
 
 def get_verified_request(request: Request) -> VerifiedRequest | None:

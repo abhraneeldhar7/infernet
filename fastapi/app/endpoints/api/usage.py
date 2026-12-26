@@ -11,11 +11,18 @@ from app.services.usage_service import UsageLogListResponse, enrich_usage_logs, 
 router = APIRouter(prefix="/usage", tags=["usage"])
 
 
+def _parse_datetime(value: str) -> datetime:
+    parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
+    if parsed.tzinfo is None:
+        return parsed.replace(tzinfo=timezone.utc)
+    return parsed
+
+
 def _parse_from(value: str | None) -> datetime | None:
     if value is None:
         return None
     if "T" in value:
-        return datetime.fromisoformat(value)
+        return _parse_datetime(value)
     d = date.fromisoformat(value)
     return datetime.combine(d, time.min, tzinfo=timezone.utc)
 
@@ -24,7 +31,7 @@ def _parse_to(value: str | None) -> datetime | None:
     if value is None:
         return None
     if "T" in value:
-        return datetime.fromisoformat(value)
+        return _parse_datetime(value)
     d = date.fromisoformat(value)
     return datetime.combine(d + timedelta(days=1), time.min, tzinfo=timezone.utc) - timedelta(microseconds=1)
 
@@ -62,5 +69,5 @@ async def usage_logs(
     )
     enriched_items = await enrich_usage_logs(db, page.items)
     response.headers["Vary"] = "Authorization"
-    response.headers["Cache-Control"] = "private, max-age=120"
+    response.headers["Cache-Control"] = "private, max-age=60"
     return UsageLogListResponse(items=enriched_items, total=page.total, limit=page.limit, offset=page.offset)

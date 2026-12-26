@@ -3,10 +3,15 @@ import sys
 import uuid
 from pathlib import Path
 
+from dotenv import load_dotenv
+
 # make `app` importable when running this script directly from scripts/
 ROOT = Path(__file__).resolve().parents[2]  # fastapi/
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
+
+# load provider API keys and other secrets from fastapi/.env
+load_dotenv(ROOT / ".env", override=False)
 
 from sqlmodel import SQLModel
 
