@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 
 import ScreenShell from "@/components/layout/screen-shell";
+import RibbonEntityPopover from "@/components/tabs/ribbon-entity-popover";
 import ScreenRibbon from "@/components/tabs/screen-ribbon";
 import type { ScreenTab } from "@/components/tabs/screen-tabs";
 import { bootstrapService } from "@/lib/services/bootstrap";
@@ -14,6 +15,28 @@ export default async function CardLayout({
   params: Promise<{ cardId: string }>;
 }) {
   const { cardId: activeCardId } = await params;
+
+  const tabs: ScreenTab[] = [
+    { label: "Overview", href: `/card/${activeCardId}` },
+    { label: "Settings", href: `/card/${activeCardId}/settings` },
+  ];
+
+  return (
+    <ScreenShell
+      ribbon={
+        <ScreenRibbon
+          entityKind="card"
+          entitySelector={<CardEntitySelector activeCardId={activeCardId} />}
+        />
+      }
+      tabs={tabs}
+    >
+      {children}
+    </ScreenShell>
+  );
+}
+
+async function CardEntitySelector({ activeCardId }: { activeCardId: string }) {
   const { active_workspace } = await bootstrapService.get();
   const cards = active_workspace
     ? await cardService.list(active_workspace.workspace_id)
@@ -32,25 +55,12 @@ export default async function CardLayout({
       : [activeCard, ...cards]
   ).map((card) => ({ id: card.card_id, name: card.name }));
 
-  const tabs: ScreenTab[] = [
-    { label: "Info", href: `/card/${activeCardId}` },
-    { label: "Usage", href: `/card/${activeCardId}/usage` },
-    { label: "Settings", href: `/card/${activeCardId}/settings` },
-  ];
-
   return (
-    <ScreenShell
-      ribbon={
-        <ScreenRibbon
-          entityKind="card"
-          activeEntityId={activeCardId}
-          entities={entities}
-          activeEntity={{ id: activeCard.card_id, name: activeCard.name }}
-        />
-      }
-      tabs={tabs}
-    >
-      {children}
-    </ScreenShell>
+    <RibbonEntityPopover
+      entityKind="card"
+      activeEntityId={activeCardId}
+      entities={entities}
+      activeEntity={{ id: activeCard.card_id, name: activeCard.name }}
+    />
   );
 }
