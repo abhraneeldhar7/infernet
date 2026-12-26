@@ -3,7 +3,7 @@ export const SSO_PATH = "/sso";
 export const ONBOARDING_PATH = "/welcome";
 
 const AUTH_PATHS = new Set([LOGIN_PATH, SSO_PATH]);
-const PROTECTED_PREFIXES = ["/dashboard", "/card", "/pool", "/settings"];
+const PROTECTED_PREFIXES = ["/dashboard", "/card", "/provider", "/settings"];
 
 export function isAuthPath(pathname: string): boolean {
   return AUTH_PATHS.has(pathname);
