@@ -3,7 +3,7 @@ import uuid
 from fastapi import APIRouter, Response, status
 from pydantic import BaseModel
 
-from app.core.entity import Model, UserProvider
+from app.core.entity import Model, ProviderStatus
 from app.endpoints.deps import Auth, Session
 from app.providers.openai_compatible import OpenAICompatibleAdapter, ProviderError
 from app.providers.providers import get_provider
@@ -21,6 +21,36 @@ class ProviderConnectRequest(BaseModel):
     provider_key: str
     api_key: str
     name: str
+
+
+class ProviderUpdateRequest(BaseModel):
+    name: str | None = None
+    status: ProviderStatus | None = None
+
+
+class ProviderKeyRequest(BaseModel):
+    api_key: str
+
+
+async def _verify_api_key(provider_key: str, api_key: str) -> None:
+    provider = get_provider(provider_key)
+    if provider is None:
+        raise InvalidProvider(f"unsupported provider {provider_key}")
+
+    adapter = OpenAICompatibleAdapter(provider.base_url)
+    try:
+        await adapter.chat(
+            api_key,
+            {
+                "model": provider.default_model,
+                "messages": [{"role": "user", "content": "hello this is a test message"}],
+                "max_tokens": 1,
+            },
+        )
+    except ProviderError as exc:
+        raise InvalidProvider(f"invalid api key for {provider.label}: {exc.message}")
+    except Exception as exc:
+        raise InvalidProvider(f"could not reach {provider.label}: {exc}")
 
 router = APIRouter(prefix="/providers", tags=["providers"])
 
@@ -51,24 +81,7 @@ async def connect_provider(
     workspace_id: uuid.UUID,
 ) -> UserProviderResponse:
     require_access(auth, str(workspace_id), "create-provider")
-    provider = get_provider(payload.provider_key)
-    if provider is None:
-        raise InvalidProvider(f"unsupported provider {payload.provider_key}")
-
-    adapter = OpenAICompatibleAdapter(provider.base_url)
-    try:
-        await adapter.chat(
-            payload.api_key,
-            {
-                "model": provider.default_model,
-                "messages": [{"role": "user", "content": "hello this is a test message"}],
-                "max_tokens": 1,
-            },
-        )
-    except ProviderError as exc:
-        raise InvalidProvider(f"invalid api key for {provider.label}: {exc.message}")
-    except Exception as exc:
-        raise InvalidProvider(f"could not reach {provider.label}: {exc}")
+    await _verify_api_key(payload.provider_key, payload.api_key)
 
     return await provider_service.create(
         db,
@@ -126,23 +139,37 @@ async def read_provider(
 
 
 @router.patch("/{provider_id}")
-# update a provider account (name, etc.)
+# update a provider account (name or status)
 async def update_provider(
-    provider_id: uuid.UUID, payload: UserProvider, auth: Auth, db: Session
+    provider_id: uuid.UUID,
+    payload: ProviderUpdateRequest,
+    auth: Auth,
+    db: Session,
 ) -> UserProviderResponse:
     provider = await provider_service.get(db, provider_id)
     if provider is None:
         raise NotFound("provider not found")
     require_access(auth, str(provider.workspace_id), "edit-provider")
-    changes = payload.model_dump(exclude_unset=True)
-    changes.pop("provider_id", None)
-    changes.pop("workspace_id", None)
-    changes.pop("owner_id", None)
-    changes.pop("provider_key", None)
-    changes.pop("encrypted_key", None)
-    changes.pop("created_at", None)
-    changes.pop("updated_at", None)
+    changes = payload.model_dump(exclude_unset=True, exclude_none=True)
     return await provider_service.update(db, provider, changes, actor_id=auth.user_id)
+
+
+@router.patch("/{provider_id}/api-key")
+# change the stored api key after checking it with the provider
+async def change_provider_api_key(
+    provider_id: uuid.UUID,
+    payload: ProviderKeyRequest,
+    auth: Auth,
+    db: Session,
+) -> UserProviderResponse:
+    provider = await provider_service.get(db, provider_id)
+    if provider is None:
+        raise NotFound("provider not found")
+    require_access(auth, str(provider.workspace_id), "edit-provider")
+    await _verify_api_key(provider.provider_key, payload.api_key)
+    return await provider_service.update(
+        db, provider, {"api_key": payload.api_key}, actor_id=auth.user_id
+    )
 
 
 @router.patch("/{provider_id}/disconnect", status_code=status.HTTP_204_NO_CONTENT)

@@ -56,6 +56,10 @@ class ClerkSessionClaim(SQLModel):
 
 
 
+class ProviderStatus(StrEnum):
+    ENABLED = "enabled"
+    DISABLED = "disabled"
+
 class UserProvider(SQLModel):
     provider_id: uuid.UUID = Field(default_factory=uuid.uuid4)
     workspace_id: uuid.UUID
@@ -63,6 +67,7 @@ class UserProvider(SQLModel):
     provider_key: str
     name: str
     encrypted_key: str | None = None
+    status: ProviderStatus = ProviderStatus.ENABLED
     created_at: datetime = Field(default_factory=utcnow)
     updated_at: datetime = Field(default_factory=utcnow)
 

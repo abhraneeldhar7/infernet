@@ -11,6 +11,7 @@ from app.core.entity import (
     CostSource,
     InboxKind,
     InboxScope,
+    ProviderStatus,
     SystemLogEntity,
     TokenLimitWindow,
     UsageStatus,
@@ -76,6 +77,7 @@ class UserProviderTable(entity.UserProvider, table=True):
     provider_id: uuid.UUID = Field(default_factory=uuid.uuid4, primary_key=True)
     workspace_id: uuid.UUID = Field(foreign_key="workspaces.workspace_id", ondelete="CASCADE")
     owner_id: str = Field(foreign_key="users.user_id", ondelete="CASCADE")
+    status: ProviderStatus = Field(default=ProviderStatus.ENABLED, sa_type=String(16))
 
 
 class ModelTable(entity.Model, table=True):

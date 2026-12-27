@@ -243,23 +243,42 @@ class CardService:
         await card_repository.delete(db, workspace_id=workspace_id)
 
     async def update(
-        self, db: AsyncSession, card: entity.Card, changes: dict, actor_id: str | None = None
+        self,
+        db: AsyncSession,
+        card: entity.Card,
+        changes: dict,
+        actor_id: str | None = None,
+        action: str = "updated",
     ) -> CardResponse:
+        old_hash = card.key_hash
         update_data = {
             key: value
             for key, value in changes.items()
-            if key not in {"card_id", "workspace_id", "key_hash", "created_at"}
+            if key not in {"card_id", "workspace_id", "created_at"}
         }
         updated = await card_repository.update(db, card, {**update_data, "updated_at": utcnow()})
-        await get_cache().invalidate_card(str(updated.card_id), updated.key_hash)
+        await get_cache().invalidate_card(str(updated.card_id), old_hash)
         log_action(
             updated.workspace_id,
             actor_id,
             entity.SystemLogEntity.CARD,
             updated.card_id,
-            "updated",
+            action,
         )
         return (await self._details_for_cards(db, [updated]))[0]
+
+    async def reset_key(
+        self, db: AsyncSession, card: entity.Card, actor_id: str | None = None
+    ) -> tuple[CardResponse, str]:
+        api_key = card_keys().generate()
+        updated = await self.update(
+            db,
+            card,
+            {"key_hash": card_keys().hash(api_key)},
+            actor_id=actor_id,
+            action="key reset",
+        )
+        return updated, api_key
 
     async def delete(self, db: AsyncSession, card: entity.Card, actor_id: str | None = None) -> None:
         await card_repository.delete(db, card_id=card.card_id)

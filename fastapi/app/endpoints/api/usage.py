@@ -69,5 +69,5 @@ async def usage_logs(
     )
     enriched_items = await enrich_usage_logs(db, page.items)
     response.headers["Vary"] = "Authorization"
-    response.headers["Cache-Control"] = "private, max-age=60"
+    response.headers["Cache-Control"] = "private, max-age=120"
     return UsageLogListResponse(items=enriched_items, total=page.total, limit=page.limit, offset=page.offset)

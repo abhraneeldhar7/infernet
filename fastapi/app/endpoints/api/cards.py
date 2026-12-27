@@ -59,11 +59,29 @@ async def read_card(card_id: uuid.UUID, auth: Auth, db: Session) -> CardResponse
 
 @router.patch("/{card_id}")
 # update a card (name, model pin, quotas, status)
-async def update_card(card_id: uuid.UUID, payload: Card, auth: Auth, db: Session) -> CardResponse:
+async def update_card(
+    card_id: uuid.UUID, payload: Card, auth: Auth, db: Session
+) -> CardResponse:
     card = await card_service.get_by_id(db, card_id)
     require_access(auth, str(card.workspace_id), "edit-card")
-    changes = payload.model_dump(exclude_unset=True)
+    allowed = {"name", "inference", "status", "token_limit", "token_limit_window"}
+    changes = {
+        key: value
+        for key, value in payload.model_dump(exclude_unset=True).items()
+        if key in allowed
+    }
     return await card_service.update(db, card, changes)
+
+
+@router.post("/{card_id}/reset-key")
+# replace a card api key and return the new key once
+async def reset_card_key(
+    card_id: uuid.UUID, auth: Auth, db: Session
+) -> CardCreateResponse:
+    card = await card_service.get_by_id(db, card_id)
+    require_access(auth, str(card.workspace_id), "edit-card")
+    card_details, api_key = await card_service.reset_key(db, card, actor_id=auth.user_id)
+    return CardCreateResponse(card=card_details, api_key=api_key)
 
 
 @router.delete("/{card_id}", status_code=status.HTTP_204_NO_CONTENT)
