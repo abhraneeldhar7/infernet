@@ -1,4 +1,4 @@
-import { format, startOfMonth, subDays, subHours } from "date-fns";
+import { endOfDay, startOfDay, startOfMonth, subDays, subHours } from "date-fns";
 
 export type UsageMetric = "tokens" | "usd";
 
@@ -18,9 +18,11 @@ export function usageRangeDates(
   now: Date = new Date(),
 ): { from: string; to: string } {
   if (selection.kind === "custom") {
-    return { from: format(selection.from, "yyyy-MM-dd"), to: format(selection.to, "yyyy-MM-dd") };
+    return {
+      from: startOfDay(selection.from).toISOString(),
+      to: endOfDay(selection.to).toISOString(),
+    };
   }
-  const today = format(now, "yyyy-MM-dd");
   if (selection.range === "1h") {
     return {
       from: subHours(now, 1).toISOString(),
@@ -28,10 +30,19 @@ export function usageRangeDates(
     };
   }
   if (selection.range === "7d") {
-    return { from: format(subDays(now, 7), "yyyy-MM-dd"), to: today };
+    return {
+      from: startOfDay(subDays(now, 7)).toISOString(),
+      to: endOfDay(now).toISOString(),
+    };
   }
   if (selection.range === "month") {
-    return { from: format(startOfMonth(now), "yyyy-MM-dd"), to: today };
+    return {
+      from: startOfMonth(now).toISOString(),
+      to: endOfDay(now).toISOString(),
+    };
   }
-  return { from: today, to: today };
+  return {
+    from: startOfDay(now).toISOString(),
+    to: endOfDay(now).toISOString(),
+  };
 }

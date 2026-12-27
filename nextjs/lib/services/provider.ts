@@ -1,6 +1,6 @@
 import { apiRequest } from "@/lib/api/client";
 import { ENDPOINTS } from "@/lib/endpoints";
-import type { Model, UserProvider } from "@/lib/entity";
+import type { Model, ProviderStatus, UserProvider } from "@/lib/entity";
 import type { UserSummary } from "@/lib/services/user";
 
 export type UserProviderDetails = UserProvider & {
@@ -34,6 +34,11 @@ export type ConnectProviderInput = {
   name: string;
 };
 
+export type UpdateProviderInput = {
+  name?: string;
+  status?: ProviderStatus;
+};
+
 export const providerService = {
   catalogue: async (): Promise<ProviderInfo[]> => {
     const res = await apiRequest<ProviderInfo[]>(ENDPOINTS.provider.catalogue());
@@ -59,6 +64,29 @@ export const providerService = {
 
   get: async (providerId: string): Promise<UserProviderDetails> => {
     const res = await apiRequest<UserProviderDetails>(ENDPOINTS.provider.get(providerId));
+    if (!res.ok) throw new Error(res.error);
+    return res.data;
+  },
+
+  update: async (
+    providerId: string,
+    input: UpdateProviderInput,
+  ): Promise<UserProviderDetails> => {
+    const res = await apiRequest<UserProviderDetails>(
+      ENDPOINTS.provider.update(providerId),
+      "PATCH",
+      input,
+    );
+    if (!res.ok) throw new Error(res.error);
+    return res.data;
+  },
+
+  changeApiKey: async (providerId: string, apiKey: string): Promise<UserProviderDetails> => {
+    const res = await apiRequest<UserProviderDetails>(
+      ENDPOINTS.provider.apiKey(providerId),
+      "PATCH",
+      { api_key: apiKey },
+    );
     if (!res.ok) throw new Error(res.error);
     return res.data;
   },

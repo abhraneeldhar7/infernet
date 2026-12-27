@@ -18,6 +18,7 @@ export default async function ProviderLayout({
 
   const tabs: ScreenTab[] = [
     { label: "Overview", href: `/provider/${activeProviderId}` },
+    { label: "Usage", href: `/provider/${activeProviderId}/usage` },
     { label: "Settings", href: `/provider/${activeProviderId}/settings` },
   ];
 

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useParams } from "next/navigation";
 
 import { useWorkspaceProvider } from "@/components/providers/workspace-provider";
@@ -42,10 +42,13 @@ export default function UsageView({
   const [loading, setLoading] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
   const [selectedLog, setSelectedLog] = useState<UsageLogDetails | null>(null);
+  const requestId = useRef(0);
 
   const handleRangeChange = (nextRange: UsageRangeSelection) => {
+    const id = ++requestId.current;
     setRange(nextRange);
     setSelectedLog(null);
+    setLoadingMore(false);
     if (!workspaceId) return;
 
     const timeRange = usageRangeDates(nextRange);
@@ -59,17 +62,20 @@ export default function UsageView({
         limit: 1000,
       })
       .then((result) => {
+        if (requestId.current !== id) return;
         setLogs(result.items);
         setVisibleCount(USAGE_PAGE_SIZE);
         setTotal(result.total);
       })
       .catch((err) => {
+        if (requestId.current !== id) return;
         console.error(err);
         setLogs([]);
         setVisibleCount(USAGE_PAGE_SIZE);
         setTotal(0);
       })
       .finally(() => {
+        if (requestId.current !== id) return;
         setLoading(false);
       });
   };
@@ -80,6 +86,7 @@ export default function UsageView({
       return;
     }
     if (!workspaceId || loadingMore) return;
+    const id = requestId.current;
     setLoadingMore(true);
     const timeRange = usageRangeDates(range);
     void usageService
@@ -92,14 +99,17 @@ export default function UsageView({
         offset: logs.length,
       })
       .then((result) => {
+        if (requestId.current !== id) return;
         setLogs((prev) => [...prev, ...result.items]);
         setVisibleCount((prev) => prev + result.items.length);
         setTotal(result.total);
       })
       .catch((err) => {
+        if (requestId.current !== id) return;
         console.error(err);
       })
       .finally(() => {
+        if (requestId.current !== id) return;
         setLoadingMore(false);
       });
   };

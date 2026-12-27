@@ -40,6 +40,8 @@ export interface ClerkSessionClaim {
   isOnboardingComplete: boolean;
 }
 
+export type ProviderStatus = "enabled" | "disabled";
+
 export interface UserProvider {
   provider_id: string; // UUID
   workspace_id: string; // UUID
@@ -47,6 +49,7 @@ export interface UserProvider {
   provider_key: string;
   name: string;
   encrypted_key: string | null;
+  status: ProviderStatus;
   created_at: string; // ISO datetime
   updated_at: string; // ISO datetime
 }

@@ -51,4 +51,29 @@ export const cardService = {
     if (!res.ok) throw new Error(res.error);
     return res.data;
   },
+
+  update: async (cardId: string, input: Card): Promise<CardDetails> => {
+    const res = await apiRequest<CardDetails>(
+      ENDPOINTS.card.update(cardId),
+      "PATCH",
+      input,
+    );
+    if (!res.ok) throw new Error(res.error);
+    return res.data;
+  },
+
+  resetKey: async (cardId: string): Promise<CreateCardResponse> => {
+    const res = await apiRequest<CreateCardResponse>(
+      ENDPOINTS.card.resetKey(cardId),
+      "POST",
+    );
+    if (!res.ok) throw new Error(res.error);
+    return res.data;
+  },
+
+  delete: async (cardId: string): Promise<void> => {
+    const res = await apiRequest<void>(ENDPOINTS.card.delete(cardId), "DELETE");
+    if (!res.ok) throw new Error(res.error);
+    return res.data;
+  },
 };
