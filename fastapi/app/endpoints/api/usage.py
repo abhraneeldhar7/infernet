@@ -45,7 +45,7 @@ async def usage_logs(
     response: Response,
     card_id: list[uuid.UUID] | None = Query(default=None),
     provider_id: list[uuid.UUID] | None = Query(default=None),
-    model_id: list[str] | None = Query(default=None),
+    model_id: list[uuid.UUID] | None = Query(default=None),
     status: list[UsageStatus] | None = Query(default=None),
     from_: str | None = Query(default=None, alias="from"),
     to: str | None = None,
