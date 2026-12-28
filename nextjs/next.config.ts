@@ -13,6 +13,10 @@ const nextConfig: NextConfig = {
         protocol: "https",
         hostname: "yearlong-jon-patrilineal.ngrok-free.dev",
       },
+      {
+        protocol: "https",
+        hostname: "br-snowy-band-bdatu6ut.storage.c-8.us-east-2.aws.neon.tech",
+      },
     ],
   },
   turbopack: {
