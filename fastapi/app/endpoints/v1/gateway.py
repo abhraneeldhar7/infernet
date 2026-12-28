@@ -36,7 +36,7 @@ async def list_models(response: Response, db: AsyncSession = Depends(get_db)) ->
         entry = model.model_dump(mode="json")
         entry.update(
             {
-                "id": model.model_id,
+                "id": model.model_key,
                 "object": "model",
                 "created": int(model.created_at.timestamp()),
                 "owned_by": model.provider_key,
@@ -75,7 +75,7 @@ async def chat_completions(
     for target in targets:
         try:
             result = await gateway_service.complete(
-                db, caller.card, target.provider, payload, target.model.model_id
+                db, caller.card, target.provider, payload, target.model
             )
         except ProviderError as exc:
             last_error = exc
