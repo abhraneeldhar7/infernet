@@ -1,6 +1,6 @@
 import uuid
 
-from sqlalchemy import ARRAY, Column, String, Uuid
+from sqlalchemy import ARRAY, Column, String, UniqueConstraint, Uuid
 from sqlmodel import Field
 
 from app.core import entity
@@ -59,9 +59,9 @@ class UserProviderTable(entity.UserProvider, table=True):
 
 class ModelTable(entity.Model, table=True):
     __tablename__ = "models"
+    __table_args__ = (UniqueConstraint("provider_key", "model_key"),)
 
-    provider_key: str = Field(primary_key=True)
-    model_id: str = Field(primary_key=True)
+    model_id: uuid.UUID = Field(default_factory=uuid.uuid4, primary_key=True)
     output_modalities: list[str] = Field(
         default_factory=lambda: ["text"],
         sa_column=Column(ARRAY(String(20)), default=["text"], nullable=False),
