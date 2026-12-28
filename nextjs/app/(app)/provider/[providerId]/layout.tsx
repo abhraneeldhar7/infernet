@@ -1,9 +1,9 @@
 import { notFound } from "next/navigation";
 
 import ScreenShell from "@/components/layout/screen-shell";
-import RibbonEntityPopover from "@/components/tabs/ribbon-entity-popover";
-import ScreenRibbon from "@/components/tabs/screen-ribbon";
-import type { ScreenTab } from "@/components/tabs/screen-tabs";
+import RibbonEntityPopover from "@/components/layout/ribbon-entity-popover";
+import ScreenRibbon from "@/components/layout/screen-ribbon";
+import type { ScreenTab } from "@/components/layout/screen-tabs";
 import { bootstrapService } from "@/lib/services/bootstrap";
 import { providerService } from "@/lib/services/provider";
 
