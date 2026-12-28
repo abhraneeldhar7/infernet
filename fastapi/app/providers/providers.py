@@ -86,7 +86,7 @@ def normalise(provider_key: str, item: dict[str, Any]) -> dict[str, Any] | None:
     input_modalities = _modalities(item, "input")
     explicit_type = item.get("type") or item.get("mode")
     record: dict[str, Any] = {
-        "model_id": model_id,
+        "model_key": model_id,
         "display_name": _display_name(item, model_id, raw_id),
         "model_type": model_type(explicit_type, output_modalities) if explicit_type or output_modalities else None,
         "context_window": _int(
