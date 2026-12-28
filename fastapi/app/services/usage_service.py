@@ -2,13 +2,13 @@ import uuid
 from datetime import datetime
 from decimal import Decimal
 
-from sqlalchemy import func, select, tuple_
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlmodel import SQLModel
 from utils.helpers import utcnow
 
 from app.core import entity
-from app.core.schema import ModelTable, UsageLogTable
+from app.core.schema import UsageLogTable
 from app.providers.providers import get_provider
 from app.repositories.base import (
     card_repository,
@@ -16,6 +16,7 @@ from app.repositories.base import (
     user_provider_repository,
     user_repository,
 )
+from app.services.model_service import model_service
 
 
 class UsageLogResponse(entity.UsageLog):
@@ -48,7 +49,7 @@ class UsageService:
         workspace_id: uuid.UUID,
         card_id: uuid.UUID,
         provider_id: uuid.UUID,
-        model_id: str,
+        model_id: uuid.UUID,
         tokens: dict[str, int],
         cost_usd: Decimal,
         cost_source: entity.CostSource = entity.CostSource.CALCULATED,
@@ -101,7 +102,7 @@ class UsageService:
         to: datetime | None = None,
         card_ids: list[uuid.UUID] | None = None,
         provider_ids: list[uuid.UUID] | None = None,
-        model_ids: list[str] | None = None,
+        model_ids: list[uuid.UUID] | None = None,
         statuses: list[entity.UsageStatus] | None = None,
         limit: int = 100,
         offset: int = 0,
@@ -170,34 +171,18 @@ async def enrich_usage_logs(
         owner.user_id: owner
         for owner in await user_repository.list_in(db, "user_id", owner_ids)
     }
-    model_pairs = {
-        (providers[log.provider_id].provider_key, log.model_id)
-        for log in logs
-        if log.provider_id in providers
-    }
-    models: dict[tuple[str, str], entity.Model] = {}
-    if model_pairs:
-        rows = (
-            await db.execute(
-                select(ModelTable).where(
-                    tuple_(ModelTable.provider_key, ModelTable.model_id).in_(
-                        list(model_pairs)
-                    )
-                )
-            )
-        ).scalars()
-        models = {(row.provider_key, row.model_id): row for row in rows}
+    models: dict[uuid.UUID, entity.Model] = {}
+    for model_id in {log.model_id for log in logs}:
+        model = await model_service.get(db, model_id)
+        if model is not None:
+            models[model_id] = model
 
     details: list[UsageLogResponse] = []
     for log in logs:
         card = cards.get(log.card_id)
         provider = providers.get(log.provider_id)
         owner = owners.get(provider.owner_id) if provider is not None else None
-        model = (
-            models.get((provider.provider_key, log.model_id))
-            if provider is not None
-            else None
-        )
+        model = models.get(log.model_id)
         provider_label = ""
         if provider is not None:
             provider_definition = get_provider(provider.provider_key)
