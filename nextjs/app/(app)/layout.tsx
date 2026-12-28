@@ -1,10 +1,5 @@
-import { UserProvider } from "@/components/providers/user-provider";
-import { WorkspaceProvider } from "@/components/providers/workspace-provider";
+import { DashboardProvider } from "@/components/context/dashboard-provider";
 
 export default function AppLayout({ children }: { children: React.ReactNode }) {
-  return (
-    <UserProvider>
-      <WorkspaceProvider>{children}</WorkspaceProvider>
-    </UserProvider>
-  );
+  return <DashboardProvider>{children}</DashboardProvider>;
 }
