@@ -26,7 +26,6 @@ export function WorkspaceLogo({
       alt=""
       width={100}
       height={100}
-      unoptimized
       onClick={onClick}
       className={cn(
         "shrink-0 object-cover rounded-xs",
