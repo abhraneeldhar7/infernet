@@ -102,7 +102,7 @@ async def read_models(
     response: Response,
     provider_id: uuid.UUID | None = None,
     provider_key: str | None = None,
-    model_id: str | None = None,
+    model_id: uuid.UUID | None = None,
 ) -> Model | list[Model]:
     if provider_id is not None:
         provider = await provider_service.get(db, provider_id)
@@ -119,8 +119,8 @@ async def read_models(
     response.headers["Vary"] = "Authorization"
     response.headers["Cache-Control"] = "private, max-age=86400"
     if model_id is not None:
-        model = await model_service.get(db, provider_key, model_id)
-        if model is None:
+        model = await model_service.get(db, model_id)
+        if model is None or (provider_key is not None and model.provider_key != provider_key):
             raise NotFound("model not found")
         return model
     return await model_service.list_for_provider(db, provider_key)
