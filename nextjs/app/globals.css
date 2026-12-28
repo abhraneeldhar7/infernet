@@ -74,6 +74,7 @@
   --color-input: var(--input);
   --color-border: var(--border);
   --color-destructive: var(--destructive);
+  --color-success: var(--success);
   --color-accent-foreground: var(--accent-foreground);
   --color-accent: var(--accent);
   --color-muted-foreground: var(--muted-foreground);
@@ -168,6 +169,7 @@
   --sidebar-ring: oklch(0.708 0 0);
 
   --text-reading: #d79556;
+  --success: #10c853;
 }
 
 .dark {
@@ -203,6 +205,8 @@
   --sidebar-accent-foreground: oklch(0.985 0 0);
   --sidebar-border: oklch(1 0 0 / 10%);
   --sidebar-ring: oklch(0.556 0 0);
+
+  --success: #37d772
 }
 
 @keyframes fadeInUp {

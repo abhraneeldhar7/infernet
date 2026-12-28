@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 
-import { SSOVisuals } from "@/components/auth/SSO-visuals";
+import { SSOVisuals } from "@/components/auth/sso-visuals";
 
 export const metadata: Metadata = {
   title: "Login",

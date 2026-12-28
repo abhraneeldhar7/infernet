@@ -10,10 +10,10 @@ import CreateCardScreen from "@/components/onboarding/create-card-screen";
 import { bootstrapService } from "@/lib/services/bootstrap";
 import { userService } from "@/lib/services/user";
 import { normalizeRedirect } from "@/lib/redirect";
-import { AppLogo } from "@/components/appLogo";
+import { AppLogo } from "@/components/shared/app-logo";
 import type { ProviderInfo, UserProviderDetails } from "@/lib/services/provider";
 import type { User, Workspace } from "@/lib/entity";
-import { SSOVisuals } from "@/components/auth/SSO-visuals";
+import { SSOVisuals } from "@/components/auth/sso-visuals";
 
 type OnboardingScreen = "user-details" | "connect-provider" | "create-card";
 
@@ -50,12 +50,11 @@ function WelcomePageContent() {
   const searchParams = useSearchParams();
   const redirectUrl = normalizeRedirect(searchParams.get("redirect_url") ?? "");
 
-  const [data, setData] = useState<{ user: User; activeWorkspace: Workspace | null } | null>(null);
-  const [currentScreen, setCurrentScreen] = useState<OnboardingScreen>("user-details");
+  const [onboardingScreen, setOnboardingScreen] = useState<OnboardingScreen>("user-details");
   const [user, setUser] = useState<User | null>(null);
   const [activeWorkspace, setActiveWorkspace] = useState<Workspace | null>(null);
-  const [catalogue, setCatalogue] = useState<ProviderInfo[]>([]);
-  const [connectedUserProviders, setConnectedUserProviders] = useState<UserProviderDetails[]>([]);
+  const [workspaceProviderCatalog, setWorkspaceProviderCatalog] = useState<ProviderInfo[]>([]);
+  const [connectedWorkspaceCatalog, setConnectedWorkspaceCatalog] = useState<UserProviderDetails[]>([]);
 
   useEffect(() => {
     let mounted = true;
@@ -66,11 +65,10 @@ function WelcomePageContent() {
         activeWorkspace: bootstrap.active_workspace,
       };
     })
-      .then((result) => {
+      .then((bootstrapResult) => {
         if (mounted) {
-          setData(result);
-          setUser(result.user);
-          setActiveWorkspace(result.activeWorkspace);
+          setUser(bootstrapResult.user);
+          setActiveWorkspace(bootstrapResult.activeWorkspace);
         }
       })
       .catch((err) => {
@@ -81,7 +79,7 @@ function WelcomePageContent() {
     };
   }, []);
 
-  if (!data) {
+  if (!user||!activeWorkspace) {
     return <SSOVisuals />;
   }
 
@@ -98,32 +96,32 @@ function WelcomePageContent() {
       </div>
 
       <div className="max-w-[450px] mx-auto w-full">
-        {currentScreen === "user-details" && (
+        {onboardingScreen === "user-details" && (
           <UserDetailsScreen
-            user={user!}
-            activeWorkspace={activeWorkspace!}
+            user={user}
+            activeWorkspace={activeWorkspace}
             setUser={setUser}
-            setCatalogue={setCatalogue}
-            setConnectedUserProviders={setConnectedUserProviders}
-            setCurrentScreen={setCurrentScreen}
+            setWorkspaceProviderCatalog={setWorkspaceProviderCatalog}
+            setConnectedWorkspaceCatalog={setConnectedWorkspaceCatalog}
+            setOnboardingScreen={setOnboardingScreen}
           />
         )}
-        {currentScreen === "connect-provider" && (
+        {onboardingScreen === "connect-provider" && (
           <ConnectProviderScreen
-            activeWorkspace={activeWorkspace!}
-            catalogue={catalogue}
-            connectedUserProviders={connectedUserProviders}
-            setConnectedUserProviders={setConnectedUserProviders}
-            setCurrentScreen={setCurrentScreen}
+            activeWorkspace={activeWorkspace}
+            workspaceProviderCatalog={workspaceProviderCatalog}
+            connectedWorkspaceCatalog={connectedWorkspaceCatalog}
+            setConnectedWorkspaceCatalog={setConnectedWorkspaceCatalog}
+            setOnboardingScreen={setOnboardingScreen}
           />
         )}
-        {currentScreen === "create-card" && (
+        {onboardingScreen === "create-card" && (
           <CreateCardScreen
-            activeWorkspace={activeWorkspace!}
-            user={user!}
-            catalogue={catalogue}
-            connectedUserProviders={connectedUserProviders}
-            setConnectedUserProviders={setConnectedUserProviders}
+            activeWorkspace={activeWorkspace}
+            user={user}
+            workspaceProviderCatalog={workspaceProviderCatalog}
+            connectedWorkspaceCatalog={connectedWorkspaceCatalog}
+            setConnectedWorkspaceCatalog={setConnectedWorkspaceCatalog}
             onFinishOnboarding={handleFinishOnboarding}
           />
         )}

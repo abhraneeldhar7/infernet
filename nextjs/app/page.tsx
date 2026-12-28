@@ -1,7 +1,7 @@
 import Link from "next/link";
 
 import { Button } from "@/components/ui/button";
-import { AppLogo } from "@/components/appLogo";
+import { AppLogo } from "@/components/shared/app-logo";
 
 export default function Home() {
   return (
