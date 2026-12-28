@@ -1,35 +1,27 @@
 import uuid
 from datetime import datetime
 
-from sqlalchemy import and_, func, or_, select, tuple_
+from sqlalchemy import and_, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlmodel import Field
 from utils.helpers import utcnow
 
 from app.core import entity
 from app.core.cache import get_cache
 from app.core.crypto import card_keys
-from app.core.schema import ModelTable, UsageLogTable
-from app.repositories.base import (
-    card_repository,
-    user_provider_repository,
-    user_repository,
-)
-from app.services.errors import NotFound
+from app.core.schema import UsageLogTable
+from app.repositories.base import card_repository
+from app.services.errors import AppError, NotFound
+from app.services.model_service import model_service
+from app.services.provider_service import provider_service
 from app.services.system_log_service import log_action
-
-
-class CardInferenceResponse(entity.CardInference):
-    provider_name: str
-    provider_key: str
-    model_name: str | None = None
+from app.services.user_service import user_service
 
 
 class CardResponse(entity.Card):
     key_hash: str | None = None
-    inference: list[CardInferenceResponse] = Field(default_factory=list)
-    owner: entity.User
+    owner: entity.User | None = None
     used_tokens: int | None = None
+    model_name: str | None = None
 
 
 def _window_start(window: entity.TokenLimitWindow | None, now: datetime) -> datetime | None:
@@ -77,76 +69,41 @@ class CardService:
         self,
         db: AsyncSession,
         cards: list[entity.Card],
+        *,
+        include_owner: bool = True,
     ) -> list[CardResponse]:
         if not cards:
             return []
 
         used_tokens = await self._used_tokens_for_cards(db, cards)
-        owner_ids = {card.owner_id for card in cards}
-        provider_ids = {
-            entry.provider_id for card in cards for entry in card.inference
-        }
-
-        owners = {
-            owner.user_id: owner
-            for owner in await user_repository.list_in(db, "user_id", owner_ids)
-        }
-        providers = {
-            provider.provider_id: provider
-            for provider in await user_provider_repository.list_in(
-                db, "provider_id", provider_ids
-            )
-        }
-
-        model_pairs = {
-            (providers[entry.provider_id].provider_key, entry.model_id)
-            for card in cards
-            for entry in card.inference
-            if entry.provider_id in providers
-        }
-        models: dict[tuple[str, str], entity.Model] = {}
-        if model_pairs:
-            rows = (
-                await db.execute(
-                    select(ModelTable).where(
-                        tuple_(ModelTable.provider_key, ModelTable.model_id).in_(
-                            list(model_pairs)
-                        )
-                    )
-                )
-            ).scalars()
-            models = {(row.provider_key, row.model_id): row for row in rows}
-
-        details: list[CardResponse] = []
+        owners: dict[str, entity.User] = {}
+        if include_owner:
+            for owner_id in {card.owner_id for card in cards}:
+                owner = await user_service.get(db, owner_id)
+                if owner is not None:
+                    owners[owner_id] = owner
+        model_names: dict[uuid.UUID, str] = {}
         for card in cards:
-            owner = owners[card.owner_id]
-            inference: list[CardInferenceResponse] = []
-            for entry in card.inference:
-                provider = providers.get(entry.provider_id)
-                model = (
-                    models.get((provider.provider_key, entry.model_id))
-                    if provider is not None
-                    else None
-                )
-                inference.append(
-                    CardInferenceResponse(
-                        provider_id=entry.provider_id,
-                        model_id=entry.model_id,
-                        provider_name=provider.name if provider is not None else "",
-                        provider_key=provider.provider_key if provider is not None else "",
-                        model_name=model.display_name if model is not None else None,
-                    )
-                )
-            details.append(
-                CardResponse(
-                    **card.model_dump(exclude={"inference", "key_hash"}),
-                    key_hash=None,
-                    inference=inference,
-                    owner=owner,
-                    used_tokens=used_tokens.get(card.card_id),
-                )
+            if card.mode != entity.InferenceMode.FIXED or not card.fixed_model_id:
+                continue
+            if card.fixed_model_id in model_names:
+                continue
+            model = await model_service.get(db, card.fixed_model_id)
+            if model is not None:
+                model_names[card.fixed_model_id] = model.display_name
+
+        return [
+            CardResponse(
+                **card.model_dump(exclude={"key_hash"}),
+                key_hash=None,
+                owner=owners.get(card.owner_id) if include_owner else None,
+                used_tokens=used_tokens.get(card.card_id),
+                model_name=model_names.get(card.fixed_model_id)
+                if card.mode == entity.InferenceMode.FIXED and card.fixed_model_id
+                else None,
             )
-        return details
+            for card in cards
+        ]
 
     async def list_for_workspace(
         self,
@@ -156,12 +113,8 @@ class CardService:
     ) -> list[CardResponse]:
         cards = await card_repository.list(db, workspace_id=workspace_id)
         if provider_id is not None:
-            cards = [
-                card
-                for card in cards
-                if any(entry.provider_id == provider_id for entry in card.inference)
-            ]
-        return await self._details_for_cards(db, cards)
+            cards = [card for card in cards if provider_id in card.allowed_provider_ids]
+        return await self._details_for_cards(db, cards, include_owner=False)
 
     async def get_by_id(self, db: AsyncSession, card_id: uuid.UUID) -> entity.Card:
         cache = get_cache()
@@ -188,6 +141,19 @@ class CardService:
             return None
         return card
 
+    async def _validated_provider_ids(
+        self,
+        db: AsyncSession,
+        workspace_id: uuid.UUID,
+        provider_ids: list[uuid.UUID],
+    ) -> list[uuid.UUID]:
+        unique_ids = list(dict.fromkeys(provider_ids))
+        for provider_id in unique_ids:
+            provider = await provider_service.get(db, provider_id)
+            if provider is None or provider.workspace_id != workspace_id:
+                raise AppError("provider does not belong to this workspace")
+        return unique_ids
+
     async def create(
         self,
         db: AsyncSession,
@@ -195,12 +161,17 @@ class CardService:
         *,
         owner_id: str,
         name: str,
-        inference: list[entity.CardInference],
+        mode: entity.InferenceMode,
+        allowed_provider_ids: list[uuid.UUID],
+        fixed_model_id: uuid.UUID | None,
         status: entity.CardStatus,
         token_limit: int | None = None,
         token_limit_window: entity.TokenLimitWindow | None = None,
         actor_id: str | None = None,
     ) -> tuple[CardResponse, str]:
+        allowed_provider_ids = await self._validated_provider_ids(
+            db, workspace_id, allowed_provider_ids
+        )
         api_key = card_keys().generate()
         now = utcnow()
         card = await card_repository.create(
@@ -209,7 +180,9 @@ class CardService:
                 workspace_id=workspace_id,
                 owner_id=owner_id,
                 name=name,
-                inference=inference,
+                mode=mode,
+                allowed_provider_ids=allowed_provider_ids,
+                fixed_model_id=fixed_model_id,
                 status=status,
                 key_hash=card_keys().hash(api_key),
                 token_limit=token_limit,
@@ -256,6 +229,10 @@ class CardService:
             for key, value in changes.items()
             if key not in {"card_id", "workspace_id", "created_at"}
         }
+        if "allowed_provider_ids" in update_data:
+            update_data["allowed_provider_ids"] = await self._validated_provider_ids(
+                db, card.workspace_id, update_data["allowed_provider_ids"]
+            )
         updated = await card_repository.update(db, card, {**update_data, "updated_at": utcnow()})
         await get_cache().invalidate_card(str(updated.card_id), old_hash)
         log_action(
