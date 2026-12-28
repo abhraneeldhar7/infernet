@@ -23,8 +23,8 @@ class Cache:
     def _user_key(self, user_id: str) -> str:
         return f"user:{user_id}"
 
-    def _model_key(self, provider_key: str, model_id: str) -> str:
-        return f"model:{provider_key}:{model_id}"
+    def _model_key(self, model_id: str) -> str:
+        return f"model:{model_id}"
 
     def _provider_key(self, provider_id: str) -> str:
         return f"provider:id:{provider_id}"
@@ -63,18 +63,18 @@ class Cache:
     async def invalidate_user(self, user_id: str) -> None:
         await self._redis.delete(self._user_key(user_id))
 
-    # Model cache (provider_key:model_id as single entity, TTL only)
-    async def get_model(self, provider_key: str, model_id: str) -> Model | None:
-        data = await self._redis.get(self._model_key(provider_key, model_id))
+    # Model cache (by model id)
+    async def get_model(self, model_id: str) -> Model | None:
+        data = await self._redis.get(self._model_key(model_id))
         if data is None:
             return None
         return self._deserialize(data, Model)
 
-    async def set_model(self, provider_key: str, model_id: str, model: Model) -> None:
-        await self._redis.set(self._model_key(provider_key, model_id), self._serialize(model), ex=self._ttl)
+    async def set_model(self, model: Model) -> None:
+        await self._redis.set(self._model_key(str(model.model_id)), self._serialize(model), ex=self._ttl)
 
-    async def invalidate_models(self, provider_key: str, model_ids: Iterable[str]) -> None:
-        keys = [self._model_key(provider_key, model_id) for model_id in model_ids]
+    async def invalidate_models(self, model_ids: Iterable[str]) -> None:
+        keys = [self._model_key(model_id) for model_id in model_ids]
         if keys:
             await self._redis.delete(*keys)
 
