@@ -55,8 +55,9 @@ export interface UserProvider {
 }
 
 export interface Model {
+  model_id: string; // UUID
   provider_key: string;
-  model_id: string;
+  model_key: string;
   display_name: string;
   model_type: string;
   context_window: number | null;
@@ -88,17 +89,16 @@ export type CardStatus = "active" | "paused";
 
 export type TokenLimitWindow = "day" | "month";
 
-export interface CardInference {
-  provider_id: string; // UUID
-  model_id: string;
-}
+export type InferenceMode = "auto" | "free" | "fixed";
 
 export interface Card {
   card_id: string; // UUID
   workspace_id: string; // UUID
   owner_id: string;
   name: string;
-  inference: CardInference[];
+  mode: InferenceMode;
+  allowed_provider_ids: string[]; // UUIDs
+  fixed_model_id: string | null; // UUID
   status: CardStatus;
   key_hash: string;
   token_limit: number | null;
@@ -116,7 +116,7 @@ export interface UsageLog {
   workspace_id: string; // UUID
   card_id: string; // UUID
   provider_id: string; // UUID
-  model_id: string;
+  model_id: string; // UUID
   status: UsageStatus;
   http_status: number | null;
   error_code: string | null;

@@ -1,19 +1,17 @@
 import { apiRequest } from "@/lib/api/client";
 import { ENDPOINTS } from "@/lib/endpoints";
-import type { Card, CardInference } from "@/lib/entity";
+import type { Card } from "@/lib/entity";
 import type { UserSummary } from "@/lib/services/user";
 
-export type CardInferenceDetails = CardInference & {
-  provider_name: string;
-  provider_key: string;
+export type CardSummary = Omit<Card, "key_hash"> & {
+  key_hash: null;
+  owner: UserSummary | null;
+  used_tokens: number | null;
   model_name: string | null;
 };
 
-export type CardDetails = Omit<Card, "key_hash" | "inference"> & {
-  key_hash: null;
-  inference: CardInferenceDetails[];
+export type CardDetails = CardSummary & {
   owner: UserSummary;
-  used_tokens: number | null;
 };
 
 export type CreateCardResponse = {
@@ -23,13 +21,13 @@ export type CreateCardResponse = {
 
 export type CreateCardInput = Pick<
   Card,
-  "workspace_id" | "owner_id" | "key_hash" | "name" | "inference"
+  "workspace_id" | "owner_id" | "key_hash" | "name" | "mode" | "allowed_provider_ids" | "fixed_model_id"
 > &
   Partial<Pick<Card, "status" | "token_limit" | "token_limit_window">>;
 
 export const cardService = {
-  list: async (workspaceId: string, providerId?: string): Promise<CardDetails[]> => {
-    const res = await apiRequest<CardDetails[]>(
+  list: async (workspaceId: string, providerId?: string): Promise<CardSummary[]> => {
+    const res = await apiRequest<CardSummary[]>(
       ENDPOINTS.card.list(workspaceId, providerId),
     );
     if (!res.ok) throw new Error(res.error);

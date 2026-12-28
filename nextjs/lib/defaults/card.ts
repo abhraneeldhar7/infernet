@@ -1,5 +1,4 @@
-import type { CardInferenceDetails, CardDetails } from "@/lib/services/card";
-import type { TokenLimitWindow, User, Workspace } from "@/lib/entity";
+import type { InferenceMode } from "@/lib/entity";
 
 export const NEW_CARD_DEFAULTS = {
   name: "Card Name",
@@ -8,39 +7,34 @@ export const NEW_CARD_DEFAULTS = {
   token_limit_window: "day" as const,
 };
 
-export function buildPreviewCard({
-  activeWorkspace,
-  user,
-  name,
-  inference,
-  tokenLimit,
-  tokenWindow,
-}: {
-  activeWorkspace: Workspace;
-  user: User;
+export type PreviewCard = {
   name: string;
-  inference: CardInferenceDetails[];
+  mode: InferenceMode;
+  fixed_model_id: string | null;
+  model_name: string | null;
+  used_tokens: number;
+  token_limit: number | null;
+};
+
+export function buildPreviewCard({
+  name,
+  mode,
+  fixedModelId,
+  modelName,
+  tokenLimit,
+}: {
+  name: string;
+  mode: InferenceMode;
+  fixedModelId: string | null;
+  modelName: string | null;
   tokenLimit: number | null;
-  tokenWindow: TokenLimitWindow | null;
-}): CardDetails {
-  const now = new Date().toISOString();
+}): PreviewCard {
   return {
-    card_id: "",
-    workspace_id: activeWorkspace.workspace_id,
-    owner_id: user.user_id,
-    owner: {
-      user_id: user.user_id,
-      name: user.name,
-      avatar_url: user.avatar_url,
-    },
     name,
-    inference,
+    mode,
+    fixed_model_id: fixedModelId,
+    model_name: modelName,
     used_tokens: 0,
-    status: NEW_CARD_DEFAULTS.status,
-    key_hash: null,
     token_limit: tokenLimit,
-    token_limit_window: tokenLimit === null ? null : tokenWindow,
-    created_at: now,
-    updated_at: now,
   };
 }
