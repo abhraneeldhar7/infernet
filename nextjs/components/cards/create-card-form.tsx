@@ -41,6 +41,7 @@ import { ProviderLogo } from "@/components/ui/provider-logo";
 import { Field, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Spinner } from "@/components/ui/spinner";
 import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
 
@@ -77,6 +78,7 @@ export function useCreateCardForm({
     setCard((previous) => ({ ...previous, ...updates }));
   };
   const [modelsByProvider, setModelsByProvider] = useState<Record<string, Model[]>>({});
+  const [modelsLoading, setModelsLoading] = useState(false);
   const [apiKey, setApiKey] = useState<string | null>(null);
   const [connectProviderKey, setConnectProviderKey] = useState<string | null>(null);
   const [stepDirection, setStepDirection] = useState<CreateCardStepDirection>("forward");
@@ -87,23 +89,37 @@ export function useCreateCardForm({
   const connectProvider = catalogue.find((item) => item.provider_data.key === connectProviderKey) ?? null;
 
   useEffect(() => {
-    if (card.mode !== "fixed") return;
+    if (card.mode !== "fixed") {
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      setModelsLoading(false);
+      return;
+    }
     let active = true;
-    for (const providerId of card.allowed_provider_ids) {
+    const uncachedIds = card.allowed_provider_ids.filter(
+      (id) => !(id in modelsByProvider),
+    );
+    if (uncachedIds.length === 0) return;
+    setModelsLoading(true);
+    let completed = 0;
+    for (const providerId of uncachedIds) {
       void providerService
         .models(providerId)
         .then((models) => {
           if (!active) return;
           setModelsByProvider((previous) => ({ ...previous, [providerId]: models }));
+          completed++;
+          if (completed === uncachedIds.length) setModelsLoading(false);
         })
         .catch((caught) => {
+          completed++;
+          if (completed === uncachedIds.length) setModelsLoading(false);
           toast.error(getErrorMessage(caught, "Failed to load models"));
         });
     }
     return () => {
       active = false;
     };
-  }, [card.allowed_provider_ids, card.mode]);
+  }, [card.allowed_provider_ids, card.mode, modelsByProvider]);
 
   const toggleProvider = (providerId: string, checked: boolean) => {
     setCard((previous) => {
@@ -148,7 +164,10 @@ export function useCreateCardForm({
     tokenLimit: card.token_limit,
   });
 
-  const canSubmit = card.allowed_provider_ids.length > 0 && !loading;
+  const canSubmit =
+    card.allowed_provider_ids.length > 0 &&
+    (card.mode !== "fixed" || card.fixed_model_id !== null) &&
+    !loading;
 
   const submit = async () => {
     if (loading || !canSubmit) return;
@@ -230,6 +249,7 @@ export function useCreateCardForm({
     toggleProvider,
     modelOptions,
     selectedFixedModel,
+    modelsLoading,
     modelsByProvider,
     previewCard,
     canSubmit,
@@ -265,6 +285,8 @@ type CreateCardFormProps = {
 };
 
 export default function CreateCardForm({ form }: CreateCardFormProps) {
+  const [showAdvanced, setShowAdvanced] = useState(false);
+
   return (
     <form
       className="mt-5"
@@ -282,6 +304,7 @@ export default function CreateCardForm({ form }: CreateCardFormProps) {
               id="card-name"
               placeholder="name of your app"
               value={form.card.name}
+              disabled={form.loading}
               onChange={(event) => form.updateCard({ name: event.target.value })}
             />
           </Field>
@@ -295,6 +318,7 @@ export default function CreateCardForm({ form }: CreateCardFormProps) {
                   form.updateCard({ mode: value });
                 }
               }}
+              disabled={form.loading}
             >
               <SelectTrigger id="mode-select" className="w-full h-9">
                 <SelectValue placeholder="Select mode" />
@@ -323,12 +347,16 @@ export default function CreateCardForm({ form }: CreateCardFormProps) {
                   Select at least one allowed provider
                 </p>
               ) : (
-                <ModelPicker
-                  id="fixed-model-select"
-                  models={form.modelOptions}
-                  selected={form.selectedFixedModel}
-                  onSelect={(modelId) => form.updateCard({ fixed_model_id: modelId })}
-                />
+                <div className="flex items-center gap-2">
+                  {form.modelsLoading && <Spinner size={14} />}
+                  <ModelPicker
+                    id="fixed-model-select"
+                    models={form.modelOptions}
+                    selected={form.selectedFixedModel}
+                    disabled={form.modelsLoading || form.loading}
+                    onSelect={(modelId) => form.updateCard({ fixed_model_id: modelId })}
+                  />
+                </div>
               )}
             </Field>
           )}
@@ -340,13 +368,14 @@ export default function CreateCardForm({ form }: CreateCardFormProps) {
                 <p className="text-sm text-muted-foreground">No providers connected</p>
               )}
               {form.connectedUserProviders.map((provider) => (
-                <div key={provider.provider_id} className="flex items-center justify-between gap-2">
+                <div key={provider.provider_id} className="flex items-center justify-between gap-2 py-1">
                   <div className="flex items-center gap-3">
                     <ProviderLogo providerKey={provider.provider_key} size="sm" />
                     <span className="text-sm leading-none">{provider.name}</span>
                   </div>
                   <Switch
                     checked={form.card.allowed_provider_ids.includes(provider.provider_id)}
+                    disabled={form.loading}
                     onCheckedChange={(checked) =>
                       form.toggleProvider(provider.provider_id, checked)
                     }
@@ -356,7 +385,98 @@ export default function CreateCardForm({ form }: CreateCardFormProps) {
             </div>
           </div>
 
-          <AdvancedCardFields form={form} />
+          <div className="items-center gap-2 w-full flex">
+            <div className="w-5 border-t" />
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              disabled={form.loading}
+              onClick={() => setShowAdvanced((previous) => !previous)}
+            >
+              Advanced
+              <TriangleIcon fill="var(--foreground)" className={cn("size-2 transition-all", showAdvanced ? "rotate-0" : "rotate-180")} />
+            </Button>
+            <div className="flex-1 border-t " />
+          </div>
+
+          {showAdvanced && (
+            <>
+              <ProviderConnectPopover form={form} />
+              <Field className="w-full">
+                <div className="flex gap-3 w-full items-start">
+                  <div className="space-y-4 flex-1">
+                    <div className="flex items-center gap-3 md:flex-row flex-col justify-between md:text-right text-center">
+                      <div className="flex gap-3 items-center">
+                        <Label htmlFor="token-limit">Token Limit</Label>
+                        <Switch
+                          defaultChecked={false}
+                          checked={form.card.token_limit !== null}
+                          disabled={form.loading}
+                          onCheckedChange={(checked) =>
+                            form.updateCard({
+                              token_limit: checked ? NEW_CARD_DEFAULTS.token_limit : null,
+                            })
+                          }
+                        />
+                      </div>
+                      <p className="text-sm text-muted-foreground">
+                        {form.card.token_limit === null
+                          ? "No token limit on this card"
+                          : form.card.token_limit_window
+                            ? `Limit is ${formatNumber(form.card.token_limit)} tokens per ${form.card.token_limit_window}`
+                            : `Limit is ${formatNumber(form.card.token_limit)} tokens forever`}
+                      </p>
+                    </div>
+                    {form.card.token_limit !== null && (
+                      <div className="flex items-center">
+                        <Input
+                          id="token-limit"
+                          type="text"
+                          inputMode="numeric"
+                          placeholder="token limit"
+                          value={form.card.token_limit}
+                          disabled={form.loading}
+                          onChange={(event) => {
+                            const digits = event.target.value.replace(/\D/g, "");
+                            form.updateCard({
+                              token_limit: digits === "" ? 0 : Math.max(0, Number(digits)),
+                            });
+                          }}
+                          className="w-full md:w-fit rounded-r-[0px]"
+                        />
+                        <Select
+                          items={windowItems}
+                          value={form.card.token_limit_window ?? "forever"}
+                          disabled={form.loading}
+                          onValueChange={(value) => {
+                            if (value === "day" || value === "month") {
+                              form.updateCard({ token_limit_window: value });
+                            } else if (value === "forever") {
+                              form.updateCard({ token_limit_window: null });
+                            }
+                          }}
+                        >
+                          <SelectTrigger id="limit-window-select" className="w-fit h-9 rounded-l-[0px]">
+                            <SelectValue placeholder="window" />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectGroup>
+                              {windowItems.map((item) => (
+                                <SelectItem key={item.value} value={item.value}>
+                                  {item.label}
+                                </SelectItem>
+                              ))}
+                            </SelectGroup>
+                          </SelectContent>
+                        </Select>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              </Field>
+            </>
+          )}
         </div>
       </FieldGroup>
     </form>
@@ -405,6 +525,7 @@ function ProviderConnectPopover({ form }: { form: CreateCardFormState }) {
                 <Button
                   type="button"
                   size="sm"
+                  disabled={form.loading}
                   onClick={() => {
                     setPopoverOpen(false);
                     form.startConnect(provider_data.key);
@@ -421,106 +542,6 @@ function ProviderConnectPopover({ form }: { form: CreateCardFormState }) {
   );
 }
 
-function AdvancedCardFields({ form }: { form: CreateCardFormState }) {
-  const [showAdvanced, setShowAdvanced] = useState(false);
-
-  return (
-    <>
-      <div className="items-center gap-2 w-full flex">
-        <div className="w-5 border-t" />
-        <Button
-          type="button"
-          variant="ghost"
-          size="sm"
-          onClick={() => setShowAdvanced((previous) => !previous)}
-        >
-          Advanced
-          <TriangleIcon fill="var(--foreground)" className={cn("size-2 transition-all", showAdvanced ? "rotate-0" : "rotate-180")} />
-        </Button>
-        <div className="flex-1 border-t " />
-      </div>
-
-      {showAdvanced && (
-        <>
-          <ProviderConnectPopover form={form} />
-          <Field className="w-full">
-            <div className="flex gap-3 w-full">
-              <div className="space-y-1.5 flex-1">
-                <div className="flex items-center gap-3 md:flex-row flex-col justify-between">
-                  <div className="flex gap-3 items-center">
-                    <Label htmlFor="token-limit">Token Limit</Label>
-                    <Switch
-                      defaultChecked={false}
-                      checked={form.card.token_limit !== null}
-                      onCheckedChange={(checked) =>
-                        form.updateCard({
-                          token_limit: checked ? NEW_CARD_DEFAULTS.token_limit : null,
-                        })
-                      }
-                    />
-                  </div>
-                  <p className={cn("text-sm text-muted-foreground text-center", form.card.token_limit === null && "text-left")}>
-                    {form.card.token_limit === null
-                      ? "No token limit on this card"
-                      : form.card.token_limit_window
-                        ? `Limit is ${formatNumber(form.card.token_limit)} tokens per ${form.card.token_limit_window}`
-                        : `Limit is ${formatNumber(form.card.token_limit)} tokens forever`}
-                  </p>
-                </div>
-                {form.card.token_limit !== null && (
-                  <Input
-                    id="token-limit"
-                    type="text"
-                    inputMode="numeric"
-                    placeholder="token limit"
-                    value={form.card.token_limit}
-                    onChange={(event) => {
-                      const digits = event.target.value.replace(/\D/g, "");
-                      form.updateCard({
-                        token_limit: digits === "" ? 0 : Math.max(0, Number(digits)),
-                      });
-                    }}
-                    className="h-8.5"
-                  />
-                )}
-              </div>
-              {form.card.token_limit !== null && (
-                <div className="space-y-1.5 flex-1">
-                  <FieldLabel htmlFor="limit-window-select">Limit window</FieldLabel>
-                  <Select
-                    items={windowItems}
-                    value={form.card.token_limit_window ?? "forever"}
-                    onValueChange={(value) => {
-                      if (value === "day" || value === "month") {
-                        form.updateCard({ token_limit_window: value });
-                      } else if (value === "forever") {
-                        form.updateCard({ token_limit_window: null });
-                      }
-                    }}
-                  >
-                    <SelectTrigger id="limit-window-select" className="w-full">
-                      <SelectValue placeholder="Select window" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectGroup>
-                        {windowItems.map((item) => (
-                          <SelectItem key={item.value} value={item.value}>
-                            {item.label}
-                          </SelectItem>
-                        ))}
-                      </SelectGroup>
-                    </SelectContent>
-                  </Select>
-                </div>
-              )}
-            </div>
-
-          </Field>
-        </>
-      )}
-    </>
-  );
-}
 
 export function CreateCardProviderConnectDialog({
   activeWorkspaceId,
@@ -658,7 +679,7 @@ export function CreateCardButton({
     <Button
       type="button"
       disabled={disabled}
-      className={cn("w-full mt-4", className)}
+      className={cn("w-full", className)}
       size="lg"
       loading={loading}
       onClick={onClick}
