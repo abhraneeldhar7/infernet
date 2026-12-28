@@ -19,18 +19,18 @@ type UserDetailsScreenProps = {
   user: User;
   activeWorkspace: Workspace;
   setUser: (user: User) => void;
-  setCatalogue: Dispatch<SetStateAction<ProviderInfo[]>>;
-  setConnectedUserProviders: Dispatch<SetStateAction<UserProviderDetails[]>>;
-  setCurrentScreen: (screen: "user-details" | "connect-provider" | "create-card") => void;
+  setWorkspaceProviderCatalog: Dispatch<SetStateAction<ProviderInfo[]>>;
+  setConnectedWorkspaceCatalog: Dispatch<SetStateAction<UserProviderDetails[]>>;
+  setOnboardingScreen: (screen: "user-details" | "connect-provider" | "create-card") => void;
 };
 
 export function UserDetailsScreen({
   user,
   activeWorkspace,
   setUser,
-  setCatalogue,
-  setConnectedUserProviders,
-  setCurrentScreen,
+  setWorkspaceProviderCatalog,
+  setConnectedWorkspaceCatalog,
+  setOnboardingScreen,
 }: UserDetailsScreenProps) {
   const { getToken } = useAuth();
   const [name, setName] = useState(user.name);
@@ -51,15 +51,15 @@ export function UserDetailsScreen({
     setLoading(true);
     try {
       await getToken({ skipCache: true });
-      const updated = await userService.update({ name: trimmed, image: image ?? undefined });
-      setUser(updated);
-      const [catalogue, userProviders] = await Promise.all([
+      const updatedUser = await userService.update({ name: trimmed, image: image ?? undefined });
+      setUser(updatedUser);
+      const [workspaceProviderCatalog, connectedWorkspaceCatalog] = await Promise.all([
         providerService.catalogue(),
         providerService.list(activeWorkspace.workspace_id),
       ]);
-      setCatalogue(catalogue);
-      setConnectedUserProviders(userProviders);
-      setCurrentScreen("connect-provider");
+      setWorkspaceProviderCatalog(workspaceProviderCatalog);
+      setConnectedWorkspaceCatalog(connectedWorkspaceCatalog);
+      setOnboardingScreen("connect-provider");
     } catch (caught) {
       setError(getErrorMessage(caught, "Failed to update your name"));
     } finally {
@@ -81,16 +81,16 @@ export function UserDetailsScreen({
                 alt="Profile picture"
                 width={500}
                 height={500}
-                unoptimized
-                onClick={() => fileInput.current?.click()}
-                className="w-25 h-25 cursor-pointer rounded-md object-cover shadow-md"
+                onClick={loading ? undefined : () => fileInput.current?.click()}
+                className="w-25 h-25 rounded-md object-cover shadow-md"
               />
             ) : (
               <button
                 type="button"
                 aria-label="Pick a profile picture"
+                disabled={loading}
                 onClick={() => fileInput.current?.click()}
-                className="size-24 cursor-pointer rounded-full bg-muted"
+                className="size-24 rounded-full bg-muted"
               />
             )}
             <input

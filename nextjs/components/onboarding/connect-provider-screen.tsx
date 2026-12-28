@@ -8,8 +8,8 @@ import type { ProviderInfo, UserProviderDetails } from "@/lib/services/provider"
 import type { Workspace } from "@/lib/entity";
 import { cn } from "@/lib/utils";
 import { getErrorMessage } from "@/lib/errors";
-import { Button } from "../ui/button";
-import { ProviderLogo } from "../ui/provider-logo";
+import { Button } from "@/components/ui/button";
+import { ProviderLogo } from "@/components/ui/provider-logo";
 import {
   Dialog,
   DialogContent,
@@ -17,46 +17,52 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from "../ui/dialog";
+} from "@/components/ui/dialog";
 import { XIcon } from "lucide-react";
-import ConnectProviderDialog from "@/components/dashboard/providers/connect-provider-dialog";
+import ConnectProviderDialog from "@/components/providers/connect-provider-dialog";
+import ScreenTitle from "../shared/screen-title";
 
 type ConnectProviderScreenProps = {
   activeWorkspace: Workspace;
-  catalogue: ProviderInfo[];
-  connectedUserProviders: UserProviderDetails[];
-  setConnectedUserProviders: Dispatch<SetStateAction<UserProviderDetails[]>>;
-  setCurrentScreen: (screen: "connect-provider" | "create-card") => void;
+  workspaceProviderCatalog: ProviderInfo[];
+  connectedWorkspaceCatalog: UserProviderDetails[];
+  setConnectedWorkspaceCatalog: Dispatch<SetStateAction<UserProviderDetails[]>>;
+  setOnboardingScreen: (screen: "connect-provider" | "create-card") => void;
 };
 
 export default function ConnectProviderScreen({
   activeWorkspace,
-  catalogue,
-  connectedUserProviders,
-  setConnectedUserProviders,
-  setCurrentScreen,
+  workspaceProviderCatalog,
+  connectedWorkspaceCatalog,
+  setConnectedWorkspaceCatalog,
+  setOnboardingScreen,
 }: ConnectProviderScreenProps) {
   const [openConnectKey, setOpenConnectKey] = useState<string | null>(null);
   const [openDisconnectConfirmKey, setOpenDisconnectConfirmKey] = useState<string | null>(null);
   const [disconnectLoading, setDisconnectLoading] = useState<string | null>(null);
 
   const isConnected = (providerKey: string) =>
-    connectedUserProviders.some((p) => p.provider_key === providerKey);
+    connectedWorkspaceCatalog.some((provider) => provider.provider_key === providerKey);
 
-  const connectedCount = connectedUserProviders.length;
+  const connectedCount = connectedWorkspaceCatalog.length;
 
-  const handleDisconnect = async (key: string) => {
-    if (disconnectLoading === key) return;
+  const handleDisconnect = async (providerKey: string) => {
+    if (disconnectLoading === providerKey) return;
 
-    const linked = connectedUserProviders.find((p) => p.provider_key === key);
-    if (!linked) return;
+    const connectedProvider = connectedWorkspaceCatalog.find(
+      (provider) => provider.provider_key === providerKey,
+    );
+    if (!connectedProvider) return;
 
-    setDisconnectLoading(key);
+    setDisconnectLoading(providerKey);
     try {
-      await providerService.delete(linked.provider_id);
+      await providerService.delete(connectedProvider.provider_id);
 
-      setConnectedUserProviders((prev: UserProviderDetails[]) =>
-        prev.filter((p: UserProviderDetails) => p.provider_id !== linked.provider_id),
+      setConnectedWorkspaceCatalog((previous: UserProviderDetails[]) =>
+        previous.filter(
+          (provider: UserProviderDetails) =>
+            provider.provider_id !== connectedProvider.provider_id,
+        ),
       );
 
       setOpenDisconnectConfirmKey(null);
@@ -69,13 +75,11 @@ export default function ConnectProviderScreen({
 
   return (
     <div className="w-full flex flex-col gap-5 relative overflow-hidden pt-30 pb-20">
-      <div className="space-y-2">
-        <h1 className="text-xl fadeInUp leading-none">Connect your providers</h1>
-        <p className="text-sm text-muted-foreground">Add at-least one provider to begin using infernet. Your api keys are encrypted in database, don&apos;t worry.</p>
-      </div>
+
+      <ScreenTitle title="Connect your providers" description="Add at-least one provider to begin using infernet. Your api keys are encrypted in database, don't worry." />
 
       <div className="flex flex-col gap-1 w-full">
-        {catalogue.map(({ provider_data, models_count }) => {
+        {workspaceProviderCatalog.map(({ provider_data, models_count }) => {
           const isLinked = isConnected(provider_data.key);
 
           return (
@@ -134,14 +138,17 @@ export default function ConnectProviderScreen({
                       open={openConnectKey === provider_data.key}
                       onOpenChange={(next) => setOpenConnectKey(next ? provider_data.key : null)}
                       onConnected={(updated) => {
-                        setConnectedUserProviders((prev: UserProviderDetails[]) => {
-                          const existing = prev.findIndex((p: UserProviderDetails) => p.provider_id === updated.provider_id);
-                          if (existing >= 0) {
-                            const next = [...prev];
-                            next[existing] = updated;
-                            return next;
+                        setConnectedWorkspaceCatalog((previous: UserProviderDetails[]) => {
+                          const existingIndex = previous.findIndex(
+                            (provider: UserProviderDetails) =>
+                              provider.provider_id === updated.provider_id,
+                          );
+                          if (existingIndex >= 0) {
+                            const nextCatalog = [...previous];
+                            nextCatalog[existingIndex] = updated;
+                            return nextCatalog;
                           }
-                          return [...prev, updated];
+                          return [...previous, updated];
                         });
                       }}
                     />
@@ -153,11 +160,11 @@ export default function ConnectProviderScreen({
         })}
       </div>
 
-      <div className={cn("fixed transition-all z-5 left-0 w-full py-5 backdrop-blur-[30px] bottom-0 w-full", connectedCount === 0 && "bottom-[-100px]")}>
+      <div className={cn("fixed transition-all z-5 left-0 w-full p-5 backdrop-blur-[30px] bottom-0 w-full", connectedCount === 0 && "bottom-[-100px]")}>
         <div className="mx-auto max-w-[450px]">
           <Button disabled={connectedCount === 0} className="w-full" size="lg" onClick={() => {
             if (connectedCount == 0) return;
-            setCurrentScreen("create-card")
+            setOnboardingScreen("create-card")
           }}>
             Continue
           </Button>
