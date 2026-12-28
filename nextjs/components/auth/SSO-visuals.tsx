@@ -4,7 +4,7 @@ import { useEffect } from "react";
 import { useRouter } from "next/navigation";
 
 import { APP_HOME_ROUTE } from "@/lib/redirect";
-import { AppLogo } from "../appLogo";
+import { AppLogo } from "@/components/shared/app-logo";
 import { AuthenticateWithRedirectCallback } from "@clerk/nextjs";
 
 export function SSOVisuals({ enable = false }: { enable?: boolean }) {

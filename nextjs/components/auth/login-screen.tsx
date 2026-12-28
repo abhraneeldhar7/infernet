@@ -4,8 +4,8 @@ import { useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { toast } from "sonner";
 import { useClerk } from "@clerk/nextjs";
-import { GithubLogo } from "@/components/shared/github-logo";
-import { GoogleLogo } from "@/components/shared/google-logo";
+import { GithubLogo } from "@/components/auth/github-logo";
+import { GoogleLogo } from "@/components/auth/google-logo";
 import {
   SignInForm,
   SignUpForm,
@@ -14,7 +14,7 @@ import {
 } from "@/components/auth/account-forms";
 import { Button } from "@/components/ui/button";
 import { normalizeRedirect } from "@/lib/redirect";
-import { AppLogo } from "../appLogo";
+import { AppLogo } from "@/components/shared/app-logo";
 
 type Mode = "signup" | "signin";
 type Screen = "signup" | "signin" | "verify";
