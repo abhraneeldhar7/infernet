@@ -37,14 +37,14 @@ def records(raw: dict[str, Any]) -> dict[str, dict[str, dict[str, Any]]]:
         if provider is None:
             continue
         prefix = f"{label}/"
-        model_id = key[len(prefix):] if key.startswith(prefix) else key
-        if not model_id:
+        model_key = key[len(prefix):] if key.startswith(prefix) else key
+        if not model_key:
             continue
         parsed = _record(entry)
         bucket = result.setdefault(provider, {})
-        existing = bucket.get(model_id)
+        existing = bucket.get(model_key)
         if existing is None:
-            bucket[model_id] = parsed
+            bucket[model_key] = parsed
             continue
         for field, value in parsed.items():
             if existing.get(field) is None and value is not None:
