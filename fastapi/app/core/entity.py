@@ -115,9 +115,10 @@ class Model(ModelPricing):
 
 
 
-class CardInference(SQLModel):
-    provider_id: uuid.UUID
-    model_id: str
+class InferenceMode(StrEnum):
+    AUTO = "auto"
+    FREE = "free"
+    FIXED = "fixed"
 
 class CardStatus(StrEnum):
     ACTIVE = "active"
@@ -134,7 +135,9 @@ class Card(SQLModel):
     workspace_id: uuid.UUID
     owner_id: str
     name: str
-    inference: list[CardInference] = Field(default_factory=list)
+    mode: InferenceMode = InferenceMode.AUTO
+    allowed_provider_ids: list[uuid.UUID] = Field(default_factory=list)
+    fixed_model_id: str | None = None
     status: CardStatus = CardStatus.ACTIVE
     key_hash: str
     token_limit: int | None = None

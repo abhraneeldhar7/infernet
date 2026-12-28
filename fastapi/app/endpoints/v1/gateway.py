@@ -8,7 +8,7 @@ from app.core.database import get_db
 from app.providers.openai_compatible import ProviderError
 from app.services import gateway_service
 from app.services.model_service import model_service
-from app.services.provider_service import provider_service
+from app.services.routing_service import RouteError, resolve_targets
 
 router = APIRouter(prefix="/v1", tags=["gateway"])
 
@@ -58,35 +58,35 @@ async def chat_completions(
     if not payload.get("messages"):
         return _error(400, "messages is required", "messages_required")
 
-    entries = caller.card.inference
-    if not entries:
-        return _error(400, "this card has no models configured", "model_required")
-
-    requested = payload.get("model")
-    selected = next(
-        (entry for entry in entries if entry.model_id == requested),
-        entries[0],
-    ) if requested and requested != "auto" else entries[0]
-    provider = caller.provider
-    if selected.provider_id != provider.provider_id:
-        resolved = await provider_service.get(db, selected.provider_id)
-        if resolved is None or resolved.workspace_id != caller.card.workspace_id:
-            return _error(503, "card provider missing", "provider_missing", "provider_error")
-        provider = resolved
-    model_id = selected.model_id
+    try:
+        targets = await resolve_targets(db, caller.card, payload)
+    except RouteError as exc:
+        error_type = "provider_error" if exc.status >= 500 else "invalid_request_error"
+        return _error(exc.status, exc.message, exc.code, error_type)
 
     if payload.get("stream"):
         return StreamingResponse(
-            gateway_service.stream(db, caller.card, provider, payload, model_id),
+            gateway_service.stream_targets(db, caller.card, targets, payload),
             media_type="text/event-stream",
             headers={"X-Accel-Buffering": "no"},
         )
 
-    try:
-        result = await gateway_service.complete(db, caller.card, provider, payload, model_id)
-    except ProviderError as exc:
-        return _error(exc.status, exc.message, "provider_error", "provider_error")
-    except Exception:  # noqa: BLE001, never leak a traceback to an app
-        return _error(502, "provider unreachable", "provider_unreachable", "provider_error")
+    last_error: Exception | None = None
+    for target in targets:
+        try:
+            result = await gateway_service.complete(
+                db, caller.card, target.provider, payload, target.model.model_id
+            )
+        except ProviderError as exc:
+            last_error = exc
+            if not gateway_service.can_fallback(exc):
+                return _error(exc.status, exc.message, "provider_error", "provider_error")
+            continue
+        except Exception:  # noqa: BLE001, never leak a traceback to an app
+            last_error = None
+            continue
+        return JSONResponse(content=result)
 
-    return JSONResponse(content=result)
+    if isinstance(last_error, ProviderError):
+        return _error(last_error.status, last_error.message, "provider_error", "provider_error")
+    return _error(502, "provider unreachable", "provider_unreachable", "provider_error")

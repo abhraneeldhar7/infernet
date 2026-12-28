@@ -1,12 +1,11 @@
 import uuid
 
-from sqlalchemy import ARRAY, Column, String
-from sqlalchemy.dialects.postgresql import JSONB
-from sqlalchemy.types import TypeDecorator
+from sqlalchemy import ARRAY, Column, String, Uuid
 from sqlmodel import Field
 
 from app.core import entity
 from app.core.entity import (
+    InferenceMode,
     CardStatus,
     CostSource,
     InboxKind,
@@ -18,28 +17,6 @@ from app.core.entity import (
     WorkspaceMemberRole,
     WorkspaceType,
 )
-
-
-class CardInferenceList(TypeDecorator):
-    impl = JSONB
-    cache_ok = True
-
-    # python -> database
-    def process_bind_param(self, value, dialect):
-        if not value:
-            return []
-        return [
-            item.model_dump(mode="json")
-            if isinstance(item, entity.CardInference)
-            else entity.CardInference.model_validate(item).model_dump(mode="json")
-            for item in value
-        ]
-
-    # database -> python
-    def process_result_value(self, value, dialect):
-        if not value:
-            return []
-        return [entity.CardInference.model_validate(item) for item in value]
 
 
 class UserTable(entity.User, table=True):
@@ -101,9 +78,10 @@ class CardTable(entity.Card, table=True):
     card_id: uuid.UUID = Field(default_factory=uuid.uuid4, primary_key=True)
     workspace_id: uuid.UUID = Field(foreign_key="workspaces.workspace_id", ondelete="CASCADE")
     owner_id: str = Field(foreign_key="users.user_id", ondelete="CASCADE")
-    inference: list[entity.CardInference] = Field(
+    mode: InferenceMode = Field(default=InferenceMode.AUTO, sa_type=String(16))
+    allowed_provider_ids: list[uuid.UUID] = Field(
         default_factory=list,
-        sa_column=Column(CardInferenceList, nullable=False),
+        sa_column=Column(ARRAY(Uuid), nullable=False, default=list),
     )
     key_hash: str = Field(unique=True)
     status: CardStatus = Field(default=CardStatus.ACTIVE, sa_type=String(16))

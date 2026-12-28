@@ -41,7 +41,9 @@ async def create_card(
         workspace_id,
         owner_id=payload.owner_id,
         name=payload.name,
-        inference=payload.inference,
+        mode=payload.mode,
+        allowed_provider_ids=payload.allowed_provider_ids,
+        fixed_model_id=payload.fixed_model_id,
         status=payload.status,
         token_limit=payload.token_limit,
         token_limit_window=payload.token_limit_window,
@@ -64,7 +66,15 @@ async def update_card(
 ) -> CardResponse:
     card = await card_service.get_by_id(db, card_id)
     require_access(auth, str(card.workspace_id), "edit-card")
-    allowed = {"name", "inference", "status", "token_limit", "token_limit_window"}
+    allowed = {
+        "name",
+        "mode",
+        "allowed_provider_ids",
+        "fixed_model_id",
+        "status",
+        "token_limit",
+        "token_limit_window",
+    }
     changes = {
         key: value
         for key, value in payload.model_dump(exclude_unset=True).items()

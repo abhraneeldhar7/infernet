@@ -9,13 +9,11 @@ from app.core.crypto import card_keys
 from app.core.database import get_db
 from app.core.security import VerifiedRequest, get_verified_request
 from app.services.card_service import card_service
-from app.services.provider_service import provider_service
 
 
 @dataclass
 class GatewayCaller:
     card: entity.Card
-    provider: entity.UserProvider
 
 
 async def require_auth(request: Request) -> VerifiedRequest:
@@ -45,11 +43,7 @@ async def get_gateway_caller(
     card = await card_service.get_card_by_key(db, card_keys().hash(api_key))
     if card is None:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="unknown or paused api-key")
-    if not card.inference:
-        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail="card has no models configured")
+    if not card.allowed_provider_ids:
+        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail="card has no allowed providers")
 
-    provider = await provider_service.get(db, card.inference[0].provider_id)
-    if provider is None or provider.workspace_id != card.workspace_id:
-        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail="card provider missing")
-
-    return GatewayCaller(card=card, provider=provider)
+    return GatewayCaller(card=card)

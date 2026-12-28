@@ -181,21 +181,50 @@ async def _load_combos(db, workspace_id: uuid.UUID | None) -> list[Combo]:
         for provider in (await db.execute(select(UserProviderTable))).scalars().all()
     }
 
-    selected: list[tuple[CardTable, entity.CardInference, UserProviderTable]] = []
+    selected: list[tuple[CardTable, str, UserProviderTable]] = []
     for card in cards:
         if workspace_id is not None and card.workspace_id != workspace_id:
             continue
-        for entry in card.inference:
-            provider = providers.get(entry.provider_id)
+        for provider_id in card.allowed_provider_ids:
+            provider = providers.get(provider_id)
             if provider is None or provider.workspace_id != card.workspace_id:
                 continue
-            selected.append((card, entry, provider))
+            models = (
+                await db.execute(
+                    select(ModelTable)
+                    .where(
+                        ModelTable.provider_key == provider.provider_key,
+                        ModelTable.is_deprecated.is_(False),
+                        ModelTable.model_type == "chat",
+                    )
+                    .order_by(ModelTable.model_id)
+                )
+            ).scalars().all()
+            if not models:
+                continue
+            if card.fixed_model_id:
+                model = next(
+                    (item for item in models if item.model_id == card.fixed_model_id),
+                    None,
+                )
+            else:
+                model = next(
+                    (
+                        item
+                        for item in models
+                        if entity.InferenceMode(card.mode) != entity.InferenceMode.FREE
+                        or (item.input_per_1m == 0 and item.output_per_1m == 0)
+                    ),
+                    None,
+                )
+            if model is not None:
+                selected.append((card, model.model_id, provider))
 
     if not selected:
         return []
 
     keys = {provider.provider_key for _, _, provider in selected}
-    model_ids = {entry.model_id for _, entry, _ in selected}
+    model_ids = {model_id for _, model_id, _ in selected}
     models = {
         (model.provider_key, model.model_id): model
         for model in (
@@ -212,10 +241,10 @@ async def _load_combos(db, workspace_id: uuid.UUID | None) -> list[Combo]:
             workspace_id=card.workspace_id,
             card_id=card.card_id,
             provider_id=provider.provider_id,
-            model_id=entry.model_id,
-            price=models.get((provider.provider_key, entry.model_id)),
+            model_id=model_id,
+            price=models.get((provider.provider_key, model_id)),
         )
-        for card, entry, provider in selected
+        for card, model_id, provider in selected
     ]
 
 
