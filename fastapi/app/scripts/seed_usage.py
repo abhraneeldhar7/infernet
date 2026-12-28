@@ -47,7 +47,7 @@ class Combo:
     workspace_id: uuid.UUID
     card_id: uuid.UUID
     provider_id: uuid.UUID
-    model_id: str
+    model_id: uuid.UUID
     price: ModelTable | None
 
 
@@ -55,7 +55,7 @@ def _empty_tokens() -> dict[str, int]:
     return {field: 0 for field in _TOKEN_FIELDS}
 
 
-def _random_tokens(rng: random.Random, model_id: str, model: ModelTable | None, partial: bool = False) -> dict[str, int]:
+def _random_tokens(rng: random.Random, model_id: uuid.UUID, model: ModelTable | None, partial: bool = False) -> dict[str, int]:
     limit = model.context_window if model and model.context_window else 128000
     max_input = int(min(max(limit * 0.4, 512), 24000))
 
@@ -181,7 +181,7 @@ async def _load_combos(db, workspace_id: uuid.UUID | None) -> list[Combo]:
         for provider in (await db.execute(select(UserProviderTable))).scalars().all()
     }
 
-    selected: list[tuple[CardTable, str, UserProviderTable]] = []
+    selected: list[tuple[CardTable, ModelTable, UserProviderTable]] = []
     for card in cards:
         if workspace_id is not None and card.workspace_id != workspace_id:
             continue
@@ -197,7 +197,7 @@ async def _load_combos(db, workspace_id: uuid.UUID | None) -> list[Combo]:
                         ModelTable.is_deprecated.is_(False),
                         ModelTable.model_type == "chat",
                     )
-                    .order_by(ModelTable.model_id)
+                    .order_by(ModelTable.model_key)
                 )
             ).scalars().all()
             if not models:
@@ -218,33 +218,17 @@ async def _load_combos(db, workspace_id: uuid.UUID | None) -> list[Combo]:
                     None,
                 )
             if model is not None:
-                selected.append((card, model.model_id, provider))
-
-    if not selected:
-        return []
-
-    keys = {provider.provider_key for _, _, provider in selected}
-    model_ids = {model_id for _, model_id, _ in selected}
-    models = {
-        (model.provider_key, model.model_id): model
-        for model in (
-            await db.execute(
-                select(ModelTable).where(ModelTable.provider_key.in_(keys), ModelTable.model_id.in_(model_ids))
-            )
-        )
-        .scalars()
-        .all()
-    }
+                selected.append((card, model, provider))
 
     return [
         Combo(
             workspace_id=card.workspace_id,
             card_id=card.card_id,
             provider_id=provider.provider_id,
-            model_id=model_id,
-            price=models.get((provider.provider_key, model_id)),
+            model_id=model.model_id,
+            price=model,
         )
-        for card, model_id, provider in selected
+        for card, model, provider in selected
     ]
 
 
