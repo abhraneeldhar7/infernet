@@ -95,7 +95,7 @@ async def _fetch_records(client: httpx.AsyncClient, provider: Provider) -> list[
 
 def _apply_fallback(records: list[dict], fallback: dict[str, dict]) -> None:
     for record in records:
-        extra = fallback.get(record["model_id"], {})
+        extra = fallback.get(record["model_key"], {})
         for field in (
             "model_type",
             "context_window",
@@ -122,17 +122,17 @@ def _priced(records: list[dict]) -> int:
 
 
 async def _deprecate_missing(db, provider_key: str, records: list[dict]) -> None:
-    returned = {record["model_id"] for record in records}
+    returned = {record["model_key"] for record in records}
     existing = await model_service.list_for_provider(db, provider_key)
-    missing = [model.model_id for model in existing if model.model_id not in returned]
+    missing = [model.model_id for model in existing if model.model_key not in returned]
     if not missing:
         return
     await db.execute(
         update(ModelTable)
-        .where(ModelTable.provider_key == provider_key, ModelTable.model_id.in_(missing))
+        .where(ModelTable.model_id.in_(missing))
         .values(is_deprecated=True)
     )
-    await get_cache().invalidate_models(provider_key, missing)
+    await get_cache().invalidate_models(str(m) for m in missing)
 
 
 def _write_reports(report: list[tuple[str, list[dict], str | None]]) -> None:
@@ -164,13 +164,13 @@ def _write_reports(report: list[tuple[str, list[dict], str | None]]) -> None:
                 "",
                 f"## {provider_key} ({len(records)} models)",
                 "",
-                "| provider_key | model_id | display_name | model_type | input_modalities | output_modalities | context_window | max_output_tokens | supports_streaming | supports_tools | is_deprecated | indexed_at | created_at |",
+                "| provider_key | model_key | display_name | model_type | input_modalities | output_modalities | context_window | max_output_tokens | supports_streaming | supports_tools | is_deprecated | indexed_at | created_at |",
                 "|---|---|---|---|---|---|---|---|---|---|---|---|---|",
             ]
         )
-        for record in sorted(records, key=lambda item: str(item.get("model_id", ""))):
+        for record in sorted(records, key=lambda item: str(item.get("model_key", ""))):
             model_lines.append(
-                f"| {provider_key} | {record.get('model_id', '-')} | {record.get('display_name') or '-'} | {record.get('model_type')} | {','.join(record.get('input_modalities') or ['text'])} | {','.join(record.get('output_modalities') or ['text'])} | {record.get('context_window') or '-'} | {record.get('max_output_tokens') or '-'} | {'yes' if record.get('supports_streaming') else 'no'} | {'yes' if record.get('supports_tools') else 'no'} | {'yes' if record.get('is_deprecated') else 'no'} | {now} | {now} |"
+                f"| {provider_key} | {record.get('model_key', '-')} | {record.get('display_name') or '-'} | {record.get('model_type')} | {','.join(record.get('input_modalities') or ['text'])} | {','.join(record.get('output_modalities') or ['text'])} | {record.get('context_window') or '-'} | {record.get('max_output_tokens') or '-'} | {'yes' if record.get('supports_streaming') else 'no'} | {'yes' if record.get('supports_tools') else 'no'} | {'yes' if record.get('is_deprecated') else 'no'} | {now} | {now} |"
             )
         model_lines.append("")
 
@@ -178,26 +178,26 @@ def _write_reports(report: list[tuple[str, list[dict], str | None]]) -> None:
             [
                 f"## {provider_key} ({len(priced)} models)",
                 "",
-                "| provider_key | model_id | input_per_1m | output_per_1m | cached_input_per_1m | cache_write_per_1m | reasoning_per_1m | extra_fields | last_synced_price_at |",
+                "| provider_key | model_key | input_per_1m | output_per_1m | cached_input_per_1m | cache_write_per_1m | reasoning_per_1m | extra_fields | last_synced_price_at |",
                 "|---|---|---|---|---|---|---|---|---|",
             ]
         )
         core = {
-            "model_id",
+            "model_key",
             "input_per_1m",
             "output_per_1m",
             "cached_input_per_1m",
             "cache_write_per_1m",
             "reasoning_per_1m",
         }
-        for row in sorted(priced, key=lambda item: str(item.get("model_id", ""))):
+        for row in sorted(priced, key=lambda item: str(item.get("model_key", ""))):
             extra = {
                 key: value
                 for key, value in row.items()
                 if key not in core and key in MODEL_PRICE_FIELDS and value
             }
             price_lines.append(
-                f"| {provider_key} | {row['model_id']} | {_money(row.get('input_per_1m'))} | {_money(row.get('output_per_1m'))} | {_money(row.get('cached_input_per_1m'))} | {_money(row.get('cache_write_per_1m'))} | {_money(row.get('reasoning_per_1m'))} | {json.dumps(extra, separators=(',', ':'))} | {now} |"
+                f"| {provider_key} | {row['model_key']} | {_money(row.get('input_per_1m'))} | {_money(row.get('output_per_1m'))} | {_money(row.get('cached_input_per_1m'))} | {_money(row.get('cache_write_per_1m'))} | {_money(row.get('reasoning_per_1m'))} | {json.dumps(extra, separators=(',', ':'))} | {now} |"
             )
         price_lines.append("")
 
