@@ -98,8 +98,9 @@ MODEL_PRICE_FIELDS = tuple(ModelPricing.model_fields)
 
 
 class Model(ModelPricing):
+    model_id: uuid.UUID = Field(default_factory=uuid.uuid4)
     provider_key: str
-    model_id: str
+    model_key: str
     display_name: str
     model_type: str = "chat"
     context_window: int | None = None
@@ -137,7 +138,7 @@ class Card(SQLModel):
     name: str
     mode: InferenceMode = InferenceMode.AUTO
     allowed_provider_ids: list[uuid.UUID] = Field(default_factory=list)
-    fixed_model_id: str | None = None
+    fixed_model_id: uuid.UUID | None = None
     status: CardStatus = CardStatus.ACTIVE
     key_hash: str
     token_limit: int | None = None
@@ -165,7 +166,7 @@ class UsageLog(SQLModel):
     workspace_id: uuid.UUID
     card_id: uuid.UUID
     provider_id: uuid.UUID
-    model_id: str
+    model_id: uuid.UUID
     status: UsageStatus = UsageStatus.OK
     http_status: int | None = None
     error_code: str | None = None
