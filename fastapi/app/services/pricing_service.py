@@ -1,7 +1,8 @@
+import uuid
 from decimal import Decimal
 from typing import Any
 
-from sqlalchemy import Numeric, String, column, update, values
+from sqlalchemy import Numeric, String, column, select, update, values
 from sqlalchemy.ext.asyncio import AsyncSession
 from utils.helpers import chunks, utcnow
 
@@ -18,18 +19,18 @@ _PRICE_COLUMNS = entity.MODEL_PRICE_FIELDS
 def _bulk_price_update(provider_key: str, rows: list[dict], now: Any) -> Any:
     """one UPDATE ... FROM (VALUES ...) per chunk instead of one UPDATE per row"""
     prices = values(
-        column("model_id", String(200)),
+        column("model_key", String(200)),
         *(column(name, Numeric(18, 8)) for name in _PRICE_COLUMNS),
         name="v",
     ).data(
         [
-            (row["model_id"], *((row.get(name) or 0) for name in _PRICE_COLUMNS))
+            (row["model_key"], *((row.get(name) or 0) for name in _PRICE_COLUMNS))
             for row in rows
         ]
     )
     return (
         update(ModelTable)
-        .where(ModelTable.provider_key == provider_key, ModelTable.model_id == prices.c.model_id)
+        .where(ModelTable.provider_key == provider_key, ModelTable.model_key == prices.c.model_key)
         .values(
             **{name: prices.c[name] for name in _PRICE_COLUMNS},
             last_synced_price_at=now,
@@ -93,15 +94,15 @@ def cost_of(price: entity.Model, tokens: dict[str, Any]) -> Decimal:
 
 
 class PricingService:
-    async def resolve_price(self, db: AsyncSession, model_id: str, provider_key: str) -> entity.Model | None:
+    async def resolve_price(self, db: AsyncSession, model_id: uuid.UUID) -> entity.Model | None:
         """the price for a catalogue model. missing row means unpriced, not an error."""
-        return await model_service.get(db, provider_key, model_id)
+        return await model_service.get(db, model_id)
 
     async def upsert_prices(self, db: AsyncSession, provider_key: str, rows: list[dict]) -> int:
         """update price columns on existing catalog models only"""
         unique: dict[str, dict] = {}
         for row in rows:
-            unique.setdefault(row["model_id"], row)
+            unique.setdefault(row["model_key"], row)
         if not unique:
             return 0
 
@@ -111,8 +112,15 @@ class PricingService:
             result = await db.execute(_bulk_price_update(provider_key, chunk, now))
             updated += result.rowcount or 0
         if updated:
-            cache = get_cache()
-            await cache.invalidate_models(provider_key, unique.keys())
+            model_rows = (
+                await db.execute(
+                    select(ModelTable.model_id).where(
+                        ModelTable.provider_key == provider_key,
+                        ModelTable.model_key.in_(unique.keys()),
+                    )
+                )
+            ).scalars().all()
+            await get_cache().invalidate_models(str(m) for m in model_rows)
         return updated
 
 
