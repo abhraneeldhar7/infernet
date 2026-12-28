@@ -1,4 +1,4 @@
-import InboxView from "@/components/dashboard/inbox-view";
+import InboxView from "@/components/inbox/inbox-view";
 import { bootstrapService } from "@/lib/services/bootstrap";
 import { inboxService } from "@/lib/services/inbox";
 
