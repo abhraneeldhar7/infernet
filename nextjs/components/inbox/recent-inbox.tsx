@@ -3,37 +3,32 @@
 import Link from "next/link";
 import { ArrowRightIcon } from "lucide-react";
 
+import { useDashboard } from "@/components/context/dashboard-provider";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { UserAvatar } from "@/components/ui/user-avatar";
 import { WorkspaceLogo } from "@/components/ui/workspace-logo";
-import type { InboxItem, User } from "@/lib/entity";
+import type { InboxItem } from "@/lib/entity";
 import { timeAgo } from "@/lib/utils";
 
 type RecentInboxProps = {
   items: InboxItem[];
-  user: User | null;
-  workspaceLogoUrl: string | null;
 };
 
-function RecentInboxRow({
-  item,
-  user,
-  workspaceLogoUrl,
-}: {
-  item: InboxItem;
-  user: User | null;
-  workspaceLogoUrl: string | null;
-}) {
+function RecentInboxRow({ item }: { item: InboxItem }) {
+  const { user, activeWorkspace } = useDashboard();
+  const workspaceId = item.workspace_id ?? activeWorkspace?.workspace_id ?? "";
+
   return (
     <Link href={`/dashboard/inbox?openId=${item.inbox_id}`} className="flex items-center gap-3 text-sm transition-all hover:bg-muted p-2 pr-2.5 rounded-sm cursor-pointer duration-fast">
       {item.scope === "user" ? (
-        <UserAvatar user={user} size="sm" />
+        <UserAvatar user={user} size="sm" loading={!user} />
       ) : (
         <WorkspaceLogo
-          workspaceId={item.workspace_id ?? ""}
-          logoUrl={workspaceLogoUrl}
+          workspaceId={workspaceId}
+          logoUrl={activeWorkspace?.logo_url ?? null}
           size="sm"
+          loading={!workspaceId}
         />
       )}
       <span className="truncate max-w-60 text-foreground">{item.title}</span>
@@ -42,7 +37,7 @@ function RecentInboxRow({
   );
 }
 
-export default function RecentInbox({ items, user, workspaceLogoUrl }: RecentInboxProps) {
+export default function RecentInbox({ items }: RecentInboxProps) {
   const recentItems = [...items]
     .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime())
     .slice(0, 4);
@@ -57,12 +52,7 @@ export default function RecentInbox({ items, user, workspaceLogoUrl }: RecentInb
       </div>
       <div className="flex flex-col gap-1 mt-auto">
         {recentItems.map((item) => (
-          <RecentInboxRow
-            key={item.inbox_id}
-            item={item}
-            user={user}
-            workspaceLogoUrl={workspaceLogoUrl}
-          />
+          <RecentInboxRow key={item.inbox_id} item={item} />
         ))}
       </div>
     </div>
