@@ -16,23 +16,23 @@ export function firstClerkError(err: unknown): string | null {
 
 type SignUpFormProps = {
   globalLoading: boolean;
-  loading: boolean;
-  setLoading: (v: boolean) => void;
+  saveLoading: boolean;
+  setSaveLoading: (v: boolean) => void;
   onScreenChange: (screen: "signup" | "verify") => void;
   onEmailChange: (email: string) => void;
 };
 
 export function SignUpForm({
   globalLoading,
-  loading,
-  setLoading,
+  saveLoading,
+  setSaveLoading,
   onScreenChange,
   onEmailChange,
 }: SignUpFormProps) {
   const clerk = useClerk();
   const [formValid, setFormValid] = useState(false);
   const [account, setAccount] = useState({ name: "", email: "", password: "", confirmPassword: "" });
-  const isDisabled = loading || globalLoading;
+  const isDisabled = saveLoading || globalLoading;
 
   const update = (key: keyof typeof account, value: string) => {
     const next = { ...account, [key]: value };
@@ -56,7 +56,7 @@ export function SignUpForm({
       toast.error("Auth is still loading. Please try again.");
       return;
     }
-    setLoading(true);
+    setSaveLoading(true);
     try {
       const parts = account.name.trim().split(/\s+/);
       await clerk.client.signUp.create({
@@ -72,7 +72,7 @@ export function SignUpForm({
     } catch (err) {
       toast.error(firstClerkError(err) ?? "Failed to create the account");
     } finally {
-      setLoading(false);
+      setSaveLoading(false);
     }
   };
 
@@ -139,8 +139,8 @@ export function SignUpForm({
 type SignInFormProps = {
   redirectUrl: string;
   globalLoading: boolean;
-  loading: boolean;
-  setLoading: (v: boolean) => void;
+  saveLoading: boolean;
+  setSaveLoading: (v: boolean) => void;
   onScreenChange: (screen: "signin" | "verify") => void;
   onEmailChange: (email: string) => void;
 };
@@ -148,15 +148,15 @@ type SignInFormProps = {
 export function SignInForm({
   redirectUrl,
   globalLoading,
-  loading,
-  setLoading,
+  saveLoading,
+  setSaveLoading,
   onScreenChange,
   onEmailChange,
 }: SignInFormProps) {
   const clerk = useClerk();
   const [formValid, setFormValid] = useState(false);
   const [account, setAccount] = useState({ email: "", password: "" });
-  const isDisabled = loading || globalLoading;
+  const isDisabled = saveLoading || globalLoading;
 
   const update = (key: keyof typeof account, value: string) => {
     const next = { ...account, [key]: value };
@@ -171,7 +171,7 @@ export function SignInForm({
       toast.error("Auth is still loading. Please try again.");
       return;
     }
-    setLoading(true);
+    setSaveLoading(true);
     try {
       const result = await clerk.client.signIn.create({
         identifier: account.email,
@@ -194,7 +194,7 @@ export function SignInForm({
     } catch (err) {
       toast.error(firstClerkError(err) ?? "Invalid email or password");
     } finally {
-      setLoading(false);
+      setSaveLoading(false);
     }
   };
 
@@ -239,21 +239,21 @@ type VerifyFormProps = {
   mode: "signup" | "signin";
   redirectUrl: string;
   globalLoading: boolean;
-  loading: boolean;
-  setLoading: (v: boolean) => void;
+  saveLoading: boolean;
+  setSaveLoading: (v: boolean) => void;
   onBack: () => void;
 };
 
-export function VerifyForm({ email, mode, redirectUrl, globalLoading, loading, setLoading, onBack }: VerifyFormProps) {
+export function VerifyForm({ email, mode, redirectUrl, globalLoading, saveLoading, setSaveLoading, onBack }: VerifyFormProps) {
   const clerk = useClerk();
   const [code, setCode] = useState("");
   const [resending, setResending] = useState(false);
-  const isDisabled = loading || globalLoading;
+  const isDisabled = saveLoading || globalLoading;
 
   const verify = async (value: string) => {
     if (isDisabled || value.length !== AUTH_CODE_LENGTH) return;
     if (!clerk.loaded || !clerk.client) return;
-    setLoading(true);
+    setSaveLoading(true);
     try {
       if (mode === "signup") {
         const result = await clerk.client.signUp.attemptEmailAddressVerification({ code: value });
@@ -274,7 +274,7 @@ export function VerifyForm({ email, mode, redirectUrl, globalLoading, loading, s
     } catch (err) {
       toast.error(firstClerkError(err) ?? "Invalid code");
     } finally {
-      setLoading(false);
+      setSaveLoading(false);
     }
   };
 

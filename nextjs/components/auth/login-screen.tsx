@@ -75,8 +75,8 @@ export function LoginScreen() {
             mode={mode}
             redirectUrl={redirectUrl}
             globalLoading={isAnyLoading}
-            loading={mode === "signup" ? signUpLoading : signInLoading}
-            setLoading={mode === "signup" ? setSignUpLoading : setSignInLoading}
+            saveLoading={mode === "signup" ? signUpLoading : signInLoading}
+            setSaveLoading={mode === "signup" ? setSignUpLoading : setSignInLoading}
             onBack={() => setScreen(mode)}
           />
         ) : (
@@ -85,16 +85,16 @@ export function LoginScreen() {
               <SignInForm
                 redirectUrl={redirectUrl}
                 globalLoading={isAnyLoading}
-                loading={signInLoading}
-                setLoading={setSignInLoading}
+                saveLoading={signInLoading}
+                setSaveLoading={setSignInLoading}
                 onScreenChange={setScreen}
                 onEmailChange={setEmail}
               />
             ) : (
               <SignUpForm
                 globalLoading={isAnyLoading}
-                loading={signUpLoading}
-                setLoading={setSignUpLoading}
+                saveLoading={signUpLoading}
+                setSaveLoading={setSignUpLoading}
                 onScreenChange={setScreen}
                 onEmailChange={setEmail}
               />
