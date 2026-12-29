@@ -1,14 +1,28 @@
 "use client";
 
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { Skeleton } from "@/components/ui/skeleton";
 import type { User } from "@/lib/entity";
+import { cn } from "@/lib/utils";
 
 type UserAvatarProps = {
   user: Pick<User, "name" | "avatar_url"> | null;
   size?: "default" | "sm" | "xs" | "lg";
+  loading?: boolean;
 };
 
-export function UserAvatar({ user, size = "default" }: UserAvatarProps) {
+const avatarSizeClass = {
+  xs: "size-4",
+  sm: "size-6",
+  default: "size-8",
+  lg: "size-12",
+};
+
+export function UserAvatar({ user, size = "default", loading = false }: UserAvatarProps) {
+  if (loading) {
+    return <Skeleton className={cn("shrink-0 rounded-full", avatarSizeClass[size])} />;
+  }
+
   const name = user?.name ?? "";
   const initials = name
     .split(" ")

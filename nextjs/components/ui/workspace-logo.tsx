@@ -2,6 +2,7 @@
 
 import Image from "next/image";
 
+import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 
 type WorkspaceLogoProps = {
@@ -10,6 +11,14 @@ type WorkspaceLogoProps = {
   size?: "default" | "sm" | "xs" | "lg";
   className?: string;
   onClick?: () => void;
+  loading?: boolean;
+};
+
+const logoSizeClass = {
+  xs: "size-4",
+  sm: "size-6",
+  default: "size-8",
+  lg: "size-12",
 };
 
 export function WorkspaceLogo({
@@ -18,7 +27,11 @@ export function WorkspaceLogo({
   size = "default",
   className,
   onClick,
+  loading = false,
 }: WorkspaceLogoProps) {
+  if (loading) {
+    return <Skeleton className={cn("shrink-0 rounded-xs", logoSizeClass[size], className)} />;
+  }
 
   return (
     <Image
@@ -29,7 +42,7 @@ export function WorkspaceLogo({
       onClick={onClick}
       className={cn(
         "shrink-0 object-cover rounded-xs",
-        size === "xs" ? "size-4" : size === "sm" ? "size-6" : size === "lg" ? "size-12" : "size-8",
+        logoSizeClass[size],
         className,
       )}
     />
