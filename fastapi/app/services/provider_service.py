@@ -8,7 +8,7 @@ from app.core import entity
 from app.core.cache import get_cache
 from app.core.crypto import cipher
 from app.providers.providers import PROVIDERS, Provider, get_provider
-from app.repositories.base import user_provider_repository, user_repository
+from app.repositories.base import user_provider_repository
 from app.services.errors import InvalidProvider
 from app.services.model_service import model_service
 from app.services.system_log_service import log_action
@@ -21,40 +21,25 @@ class ProviderCatalogueResponse(BaseModel):
 
 class UserProviderResponse(entity.UserProvider):
     encrypted_key: None = None
-    owner: entity.User
 
 
 class ProviderService:
-    async def _details_for_providers(
-        self, db: AsyncSession, providers: list[entity.UserProvider]
-    ) -> list[UserProviderResponse]:
-        if not providers:
-            return []
-        owners = {
-            owner.user_id: owner
-            for owner in await user_repository.list_in(
-                db, "user_id", {provider.owner_id for provider in providers}
-            )
-        }
-        return [
-            UserProviderResponse(
-                **provider.model_dump(exclude={"encrypted_key"}),
-                encrypted_key=None,
-                owner=owners[provider.owner_id],
-            )
-            for provider in providers
-        ]
+    def _response(self, provider: entity.UserProvider) -> UserProviderResponse:
+        return UserProviderResponse(
+            **provider.model_dump(exclude={"encrypted_key"}),
+            encrypted_key=None,
+        )
 
     async def list_for_workspace(
         self, db: AsyncSession, workspace_id: uuid.UUID
     ) -> list[UserProviderResponse]:
         providers = await user_provider_repository.list(db, workspace_id=workspace_id)
-        return await self._details_for_providers(db, providers)
+        return [self._response(provider) for provider in providers]
 
     async def get_details(
         self, db: AsyncSession, provider: entity.UserProvider
     ) -> UserProviderResponse:
-        return (await self._details_for_providers(db, [provider]))[0]
+        return self._response(provider)
 
     async def get(self, db: AsyncSession, provider_id: uuid.UUID) -> entity.UserProvider | None:
         cached = await get_cache().get_provider_by_id(str(provider_id))

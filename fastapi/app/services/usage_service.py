@@ -9,33 +9,11 @@ from utils.helpers import utcnow
 
 from app.core import entity
 from app.core.schema import UsageLogTable
-from app.providers.providers import get_provider
-from app.repositories.base import (
-    card_repository,
-    usage_log_repository,
-    user_provider_repository,
-    user_repository,
-)
-from app.services.model_service import model_service
-
-
-class UsageLogResponse(entity.UsageLog):
-    card_name: str
-    provider_name: str
-    provider_key: str
-    provider_owner: entity.User | None = None
-    model_name: str | None = None
+from app.repositories.base import usage_log_repository
 
 
 class UsageLogPageResponse(SQLModel):
     items: list[entity.UsageLog]
-    total: int
-    limit: int
-    offset: int
-
-
-class UsageLogListResponse(SQLModel):
-    items: list[UsageLogResponse]
     total: int
     limit: int
     offset: int
@@ -144,64 +122,6 @@ class UsageService:
 
     async def delete_for_workspace(self, db: AsyncSession, workspace_id: uuid.UUID) -> None:
         await usage_log_repository.delete(db, workspace_id=workspace_id)
-
-
-async def enrich_usage_logs(
-    db: AsyncSession,
-    logs: list[entity.UsageLog],
-) -> list[UsageLogResponse]:
-    if not logs:
-        return []
-
-    card_ids = {log.card_id for log in logs}
-    provider_ids = {log.provider_id for log in logs}
-
-    cards = {
-        card.card_id: card
-        for card in await card_repository.list_in(db, "card_id", card_ids)
-    }
-    providers = {
-        provider.provider_id: provider
-        for provider in await user_provider_repository.list_in(
-            db, "provider_id", provider_ids
-        )
-    }
-    owner_ids = {provider.owner_id for provider in providers.values()}
-    owners = {
-        owner.user_id: owner
-        for owner in await user_repository.list_in(db, "user_id", owner_ids)
-    }
-    models: dict[uuid.UUID, entity.Model] = {}
-    for model_id in {log.model_id for log in logs}:
-        model = await model_service.get(db, model_id)
-        if model is not None:
-            models[model_id] = model
-
-    details: list[UsageLogResponse] = []
-    for log in logs:
-        card = cards.get(log.card_id)
-        provider = providers.get(log.provider_id)
-        owner = owners.get(provider.owner_id) if provider is not None else None
-        model = models.get(log.model_id)
-        provider_label = ""
-        if provider is not None:
-            provider_definition = get_provider(provider.provider_key)
-            provider_label = (
-                provider_definition.label
-                if provider_definition is not None
-                else provider.name
-            )
-        details.append(
-            UsageLogResponse(
-                **log.model_dump(),
-                card_name=card.name if card is not None else "",
-                provider_name=provider_label,
-                provider_key=provider.provider_key if provider is not None else "",
-                provider_owner=owner,
-                model_name=model.display_name if model is not None else None,
-            )
-        )
-    return details
 
 
 usage_service = UsageService()

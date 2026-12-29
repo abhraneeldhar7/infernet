@@ -11,17 +11,13 @@ from app.core.crypto import card_keys
 from app.core.schema import UsageLogTable
 from app.repositories.base import card_repository
 from app.services.errors import AppError, NotFound
-from app.services.model_service import model_service
 from app.services.provider_service import provider_service
 from app.services.system_log_service import log_action
-from app.services.user_service import user_service
 
 
 class CardResponse(entity.Card):
     key_hash: str | None = None
-    owner: entity.User | None = None
     used_tokens: int | None = None
-    model_name: str | None = None
 
 
 def _window_start(window: entity.TokenLimitWindow | None, now: datetime) -> datetime | None:
@@ -69,38 +65,16 @@ class CardService:
         self,
         db: AsyncSession,
         cards: list[entity.Card],
-        *,
-        include_owner: bool = True,
     ) -> list[CardResponse]:
         if not cards:
             return []
 
         used_tokens = await self._used_tokens_for_cards(db, cards)
-        owners: dict[str, entity.User] = {}
-        if include_owner:
-            for owner_id in {card.owner_id for card in cards}:
-                owner = await user_service.get(db, owner_id)
-                if owner is not None:
-                    owners[owner_id] = owner
-        model_names: dict[uuid.UUID, str] = {}
-        for card in cards:
-            if card.mode != entity.InferenceMode.FIXED or not card.fixed_model_id:
-                continue
-            if card.fixed_model_id in model_names:
-                continue
-            model = await model_service.get(db, card.fixed_model_id)
-            if model is not None:
-                model_names[card.fixed_model_id] = model.display_name
-
         return [
             CardResponse(
                 **card.model_dump(exclude={"key_hash"}),
                 key_hash=None,
-                owner=owners.get(card.owner_id) if include_owner else None,
                 used_tokens=used_tokens.get(card.card_id),
-                model_name=model_names.get(card.fixed_model_id)
-                if card.mode == entity.InferenceMode.FIXED and card.fixed_model_id
-                else None,
             )
             for card in cards
         ]
@@ -114,7 +88,7 @@ class CardService:
         cards = await card_repository.list(db, workspace_id=workspace_id)
         if provider_id is not None:
             cards = [card for card in cards if provider_id in card.allowed_provider_ids]
-        return await self._details_for_cards(db, cards, include_owner=False)
+        return await self._details_for_cards(db, cards)
 
     async def get_by_id(self, db: AsyncSession, card_id: uuid.UUID) -> entity.Card:
         cache = get_cache()

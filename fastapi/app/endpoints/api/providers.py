@@ -63,7 +63,7 @@ async def provider_catalogue(db: Session, response: Response) -> list[ProviderCa
 
 
 @router.get("")
-# provider accounts in a workspace with owner details attached
+# provider accounts in a workspace
 async def list_providers(
     workspace_id: uuid.UUID,
     auth: Auth,
@@ -113,8 +113,6 @@ async def read_models(
     elif provider_key is not None:
         if get_provider(provider_key) is None:
             raise InvalidProvider(f"unsupported provider {provider_key}")
-    else:
-        raise AppError("provider_id or provider_key is required")
 
     response.headers["Vary"] = "Authorization"
     response.headers["Cache-Control"] = "private, max-age=86400"
@@ -123,6 +121,8 @@ async def read_models(
         if model is None or (provider_key is not None and model.provider_key != provider_key):
             raise NotFound("model not found")
         return model
+    if provider_key is None:
+        raise AppError("provider_id, provider_key or model_id is required")
     return await model_service.list_for_provider(db, provider_key)
 
 

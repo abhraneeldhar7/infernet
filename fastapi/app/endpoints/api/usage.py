@@ -6,7 +6,7 @@ from fastapi import APIRouter, Query, Response
 from app.core.entity import UsageStatus
 from app.endpoints.deps import Auth, Session
 from app.services.access_control import require_access
-from app.services.usage_service import UsageLogListResponse, enrich_usage_logs, usage_service
+from app.services.usage_service import UsageLogPageResponse, usage_service
 
 router = APIRouter(prefix="/usage", tags=["usage"])
 
@@ -51,7 +51,7 @@ async def usage_logs(
     to: str | None = None,
     limit: int = Query(default=100, ge=1, le=1000),
     offset: int = Query(default=0, ge=0),
-) -> UsageLogListResponse:
+) -> UsageLogPageResponse:
     require_access(auth, str(workspace_id), "view-usage")
     since = _parse_from(from_)
     until = _parse_to(to)
@@ -67,7 +67,6 @@ async def usage_logs(
         limit,
         offset,
     )
-    enriched_items = await enrich_usage_logs(db, page.items)
     response.headers["Vary"] = "Authorization"
     response.headers["Cache-Control"] = "private, max-age=120"
-    return UsageLogListResponse(items=enriched_items, total=page.total, limit=page.limit, offset=page.offset)
+    return page
