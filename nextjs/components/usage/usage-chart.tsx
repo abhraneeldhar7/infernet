@@ -12,11 +12,11 @@ import {
   ChartTooltipContent,
   type ChartConfig,
 } from "@/components/ui/chart"
-import type { UsageLogDetails } from "@/lib/services/usage"
+import type { UsageLog } from "@/lib/entity"
 import type { UsageMetric, UsageRangeSelection } from "@/lib/usage/range"
 
 type UsageChartProps = {
-  logs: UsageLogDetails[]
+  logs: UsageLog[]
   metric: UsageMetric
   range: UsageRangeSelection
   disableTooltip?: boolean

@@ -4,7 +4,6 @@ import { useEffect, useState } from "react";
 
 import { UsageChart } from "@/components/usage/usage-chart";
 import { Button } from "@/components/ui/button";
-import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
   Table,
@@ -14,7 +13,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import type { UsageLogDetails } from "@/lib/services/usage";
+import type { UsageLog } from "@/lib/entity";
 import { DEFAULT_USAGE_RANGE } from "@/lib/usage/range";
 
 const RANGE_PRESETS = [
@@ -29,7 +28,7 @@ const WAVE_POINTS = 24;
 const WAVE_START = Date.parse("2026-01-01T08:00:00.000Z");
 const WAVE_SPAN = 8 * 60 * 60 * 1000;
 
-function waveLogs(phase: number): UsageLogDetails[] {
+function waveLogs(phase: number): UsageLog[] {
   return Array.from({ length: WAVE_POINTS }, (_, index) => {
     const progress = index / (WAVE_POINTS - 1);
     const primary = Math.sin(progress * Math.PI * 2.5 - phase);
@@ -66,11 +65,6 @@ function waveLogs(phase: number): UsageLogDetails[] {
       cost_source: "calculated",
       latency_ms: null,
       created_at: new Date(WAVE_START + progress * WAVE_SPAN).toISOString(),
-      card_name: "",
-      provider_name: "",
-      provider_key: "",
-      provider_owner: null,
-      model_name: null,
     };
   });
 }
@@ -176,7 +170,7 @@ export function UsageRangeSkeleton() {
   </div>)
 }
 
-export default function UsageViewSkeleton() {
+export function UsageViewSkeleton() {
   return (
     <div className="content-max mx-auto pb-20 flex flex-col gap-10">
       <div>

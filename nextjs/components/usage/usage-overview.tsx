@@ -3,7 +3,8 @@
 import { useRef, useState } from "react";
 
 import UsageRangeSelector from "@/components/usage/usage-range-selector";
-import { usageService, type UsageLogDetails } from "@/lib/services/usage";
+import type { UsageLog } from "@/lib/entity";
+import { usageService } from "@/lib/services/usage";
 import UsageChartView from "@/components/usage/usage-chart-view";
 import {
   DEFAULT_USAGE_RANGE,
@@ -13,7 +14,7 @@ import {
 
 type UsageOverviewProps = {
   workspaceId: string;
-  initialLogs: UsageLogDetails[];
+  initialLogs: UsageLog[];
   providerId?: string;
 };
 
@@ -24,13 +25,13 @@ export default function UsageOverview({
 }: UsageOverviewProps) {
   const [range, setRange] = useState<UsageRangeSelection>(DEFAULT_USAGE_RANGE);
   const [logs, setLogs] = useState(initialLogs);
-  const [loading, setLoading] = useState(false);
+  const [usageLoading, setUsageLoading] = useState(false);
   const requestId = useRef(0);
 
   const handleRangeChange = (nextRange: UsageRangeSelection) => {
     const id = ++requestId.current;
     setRange(nextRange);
-    setLoading(true);
+    setUsageLoading(true);
     void usageService
       .logs({
         workspaceId,
@@ -48,14 +49,14 @@ export default function UsageOverview({
       })
       .finally(() => {
         if (requestId.current !== id) return;
-        setLoading(false);
+        setUsageLoading(false);
       });
   };
 
   return (
     <>
       <UsageRangeSelector value={range} onChange={handleRangeChange} />
-      <UsageChartView logs={logs} range={range} loading={loading} />
+      <UsageChartView logs={logs} range={range} loading={usageLoading} />
     </>
   );
 }

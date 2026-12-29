@@ -5,11 +5,11 @@ import { useState } from "react";
 import { UsageChartSkeleton } from "@/components/usage/usage-view-skeleton";
 import { UsageChart } from "@/components/usage/usage-chart";
 import UsageMetricToggle from "@/components/usage/usage-metric-toggle";
-import type { UsageLogDetails } from "@/lib/services/usage";
+import type { UsageLog } from "@/lib/entity";
 import type { UsageMetric, UsageRangeSelection } from "@/lib/usage/range";
 
 type UsageChartViewProps = {
-  logs: UsageLogDetails[];
+  logs: UsageLog[];
   range: UsageRangeSelection;
   loading?: boolean;
 };

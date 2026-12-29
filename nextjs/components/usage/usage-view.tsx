@@ -29,7 +29,7 @@ export default function UsageView({
   initialLogs,
   initialTotal,
 }: UsageViewProps) {
-  const { activeWorkspace } = useDashboard();
+  const { activeWorkspace, resolveUsageLogs } = useDashboard();
   const params = useParams();
   const workspaceId = activeWorkspace?.workspace_id;
   const cardId = typeof params?.cardId === "string" ? params.cardId : undefined;
@@ -39,8 +39,8 @@ export default function UsageView({
   const [logs, setLogs] = useState(initialLogs);
   const [visibleCount, setVisibleCount] = useState(USAGE_PAGE_SIZE);
   const [total, setTotal] = useState(initialTotal);
-  const [loading, setLoading] = useState(false);
-  const [loadingMore, setLoadingMore] = useState(false);
+  const [usageLoading, setUsageLoading] = useState(false);
+  const [usageLoadingMore, setUsageLoadingMore] = useState(false);
   const [selectedLog, setSelectedLog] = useState<UsageLogDetails | null>(null);
   const requestId = useRef(0);
 
@@ -48,11 +48,11 @@ export default function UsageView({
     const id = ++requestId.current;
     setRange(nextRange);
     setSelectedLog(null);
-    setLoadingMore(false);
+    setUsageLoadingMore(false);
     if (!workspaceId) return;
 
     const timeRange = usageRangeDates(nextRange);
-    setLoading(true);
+    setUsageLoading(true);
     void usageService
       .logs({
         workspaceId,
@@ -61,9 +61,11 @@ export default function UsageView({
         ...timeRange,
         limit: 1000,
       })
-      .then((result) => {
+      .then(async (result) => {
         if (requestId.current !== id) return;
-        setLogs(result.items);
+        const resolvedLogs = await resolveUsageLogs(result.items);
+        if (requestId.current !== id) return;
+        setLogs(resolvedLogs);
         setVisibleCount(USAGE_PAGE_SIZE);
         setTotal(result.total);
       })
@@ -76,7 +78,7 @@ export default function UsageView({
       })
       .finally(() => {
         if (requestId.current !== id) return;
-        setLoading(false);
+        setUsageLoading(false);
       });
   };
 
@@ -85,9 +87,9 @@ export default function UsageView({
       setVisibleCount(Math.min(logs.length, visibleCount + USAGE_PAGE_SIZE));
       return;
     }
-    if (!workspaceId || loadingMore) return;
+    if (!workspaceId || usageLoadingMore) return;
     const id = requestId.current;
-    setLoadingMore(true);
+    setUsageLoadingMore(true);
     const timeRange = usageRangeDates(range);
     void usageService
       .logs({
@@ -98,10 +100,12 @@ export default function UsageView({
         limit: USAGE_PAGE_SIZE,
         offset: logs.length,
       })
-      .then((result) => {
+      .then(async (result) => {
         if (requestId.current !== id) return;
-        setLogs((prev) => [...prev, ...result.items]);
-        setVisibleCount((prev) => prev + result.items.length);
+        const resolvedLogs = await resolveUsageLogs(result.items);
+        if (requestId.current !== id) return;
+        setLogs((prev) => [...prev, ...resolvedLogs]);
+        setVisibleCount((prev) => prev + resolvedLogs.length);
         setTotal(result.total);
       })
       .catch((err) => {
@@ -110,7 +114,7 @@ export default function UsageView({
       })
       .finally(() => {
         if (requestId.current !== id) return;
-        setLoadingMore(false);
+        setUsageLoadingMore(false);
       });
   };
 
@@ -121,14 +125,14 @@ export default function UsageView({
     <div className="content-max mx-auto pb-20 flex flex-col gap-10">
       <div>
         <UsageRangeSelector value={range} onChange={handleRangeChange} />
-        <UsageChartView logs={logs} range={range} loading={loading} />
+        <UsageChartView logs={logs} range={range} loading={usageLoading} />
       </div>
 
       <UsageLogsView
         logs={visibleLogs}
         hasMore={hasMore}
-        loading={loading}
-        loadingMore={loadingMore}
+        loading={usageLoading}
+        loadingMore={usageLoadingMore}
         onLoadMore={handleLoadMore}
         selectedLog={selectedLog}
         onOpen={setSelectedLog}
