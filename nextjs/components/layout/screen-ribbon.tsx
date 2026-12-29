@@ -1,3 +1,4 @@
+"use client"
 import { Suspense, type ReactNode } from "react";
 import Link from "next/link";
 import { MailIcon } from "lucide-react";
@@ -47,14 +48,11 @@ export default function ScreenRibbon({
       <div className="flex items-center gap-2.5 md:gap-3">
         <Link href={"/dashboard"} className="w-fit" prefetch="prefetch">
           {showWorkspaceLogo ? (
-            activeWorkspace ? (
-              <WorkspaceLogo
-                workspaceId={activeWorkspace.workspace_id}
-                logoUrl={activeWorkspace.logo_url}
-              />
-            ) : (
-              <Skeleton className="size-8" />
-            )
+            <WorkspaceLogo
+              workspaceId={activeWorkspace?.workspace_id ?? ""}
+              logoUrl={activeWorkspace?.logo_url ?? null}
+              loading={!activeWorkspace}
+            />
           ) : (
             <AppLogo className="w-8" />
           )}

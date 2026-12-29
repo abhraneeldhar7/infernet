@@ -6,13 +6,12 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { ThemeSwitcher } from "@/components/ui/theme-switcher";
 import Link from "next/link";
 import { useDashboard } from "@/components/context/dashboard-provider";
-import { Skeleton } from "@/components/ui/skeleton";
 
 export default function UserMenu() {
     const { user, logout } = useDashboard();
 
     if (!user) {
-        return <Skeleton className="size-8 rounded-full shrink-0" />;
+        return <UserAvatar user={null} loading />;
     }
 
     return (<>
