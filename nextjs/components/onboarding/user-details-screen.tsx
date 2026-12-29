@@ -36,19 +36,19 @@ export function UserDetailsScreen({
   const [name, setName] = useState(user.name);
   const [image, setImage] = useState<File | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [loading, setLoading] = useState(false);
+  const [saveLoading, setSaveLoading] = useState(false);
   const fileInput = useRef<HTMLInputElement>(null);
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (loading) return;
+    if (saveLoading) return;
     setError(null);
     const trimmed = name.trim();
     if (trimmed.length < USER_NAME_MIN || trimmed.length > USER_NAME_MAX) {
       setError(`Name must be between ${USER_NAME_MIN} and ${USER_NAME_MAX} characters`);
       return;
     }
-    setLoading(true);
+    setSaveLoading(true);
     try {
       await getToken({ skipCache: true });
       const updatedUser = await userService.update({ name: trimmed, image: image ?? undefined });
@@ -63,7 +63,7 @@ export function UserDetailsScreen({
     } catch (caught) {
       setError(getErrorMessage(caught, "Failed to update your name"));
     } finally {
-      setLoading(false);
+      setSaveLoading(false);
     }
   };
 
@@ -81,14 +81,14 @@ export function UserDetailsScreen({
                 alt="Profile picture"
                 width={500}
                 height={500}
-                onClick={loading ? undefined : () => fileInput.current?.click()}
+                onClick={saveLoading ? undefined : () => fileInput.current?.click()}
                 className="w-25 h-25 rounded-md object-cover shadow-md"
               />
             ) : (
               <button
                 type="button"
                 aria-label="Pick a profile picture"
-                disabled={loading}
+                disabled={saveLoading}
                 onClick={() => fileInput.current?.click()}
                 className="size-24 rounded-full bg-muted"
               />
@@ -117,13 +117,13 @@ export function UserDetailsScreen({
               placeholder="your name"
               value={name}
               onChange={(event) => setName(event.target.value)}
-              disabled={loading}
+              disabled={saveLoading}
               autoFocus
             />
           </Field>
 
           <div className="space-y-3 w-full">
-          <Button type="submit" size="lg" className="w-full fadeInUp" style={{ animationDelay: "200ms" }} loading={loading}>
+          <Button type="submit" size="lg" className="w-full fadeInUp" style={{ animationDelay: "200ms" }} loading={saveLoading}>
             Continue
           </Button>
             {error && <p className="text-sm text-[red]">{error}</p>}

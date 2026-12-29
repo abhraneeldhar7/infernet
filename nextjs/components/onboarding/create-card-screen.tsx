@@ -71,7 +71,7 @@ export default function CreateCardScreen({
         <div className="mx-auto max-w-[450px]">
           <CreateCardButton
             disabled={!form.canSubmit}
-            loading={form.loading}
+            loading={form.saveLoading}
             onClick={() => void form.submit()}
           />
         </div>
