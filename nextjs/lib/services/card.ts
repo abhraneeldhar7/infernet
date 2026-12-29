@@ -1,18 +1,13 @@
 import { apiRequest } from "@/lib/api/client";
 import { ENDPOINTS } from "@/lib/endpoints";
 import type { Card } from "@/lib/entity";
-import type { UserSummary } from "@/lib/services/user";
 
 export type CardSummary = Omit<Card, "key_hash"> & {
   key_hash: null;
-  owner: UserSummary | null;
   used_tokens: number | null;
-  model_name: string | null;
 };
 
-export type CardDetails = CardSummary & {
-  owner: UserSummary;
-};
+export type CardDetails = CardSummary;
 
 export type CreateCardResponse = {
   card: CardDetails;

@@ -14,7 +14,7 @@ export type UsageLogDetails = UsageLog & {
 };
 
 export type UsageLogPage = {
-  items: UsageLogDetails[];
+  items: UsageLog[];
   total: number;
   limit: number;
   offset: number;

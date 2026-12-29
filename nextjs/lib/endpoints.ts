@@ -49,7 +49,7 @@ export const ENDPOINTS = {
   },
   model: {
     list: (params: Params) => build("/api/providers/models", params),
-    get: (providerKey: string, modelId: string) =>
+    get: (providerKey: string | undefined, modelId: string) =>
       build("/api/providers/models", { provider_key: providerKey, model_id: modelId }),
   },
   provider: {

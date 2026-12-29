@@ -1,11 +1,9 @@
 import { apiRequest } from "@/lib/api/client";
 import { ENDPOINTS } from "@/lib/endpoints";
 import type { Model, ProviderStatus, UserProvider } from "@/lib/entity";
-import type { UserSummary } from "@/lib/services/user";
 
 export type UserProviderDetails = UserProvider & {
   encrypted_key: null;
-  owner: UserSummary;
 };
 
 export type ProviderCatalogueEntry = {
@@ -105,6 +103,12 @@ export const providerService = {
 
   model: async (providerKey: string, modelId: string): Promise<Model> => {
     const res = await apiRequest<Model>(ENDPOINTS.model.get(providerKey, modelId));
+    if (!res.ok) throw new Error(res.error);
+    return res.data;
+  },
+
+  getModel: async (modelId: string): Promise<Model> => {
+    const res = await apiRequest<Model>(ENDPOINTS.model.get(undefined, modelId));
     if (!res.ok) throw new Error(res.error);
     return res.data;
   },
