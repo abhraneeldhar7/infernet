@@ -82,7 +82,7 @@ export function useCreateCardForm({
   const [apiKey, setApiKey] = useState<string | null>(null);
   const [connectProviderKey, setConnectProviderKey] = useState<string | null>(null);
   const [stepDirection, setStepDirection] = useState<CreateCardStepDirection>("forward");
-  const [loading, setLoading] = useState(false);
+  const [saveLoading, setSaveLoading] = useState(false);
   const [createdCard, setCreatedCard] = useState<CardDetails | null>(null);
 
   const step: CreateCardStep = apiKey !== null ? "key" : connectProviderKey !== null ? "connect" : "form";
@@ -167,11 +167,11 @@ export function useCreateCardForm({
   const canSubmit =
     card.allowed_provider_ids.length > 0 &&
     (card.mode !== "fixed" || card.fixed_model_id !== null) &&
-    !loading;
+    !saveLoading;
 
   const submit = async () => {
-    if (loading || !canSubmit) return;
-    setLoading(true);
+    if (saveLoading || !canSubmit) return;
+    setSaveLoading(true);
     try {
       const res = await cardService.create(activeWorkspace.workspace_id, {
         workspace_id: activeWorkspace.workspace_id,
@@ -190,7 +190,7 @@ export function useCreateCardForm({
     } catch {
       // error shown by screen component
     } finally {
-      setLoading(false);
+      setSaveLoading(false);
     }
   };
 
@@ -253,7 +253,7 @@ export function useCreateCardForm({
     modelsByProvider,
     previewCard,
     canSubmit,
-    loading,
+    saveLoading,
     submit,
     apiKey,
     finishCopy,
@@ -304,7 +304,7 @@ export default function CreateCardForm({ form }: CreateCardFormProps) {
               id="card-name"
               placeholder="name of your app"
               value={form.card.name}
-              disabled={form.loading}
+              disabled={form.saveLoading}
               onChange={(event) => form.updateCard({ name: event.target.value })}
             />
           </Field>
@@ -318,7 +318,7 @@ export default function CreateCardForm({ form }: CreateCardFormProps) {
                   form.updateCard({ mode: value });
                 }
               }}
-              disabled={form.loading}
+              disabled={form.saveLoading}
             >
               <SelectTrigger id="mode-select" className="w-full h-9">
                 <SelectValue placeholder="Select mode" />
@@ -353,7 +353,7 @@ export default function CreateCardForm({ form }: CreateCardFormProps) {
                     id="fixed-model-select"
                     models={form.modelOptions}
                     selected={form.selectedFixedModel}
-                    disabled={form.modelsLoading || form.loading}
+                    disabled={form.modelsLoading || form.saveLoading}
                     onSelect={(modelId) => form.updateCard({ fixed_model_id: modelId })}
                   />
                 </div>
@@ -375,7 +375,7 @@ export default function CreateCardForm({ form }: CreateCardFormProps) {
                   </div>
                   <Switch
                     checked={form.card.allowed_provider_ids.includes(provider.provider_id)}
-                    disabled={form.loading}
+                    disabled={form.saveLoading}
                     onCheckedChange={(checked) =>
                       form.toggleProvider(provider.provider_id, checked)
                     }
@@ -391,7 +391,7 @@ export default function CreateCardForm({ form }: CreateCardFormProps) {
               type="button"
               variant="ghost"
               size="sm"
-              disabled={form.loading}
+              disabled={form.saveLoading}
               onClick={() => setShowAdvanced((previous) => !previous)}
             >
               Advanced
@@ -412,7 +412,7 @@ export default function CreateCardForm({ form }: CreateCardFormProps) {
                         <Switch
                           defaultChecked={false}
                           checked={form.card.token_limit !== null}
-                          disabled={form.loading}
+                          disabled={form.saveLoading}
                           onCheckedChange={(checked) =>
                             form.updateCard({
                               token_limit: checked ? NEW_CARD_DEFAULTS.token_limit : null,
@@ -436,7 +436,7 @@ export default function CreateCardForm({ form }: CreateCardFormProps) {
                           inputMode="numeric"
                           placeholder="token limit"
                           value={form.card.token_limit}
-                          disabled={form.loading}
+                          disabled={form.saveLoading}
                           onChange={(event) => {
                             const digits = event.target.value.replace(/\D/g, "");
                             form.updateCard({
@@ -448,7 +448,7 @@ export default function CreateCardForm({ form }: CreateCardFormProps) {
                         <Select
                           items={windowItems}
                           value={form.card.token_limit_window ?? "forever"}
-                          disabled={form.loading}
+                          disabled={form.saveLoading}
                           onValueChange={(value) => {
                             if (value === "day" || value === "month") {
                               form.updateCard({ token_limit_window: value });
@@ -525,7 +525,7 @@ function ProviderConnectPopover({ form }: { form: CreateCardFormState }) {
                 <Button
                   type="button"
                   size="sm"
-                  disabled={form.loading}
+                  disabled={form.saveLoading}
                   onClick={() => {
                     setPopoverOpen(false);
                     form.startConnect(provider_data.key);
@@ -548,13 +548,20 @@ export function CreateCardProviderConnectDialog({
   form,
   variant = "dialog",
   onLoadingChange,
+  onConnected,
 }: {
   activeWorkspaceId: string;
   form: CreateCardFormState;
   variant?: "dialog" | "inline";
   onLoadingChange?: (loading: boolean) => void;
+  onConnected?: (provider: UserProviderDetails) => void;
 }) {
   if (!form.connectProvider) return null;
+
+  const handleConnected = (updated: UserProviderDetails) => {
+    form.handleProviderConnected(updated);
+    onConnected?.(updated);
+  };
 
   if (variant === "inline") {
     return (
@@ -562,7 +569,7 @@ export function CreateCardProviderConnectDialog({
         activeWorkspaceId={activeWorkspaceId}
         provider={form.connectProvider}
         inline
-        onConnected={form.handleProviderConnected}
+        onConnected={handleConnected}
         onClose={form.cancelConnect}
         onLoadingChange={onLoadingChange}
       />
@@ -577,7 +584,7 @@ export function CreateCardProviderConnectDialog({
       onOpenChange={(next) => {
         if (!next) form.cancelConnect();
       }}
-      onConnected={form.handleProviderConnected}
+      onConnected={handleConnected}
     />
   );
 }

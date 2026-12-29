@@ -69,7 +69,7 @@ export function ModelPicker({
             id={id}
             type="button"
             variant="outline"
-            className="w-full justify-between"
+            className="w-full justify-start"
             disabled={disabled}
           />
         }
@@ -87,7 +87,7 @@ export function ModelPicker({
           value={search}
           onChange={(event) => setSearch(event.target.value)}
         />
-        <ScrollArea className="h-100">
+        <ScrollArea className="h-50">
           <div className="flex flex-col gap-0.5 p-0.5">
             {filteredModels.map((model) => (
               <button
@@ -107,7 +107,7 @@ export function ModelPicker({
               </button>
             ))}
             {filteredModels.length === 0 && (
-              <p className="p-2 text-xs text-muted-foreground">
+              <p className="p-5 text-xs text-muted-foreground text-center">
                 No models found.
               </p>
             )}

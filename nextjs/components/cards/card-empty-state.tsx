@@ -4,18 +4,13 @@ import { Button } from "@/components/ui/button";
 import AccessCard from "@/components/cards/access-card";
 import type { CardDetails } from "@/lib/services/card";
 
-const DUMMY_OWNER = {
-  user_id: "owner-1",
-  name: "Alice Johnson",
-  avatar_url: null,
-};
+type DummyCard = CardDetails & { model_name: string | null };
 
-const DUMMY_CARDS: CardDetails[] = [
+const DUMMY_CARDS: DummyCard[] = [
   {
     card_id: "dummy-1",
     workspace_id: "ws-1",
     owner_id: "owner-1",
-    owner: DUMMY_OWNER,
     name: "Production API Card",
     mode: "auto",
     allowed_provider_ids: ["prov-1"],
@@ -33,7 +28,6 @@ const DUMMY_CARDS: CardDetails[] = [
     card_id: "dummy-2",
     workspace_id: "ws-1",
     owner_id: "owner-1",
-    owner: DUMMY_OWNER,
     name: "Staging Card",
     mode: "fixed",
     allowed_provider_ids: ["prov-2"],
@@ -51,7 +45,6 @@ const DUMMY_CARDS: CardDetails[] = [
     card_id: "dummy-3",
     workspace_id: "ws-1",
     owner_id: "owner-1",
-    owner: DUMMY_OWNER,
     name: "Dev Card",
     mode: "free",
     allowed_provider_ids: ["prov-3"],
@@ -68,7 +61,7 @@ const DUMMY_CARDS: CardDetails[] = [
 ];
 
 type CardEmptyStateProps = {
-  cards?: CardDetails[];
+  cards?: DummyCard[];
   onCreateCardClick?: () => void;
 };
 
