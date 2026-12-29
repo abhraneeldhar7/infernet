@@ -5,6 +5,7 @@ import { format } from "date-fns";
 import { toast } from "sonner";
 
 import CellUsageChart from "@/components/usage/cell-usage-chart";
+import { useDashboard } from "@/components/context/dashboard-provider";
 import { ProviderLogo } from "@/components/ui/provider-logo";
 import { Spinner } from "@/components/ui/spinner";
 import { Switch } from "@/components/ui/switch";
@@ -17,14 +18,13 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import type { ProviderStatus } from "@/lib/entity";
 import { getErrorMessage } from "@/lib/errors";
 import {
   providerService,
   type ProviderInfo,
   type UserProviderDetails,
 } from "@/lib/services/provider";
-import type { UsageLogDetails } from "@/lib/services/usage";
+import type { UsageLog } from "@/lib/entity";
 import { usageRangeDates } from "@/lib/usage/range";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
@@ -42,7 +42,7 @@ function buildUsageDays(from: string, to: string): string[] {
   return days;
 }
 
-function buildUsageByProvider(logs: UsageLogDetails[], days: string[]): Map<string, number[]> {
+function buildUsageByProvider(logs: UsageLog[], days: string[]): Map<string, number[]> {
   const dayIndex = new Map(days.map((day, index) => [day, index]));
   const usageByProvider = new Map<string, number[]>();
 
@@ -67,7 +67,7 @@ function buildUsageByProvider(logs: UsageLogDetails[], days: string[]): Map<stri
 type ConnectedProvidersProps = {
   providers: UserProviderDetails[];
   catalogue: ProviderInfo[];
-  logs?: UsageLogDetails[];
+  logs?: UsageLog[];
   switchLabel?: string;
   isEnabled?: (provider: UserProviderDetails) => boolean;
   onToggle?: (provider: UserProviderDetails, checked: boolean) => void | Promise<void>;
@@ -87,12 +87,12 @@ export default function ConnectedProviders({
   switchDisabled = false,
   onClickInfo = true,
 }: ConnectedProvidersProps) {
+  const { upsertProvider, getUserById } = useDashboard();
   const { from, to } = usageRangeDates({ kind: "preset", range: "7d" });
   const router = useRouter();
   const usageDays = buildUsageDays(from, to);
   const usageByProvider = buildUsageByProvider(logs, usageDays);
   const emptyUsage = Array<number>(usageDays.length).fill(0);
-  const [statusOverrides, setStatusOverrides] = useState<Record<string, ProviderStatus>>({});
   const [internalPendingIds, setInternalPendingIds] = useState<string[]>([]);
 
   const handleToggle = async (provider: UserProviderDetails, checked: boolean) => {
@@ -106,7 +106,7 @@ export default function ConnectedProviders({
       const updated = await providerService.update(provider.provider_id, {
         status: checked ? "enabled" : "disabled",
       });
-      setStatusOverrides((prev) => ({ ...prev, [provider.provider_id]: updated.status }));
+      upsertProvider(updated);
       toast.info(updated.status === "enabled" ? "Provider enabled" : "Provider disabled");
     } catch (caught) {
       toast.error(getErrorMessage(caught, "Failed to update provider"));
@@ -129,7 +129,7 @@ export default function ConnectedProviders({
       </TableHeader>
       <TableBody>
         {connectedUserProviders.map((provider) => {
-          const owner = provider.owner;
+          const owner = getUserById(provider.owner_id);
           const usage = usageByProvider.get(provider.provider_id) ?? emptyUsage;
           const modelsCount = catalogue.find(
             ({ provider_data }) => provider_data.key === provider.provider_key,
@@ -139,7 +139,7 @@ export default function ConnectedProviders({
             internalPendingIds.includes(provider.provider_id);
           const checked = isEnabled
             ? isEnabled(provider)
-            : (statusOverrides[provider.provider_id] ?? provider.status) === "enabled";
+            : provider.status === "enabled";
 
           return (
             <TableRow

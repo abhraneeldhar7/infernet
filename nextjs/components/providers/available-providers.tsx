@@ -4,6 +4,7 @@ import { useState } from "react";
 import { TriangleIcon } from "lucide-react";
 
 import ConnectProviderDialog from "@/components/providers/connect-provider-dialog";
+import { useDashboard } from "@/components/context/dashboard-provider";
 import { Button } from "@/components/ui/button";
 import { ProviderLogo } from "@/components/ui/provider-logo";
 import {
@@ -29,6 +30,7 @@ export default function AvailableProviders({
   providers: connectedUserProviders,
   catalogue,
 }: AvailableProvidersProps) {
+  const { upsertProvider } = useDashboard();
   const [connectProvider, setConnectProvider] = useState<ProviderInfo | null>(null);
   const [connectOpen, setConnectOpen] = useState(false);
   const [showUnconnectedProviders, setShowUnconnectedProviders] = useState(true);
@@ -113,6 +115,7 @@ export default function AvailableProviders({
           provider={connectProvider}
           open={connectOpen}
           onOpenChange={setConnectOpen}
+          onConnected={upsertProvider}
         />
       )}
     </>

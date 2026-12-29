@@ -50,7 +50,7 @@ export default function ConnectProviderDialog({
   const [name, setName] = useState(provider.provider_data.label ?? "");
   const [apiKey, setApiKey] = useState("");
   const [error, setError] = useState<string | null>(null);
-  const [loading, setLoading] = useState(false);
+  const [saveLoading, setSaveLoading] = useState(false);
 
   useEffect(() => {
     setName(provider.provider_data.label ?? "");
@@ -64,13 +64,13 @@ export default function ConnectProviderDialog({
     (mode === "change-key" || name.trim().length >= USER_NAME_MIN) &&
     (mode === "change-key" || name.trim().length <= USER_NAME_MAX) &&
     apiKey.length > 0 &&
-    !loading;
+    !saveLoading;
 
   const handleConnect = async () => {
     if (!canSubmit) return;
     if (mode === "change-key" && !providerId) return;
     setError(null);
-    setLoading(true);
+    setSaveLoading(true);
     onLoadingChange?.(true);
     try {
       const updated =
@@ -92,7 +92,7 @@ export default function ConnectProviderDialog({
     } catch (caught) {
       setError(getErrorMessage(caught, "Failed to connect provider"));
     } finally {
-      setLoading(false);
+      setSaveLoading(false);
       onLoadingChange?.(false);
     }
   };
@@ -135,7 +135,7 @@ export default function ConnectProviderDialog({
               id="provider-alias"
               value={name}
               onChange={(event) => setName(event.target.value)}
-              disabled={loading}
+              disabled={saveLoading}
               minLength={USER_NAME_MIN}
               maxLength={USER_NAME_MAX}
               required
@@ -151,7 +151,7 @@ export default function ConnectProviderDialog({
             placeholder="Paste in your api key here..."
             value={apiKey}
             onChange={(event) => setApiKey(event.target.value)}
-            disabled={loading}
+            disabled={saveLoading}
             required
           />
         </Field>
@@ -166,7 +166,7 @@ export default function ConnectProviderDialog({
       type="button"
       variant="secondary"
       className="w-full"
-      disabled={loading}
+      disabled={saveLoading}
       onClick={() => {
         if (inline) {
           onClose?.();
@@ -183,7 +183,7 @@ export default function ConnectProviderDialog({
     <Button
       type="button"
       className="w-full"
-      loading={loading}
+      loading={saveLoading}
       disabled={!canSubmit}
       onClick={() => void handleConnect()}
     >
@@ -213,7 +213,7 @@ export default function ConnectProviderDialog({
         onOpenChange?.(next);
       }}
     >
-      <DialogContent showCloseButton={!loading}>
+      <DialogContent showCloseButton={!saveLoading}>
         <DialogHeader>{header}</DialogHeader>
         {form}
         <DialogFooter>
