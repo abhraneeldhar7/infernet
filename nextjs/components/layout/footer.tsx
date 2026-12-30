@@ -224,9 +224,9 @@ export function Footer() {
         </div>
 
         <div className="flex-1 flex justify-end w-full">
-          <Button>
+          {/* <Button>
             Join Infernet
-          </Button>
+          </Button> */}
         </div>
 
       </div>

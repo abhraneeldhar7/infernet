@@ -4,6 +4,7 @@ import Link from "next/link";
 import { ArrowRightIcon } from "lucide-react";
 
 import { useDashboard } from "@/components/context/dashboard-provider";
+import EmptyState from "@/components/shared/empty-state";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { UserAvatar } from "@/components/ui/user-avatar";
@@ -16,7 +17,8 @@ type RecentInboxProps = {
 };
 
 function RecentInboxRow({ item }: { item: InboxItem }) {
-  const { user, activeWorkspace } = useDashboard();
+  const { currentUser, activeWorkspace } = useDashboard();
+  const user = currentUser?.user ?? null;
   const workspaceId = item.workspace_id ?? activeWorkspace?.workspace_id ?? "";
 
   return (
@@ -51,9 +53,13 @@ export default function RecentInbox({ items }: RecentInboxProps) {
         </Link>
       </div>
       <div className="flex flex-col gap-1 mt-auto">
-        {recentItems.map((item) => (
-          <RecentInboxRow key={item.inbox_id} item={item} />
-        ))}
+        {recentItems.length === 0 ? (
+          <EmptyState className="h-full" msg="No messages yet." />
+        ) : (
+          recentItems.map((item) => (
+            <RecentInboxRow key={item.inbox_id} item={item} />
+          ))
+        )}
       </div>
     </div>
   );

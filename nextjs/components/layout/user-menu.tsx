@@ -1,14 +1,16 @@
 "use client";
 import { LogOutIcon, SettingsIcon } from "lucide-react";
 import { UserAvatar } from "@/components/ui/user-avatar";
-import { Button } from "@/components/ui/button";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Button, buttonVariants } from "@/components/ui/button";
+import { Popover, PopoverClose, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { ThemeSwitcher } from "@/components/ui/theme-switcher";
 import Link from "next/link";
 import { useDashboard } from "@/components/context/dashboard-provider";
+import { cn } from "@/lib/utils";
 
 export default function UserMenu() {
-    const { user, logout } = useDashboard();
+    const { currentUser, logout } = useDashboard();
+    const user = currentUser?.user ?? null;
 
     if (!user) {
         return <UserAvatar user={null} loading />;
@@ -32,10 +34,20 @@ export default function UserMenu() {
                         Theme
                         <ThemeSwitcher />
                     </div>
-                    <Link className="w-full" href="/settings">
-                        <Button className="w-full justify-between mt-1.5 h-9" variant="ghost" size="sm">Settings <SettingsIcon /></Button>
-                    </Link>
-                    <Button className="w-full justify-between text-destructive hover:text-destructive h-9" variant="ghost" size="sm" onClick={() => void logout()}>Logout <LogOutIcon /></Button>
+                    <PopoverClose
+                        nativeButton={false}
+                        render={<Link href="/settings" />}
+                        className={cn(buttonVariants({ variant: "ghost", size: "sm" }), "w-full justify-between mt-1.5 h-9")}
+                    >
+                        Settings <SettingsIcon />
+                    </PopoverClose>
+
+                    <PopoverClose
+                        render={<Button className="w-full justify-between text-destructive hover:text-destructive h-9" variant="ghost" size="sm" />}
+                        onClick={() => void logout()}
+                    >
+                        Logout <LogOutIcon />
+                    </PopoverClose>
                 </div>
             </PopoverContent>
         </Popover>
