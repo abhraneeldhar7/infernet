@@ -220,69 +220,60 @@ export function CardTokenLimit({
 
   return (
     <Field className="w-full">
-      <div className="flex w-full gap-3">
-        <div className="flex-1 space-y-1.5">
-          <div className="flex items-center gap-2">
-            <FieldLabel htmlFor="token-limit">Token Limit</FieldLabel>
-            <Switch
-              checked={card.token_limit !== null}
-              onCheckedChange={handleToggle}
-              disabled={disabled}
-            />
+      <div className="flex gap-3 w-full items-start">
+        <div className="space-y-4 flex-1">
+          <div className="flex items-center gap-3 md:flex-row flex-col justify-between md:text-right text-center">
+            <div className="flex gap-3 items-center">
+              <FieldLabel htmlFor="token-limit">Token Limit</FieldLabel>
+              <Switch
+                checked={card.token_limit !== null}
+                onCheckedChange={handleToggle}
+                disabled={disabled}
+              />
+            </div>
+            <p className="text-sm text-muted-foreground">
+              {card.token_limit === null
+                ? "No token limit on this card"
+                : card.token_limit_window
+                  ? `Limit is ${formatNumber(card.token_limit)} tokens per ${card.token_limit_window}`
+                  : `Limit is ${formatNumber(card.token_limit)} tokens forever`}
+            </p>
           </div>
           {card.token_limit !== null && (
-            <Input
-              id="token-limit"
-              type="text"
-              inputMode="numeric"
-              placeholder="token limit"
-              value={card.token_limit}
-              onChange={(event) => handleLimitChange(event.target.value)}
-              className="h-8.5"
-              disabled={disabled}
-            />
+            <div className="flex items-center">
+              <Input
+                id="token-limit"
+                type="text"
+                inputMode="numeric"
+                placeholder="token limit"
+                value={card.token_limit}
+                disabled={disabled}
+                onChange={(event) => handleLimitChange(event.target.value)}
+                className="w-full md:w-fit rounded-r-[0px]"
+              />
+              <Select
+                items={windowItems}
+                value={card.token_limit_window ?? "forever"}
+                disabled={disabled}
+                onValueChange={handleWindowChange}
+              >
+                <SelectTrigger id="limit-window-select" className="w-fit h-9 rounded-l-[0px]">
+                  <SelectValue placeholder="window" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectGroup>
+                    {windowItems.map((item) => (
+                      <SelectItem key={item.value} value={item.value}>
+                        {item.label}
+                      </SelectItem>
+                    ))}
+                  </SelectGroup>
+                </SelectContent>
+              </Select>
+            </div>
           )}
         </div>
-        {card.token_limit !== null && (
-          <div className="flex-1 space-y-1.5">
-            <FieldLabel htmlFor="limit-window-select">Limit window</FieldLabel>
-            <Select
-              items={windowItems}
-              value={card.token_limit_window ?? "forever"}
-              onValueChange={handleWindowChange}
-            >
-              <SelectTrigger
-                id="limit-window-select"
-                className="w-full"
-                disabled={disabled}
-              >
-                <SelectValue placeholder="Select window" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectGroup>
-                  {windowItems.map((item) => (
-                    <SelectItem key={item.value} value={item.value}>
-                      {item.label}
-                    </SelectItem>
-                  ))}
-                </SelectGroup>
-              </SelectContent>
-            </Select>
-          </div>
-        )}
       </div>
-      <p
-        className={cn(
-          "text-center text-sm text-muted-foreground",
-          card.token_limit === null && "text-left",
-        )}
-      >
-        {card.token_limit === null
-          ? "No token limit on this card"
-          : card.token_limit_window
-            ? `Limit is ${formatNumber(card.token_limit)} tokens per ${card.token_limit_window}`
-            : `Limit is ${formatNumber(card.token_limit)} tokens forever`}
-      </p>
     </Field>
   );
 }

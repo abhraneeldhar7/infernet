@@ -69,7 +69,7 @@ export function ModelPicker({
             id={id}
             type="button"
             variant="outline"
-            className="w-full justify-start"
+            className="flex-1 justify-start"
             disabled={disabled}
           />
         }

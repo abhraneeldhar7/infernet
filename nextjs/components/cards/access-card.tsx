@@ -53,7 +53,7 @@ export default function AccessCard({
         </div>
         <div className="flex-1 w-full pt-[10cqw]">
           <div className="px-1 space-y-[1cqw]">
-            <h4 className="text-[8cqw] truncate leading-[1.1em] text-[white]">{card.name}</h4>
+            <h4 className="text-[8cqw] truncate leading-[1.4em] text-[white]">{card.name}</h4>
             <div>
               <p className="text-[3.4cqw] font-[300] text-[white]/80">
                 {providerModel}

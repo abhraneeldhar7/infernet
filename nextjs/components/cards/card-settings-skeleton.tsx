@@ -14,18 +14,6 @@ export function CardSettingsSkeleton() {
 
       <div className="border-t w-full" />
 
-      <Skeleton className="h-44 w-full rounded-sm" />
-
-      <div className="border-t w-full" />
-
-      <Skeleton className="h-24 w-full rounded-sm" />
-
-      <div className="border-t w-full" />
-
-      <Skeleton className="h-64 w-full rounded-sm" />
-
-      <div className="border-t w-full" />
-
       <div className="flex md:flex-row flex-col">
         <div className="flex-1">
           <p className="font-medium">Reset key</p>

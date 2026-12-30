@@ -2,17 +2,22 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
+import { providerService, type ProviderInfo, type UserProviderDetails } from "@/lib/services/provider";
 
 import AccessCard from "@/components/cards/access-card";
 import CreateCardForm, {
   CreateCardButton,
-  CreateCardProviderConnectDialog,
   SaveCardKeyButton,
   SaveCardKeyFields,
   SaveCardKeyHeader,
   type CreateCardFormCard,
   useCreateCardForm,
 } from "@/components/cards/create-card-form";
+import {
+  ConnectProviderActions,
+  ConnectProviderFormContent,
+  useConnectProviderForm,
+} from "@/components/providers/connect-provider-dialog";
 import { TransitionBox } from "@/components/shared/transition-box";
 import {
   Dialog,
@@ -23,7 +28,6 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { useDashboard } from "@/components/context/dashboard-provider";
-import type { ProviderInfo, UserProviderDetails } from "@/lib/services/provider";
 import type { CardDetails } from "@/lib/services/card";
 import type { User, Workspace } from "@/lib/entity";
 import { cn } from "@/lib/utils";
@@ -39,27 +43,28 @@ export default function CreateCardDialog({
   onOpenChange,
 }: CreateCardDialogProps) {
   const {
-    user,
+    currentUser,
     activeWorkspace,
+    connectedProviders,
     getConnectedProviders,
-    getAvailableProviders,
-    getConnectedProvidersCache,
-    getAvailableProvidersCache,
     upsertCard,
     upsertProvider,
   } = useDashboard();
   const router = useRouter();
+  const user = currentUser?.user ?? null;
+  const [catalogue, setCatalogue] = useState<ProviderInfo[]>([]);
 
   useEffect(() => {
     if (!activeWorkspace) return;
-    void Promise.all([getConnectedProviders(), getAvailableProviders()]).catch(() => { });
+    void Promise.all([getConnectedProviders(), providerService.catalogue()])
+      .then(([, data]) => setCatalogue(data))
+      .catch(() => { });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeWorkspace]);
 
   if (!user || !activeWorkspace) return null;
 
-  const providers = getConnectedProvidersCache() ?? [];
-  const catalogue = getAvailableProvidersCache() ?? [];
+  const providers = connectedProviders.items;
 
   return (
     <CreateCardDialogContent
@@ -130,6 +135,16 @@ function CreateCardDialogContent({
     setCard,
     onComplete,
   });
+  const connect = useConnectProviderForm({
+    activeWorkspaceId: activeWorkspace.workspace_id,
+    provider: form.connectProvider,
+    onConnected: (updated) => {
+      form.handleProviderConnected(updated);
+      upsertProvider(updated);
+    },
+    onDone: form.cancelConnect,
+    onLoadingChange: setConnectLoading,
+  });
 
   const handleOpenChange = (next: boolean) => {
     if (next) {
@@ -149,7 +164,7 @@ function CreateCardDialogContent({
       <DialogContent
         className={cn(
           "max-h-[calc(100dvh-2rem)] overflow-auto",
-          form.step !== "key" && "pb-5",
+          form.step === "form" && "pb-5",
         )}
         showCloseButton={form.step !== "key" && !connectLoading}
       >
@@ -175,27 +190,23 @@ function CreateCardDialogContent({
               </div>
               <CreateCardForm form={form} />
               <CreateCardButton
+              className="mt-5"
                 disabled={!form.canSubmit}
                 loading={form.saveLoading}
                 onClick={() => void form.submit()}
               />
             </div>
           )}
-          {form.step === "connect" && (
-            <CreateCardProviderConnectDialog
-              activeWorkspaceId={activeWorkspace.workspace_id}
-              form={form}
-              variant="inline"
-              onLoadingChange={setConnectLoading}
-              onConnected={upsertProvider}
-            />
-          )}
-          {form.step === "key" && <SaveCardKeyFields form={form} />}
+          {form.step === "connect" && <ConnectProviderFormContent state={connect} />}
+          {form.step === "key" && <SaveCardKeyFields apiKey={form.apiKey ?? ""} />}
         </TransitionBox>
 
-        {form.step === "key" && (
-          <DialogFooter grid={false}>
-            <SaveCardKeyButton form={form} />
+        {form.step !== "form" && (
+          <DialogFooter grid={form.step === "connect"} className="left-0">
+            {form.step === "key" && <SaveCardKeyButton form={form} />}
+            {form.step === "connect" && (
+              <ConnectProviderActions state={connect} onCancel={form.cancelConnect} />
+            )}
           </DialogFooter>
         )}
       </DialogContent>

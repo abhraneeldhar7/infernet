@@ -546,14 +546,10 @@ function ProviderConnectPopover({ form }: { form: CreateCardFormState }) {
 export function CreateCardProviderConnectDialog({
   activeWorkspaceId,
   form,
-  variant = "dialog",
-  onLoadingChange,
   onConnected,
 }: {
   activeWorkspaceId: string;
   form: CreateCardFormState;
-  variant?: "dialog" | "inline";
-  onLoadingChange?: (loading: boolean) => void;
   onConnected?: (provider: UserProviderDetails) => void;
 }) {
   if (!form.connectProvider) return null;
@@ -562,19 +558,6 @@ export function CreateCardProviderConnectDialog({
     form.handleProviderConnected(updated);
     onConnected?.(updated);
   };
-
-  if (variant === "inline") {
-    return (
-      <ConnectProviderDialog
-        activeWorkspaceId={activeWorkspaceId}
-        provider={form.connectProvider}
-        inline
-        onConnected={handleConnected}
-        onClose={form.cancelConnect}
-        onLoadingChange={onLoadingChange}
-      />
-    );
-  }
 
   return (
     <ConnectProviderDialog
@@ -598,11 +581,11 @@ export function SaveCardKeyHeader() {
   );
 }
 
-export function SaveCardKeyFields({ form }: { form: CreateCardFormState }) {
+export function SaveCardKeyFields({ apiKey }: { apiKey: string }) {
   const [copied, setCopied] = useState(false);
 
   const copyKey = async () => {
-    setCopied(await copyToClipboard(form.apiKey ?? ""));
+    setCopied(await copyToClipboard(apiKey));
   };
 
   return (
@@ -610,8 +593,8 @@ export function SaveCardKeyFields({ form }: { form: CreateCardFormState }) {
       <div className="relative flex-1">
         <Input
           type="password"
-          value={form.apiKey ?? ""}
-          onChange={() => { }}
+          value={apiKey}
+          readOnly
           className="w-full bg-background pl-9"
         />
         <div className="absolute top-0 left-0 h-full z-2 p-2.5 flex items-center justify-center text-muted-foreground">
@@ -660,7 +643,7 @@ export function SaveCardKeyDialog({ form }: { form: CreateCardFormState }) {
         <DialogHeader>
           <SaveCardKeyHeader />
         </DialogHeader>
-        <SaveCardKeyFields form={form} />
+        <SaveCardKeyFields apiKey={form.apiKey ?? ""} />
         <DialogFooter grid={false}>
           <SaveCardKeyButton form={form} />
         </DialogFooter>
