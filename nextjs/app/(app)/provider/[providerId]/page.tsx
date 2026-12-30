@@ -18,6 +18,7 @@ import { can } from "@/lib/permissions";
 import { providerService } from "@/lib/services/provider";
 import { usageService } from "@/lib/services/usage";
 import { DEFAULT_USAGE_RANGE, usageRangeDates } from "@/lib/usage/range";
+import ScrollToTop from "@/components/shared/scrollToTop";
 import ProviderLoading from "./loading";
 
 export default function ProviderPage() {
@@ -25,17 +26,17 @@ export default function ProviderPage() {
   const providerId = typeof params.providerId === "string" ? params.providerId : "";
   const {
     activeWorkspace,
-    membership,
-    getProvider,
-    getCardsForWorkspace,
-    getMembersForWorkspace,
-    getProviderCache,
-    getCardsForWorkspaceCache,
-    getMembersCache,
+    currentUser,
+    cards,
+    connectedProviders,
+    members,
+    cardsLoading,
+    connectedProvidersLoading,
+    getProviderById,
+    getCardsForProvider,
+    getMembers,
     getUserById,
     upsertProvider,
-    isLoadingProvider,
-    isLoadingCards,
   } = useDashboard();
   const [initialLogs, setInitialLogs] = useState<UsageLog[]>([]);
   const [statusPending, setStatusPending] = useState(false);
@@ -48,9 +49,9 @@ export default function ProviderPage() {
       const timeRange = usageRangeDates(DEFAULT_USAGE_RANGE);
 
       await Promise.all([
-        getProvider(providerId),
-        getCardsForWorkspace(),
-        getMembersForWorkspace(workspaceId),
+        getProviderById(providerId),
+        getCardsForProvider(providerId),
+        getMembers(workspaceId),
       ]);
       if (!active) return;
 
@@ -70,26 +71,34 @@ export default function ProviderPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [providerId, activeWorkspace]);
 
-  const provider = getProviderCache(providerId);
-  const cards = getCardsForWorkspaceCache(providerId) ?? [];
-  const members = getMembersCache(activeWorkspace?.workspace_id ?? "");
+  const provider =
+    connectedProviders.items.find((item) => item.provider_id === providerId) ?? null;
+  const providerCards = cards.items.filter((card) =>
+    card.allowed_provider_ids.includes(providerId),
+  );
 
   if (
     !providerId ||
     !activeWorkspace ||
-    isLoadingProvider(providerId) ||
-    isLoadingCards ||
+    connectedProvidersLoading ||
+    cardsLoading ||
     !provider ||
-    members === null
+    cards.lastFetched === null ||
+    members.lastFetched === null
   ) {
-    return <ProviderLoading />;
+    return (
+      <>
+        <ScrollToTop />
+        <ProviderLoading />
+      </>
+    );
   }
 
   const providerDetails = provider;
   const owner = getUserById(providerDetails.owner_id);
-  const role = membership.find(
-    (entry) => entry.workspaceId === providerDetails.workspace_id,
-  )?.role;
+  const role =
+    members.items.find((member) => member.user.user_id === currentUser?.user.user_id)
+      ?.role ?? null;
   const canEditProvider = can(role, "edit-provider");
 
   const handleStatusChange = async (checked: boolean) => {
@@ -161,7 +170,7 @@ export default function ProviderPage() {
         />
       </div>
 
-      <CardsSection label="Connected Cards" cards={cards} />
+      <CardsSection label="Connected Cards" cards={providerCards} />
     </div>
   );
 }
