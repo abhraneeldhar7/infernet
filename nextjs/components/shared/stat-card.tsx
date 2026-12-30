@@ -7,7 +7,7 @@ type StatCardProps = {
 };
 
 export default function StatCard({ value, label, loading = false }: StatCardProps) {
-    return (<div className="border rounded-xs bg-muted/50 p-3.5 flex md:flex-row flex-col gap-3 justify-between relative">
+    return (<div className="rounded-md bg-muted dark:bg-muted/50 p-3.5 flex md:flex-row flex-col gap-3 justify-between relative">
         {loading && <Spinner size={15} className="absolute top-2 right-2" />}
         <div>
             <p className="text-3xl font-bold text-muted-foreground leading-[1em]">{value}</p>

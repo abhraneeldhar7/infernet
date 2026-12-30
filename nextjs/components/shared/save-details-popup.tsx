@@ -17,11 +17,11 @@ export default function SaveDetailsPopup({
   return (
     <div
       className={cn(
-        "border shadow-sm bg-muted/20 backdrop-blur-[10px] p-2 pl-4 rounded-md fixed left-[50%] translate-x-[-50%] max-w-[500px] w-full transition-all",
-        visible ? "bottom-5" : "-bottom-30",
+        " fixed left-[50%] translate-x-[-50%] max-w-[500px] w-full transition-all p-5",
+        visible ? "bottom-0" : "-bottom-30",
       )}
     >
-      <div className="flex gap-2 items-center justify-between">
+      <div className="flex gap-2 items-center justify-between border shadow-sm bg-muted/40 backdrop-blur-[10px] p-2 pl-4 rounded-md">
         <p className="text-sm font-medium text-muted-foreground">
           Save your made changes
         </p>
