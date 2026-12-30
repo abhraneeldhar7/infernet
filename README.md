@@ -1,3 +1,7 @@
+<div style="display: flex; gap: 10px;">
+  <img src="./nextjs/public/logos/infernet_logo_light_transparent.png" alt="Infernet logo" width="50" height="50" />
+  <h1>Infernet</h1>
+</div>
 
 ![Infernet Footer](/assets/infernet_footer.png)
 
