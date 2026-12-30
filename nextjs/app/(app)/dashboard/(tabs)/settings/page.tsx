@@ -45,7 +45,9 @@ import { can } from "@/lib/permissions";
 import type { User, Workspace, WorkspaceMemberRole } from "@/lib/entity";
 import { workspaceService } from "@/lib/services/workspace";
 import { cn, timeAgo } from "@/lib/utils";
-import WorkspaceSettingsLoading from "./loading";
+import { WorkspaceSettingsSkeleton } from "@/components/settings/workspace-settings-skeleton";
+import SettingRow from "@/components/shared/setting-row";
+import ScrollToTop from "@/components/shared/scrollToTop";
 
 const ROLES: WorkspaceMemberRole[] = ["owner", "admin", "member"];
 
@@ -60,7 +62,7 @@ function RemoveMemberDialog({
   target: User | null;
   workspaceId: string;
 }) {
-  const { getMembersCache, upsertMembers } = useDashboard();
+  const { removeMember } = useDashboard();
   const [removeError, setRemoveError] = useState<string | null>(null);
   const [removePending, setRemovePending] = useState(false);
 
@@ -71,11 +73,7 @@ function RemoveMemberDialog({
     setRemovePending(true);
     try {
       await workspaceService.removeMember(workspaceId, userId);
-      const current = getMembersCache(workspaceId) ?? [];
-      upsertMembers(
-        workspaceId,
-        current.filter((member) => member.user_id !== userId),
-      );
+      removeMember(userId);
       onOpenChange(false);
     } catch (caught) {
       setRemoveError(getErrorMessage(caught, "Failed to remove member"));
@@ -140,8 +138,8 @@ function AddMemberDialog({
   workspaceId: string;
   currentUserId: string;
 }) {
-  const { getMembersCache, upsertMembers } = useDashboard();
-  const membersList = getMembersCache(workspaceId) ?? [];
+  const { members, upsertMember } = useDashboard();
+  const membersList = members.items;
   const [searchQuery, setSearchQuery] = useState("");
   const [searchResults, setSearchResults] = useState<User[]>([]);
   const [searching, setSearching] = useState(false);
@@ -204,17 +202,7 @@ function AddMemberDialog({
         target.user_id,
         role,
       );
-      const current = getMembersCache(workspaceId) ?? [];
-      if (current.some((member) => member.user_id === added.user_id)) {
-        upsertMembers(
-          workspaceId,
-          current.map((member) =>
-            member.user_id === added.user_id ? added : member,
-          ),
-        );
-      } else {
-        upsertMembers(workspaceId, [...current, added]);
-      }
+      upsertMember({ user: added.user, role: added.role });
     } catch (caught) {
       setDialogError(getErrorMessage(caught, "Failed to add member"));
     } finally {
@@ -235,13 +223,7 @@ function AddMemberDialog({
         userId,
         role,
       );
-      const current = getMembersCache(workspaceId) ?? [];
-      upsertMembers(
-        workspaceId,
-        current.map((member) =>
-          member.user_id === userId ? { ...member, ...updated } : member,
-        ),
-      );
+      upsertMember({ user: updated.user, role: updated.role });
     } catch (caught) {
       setDialogError(getErrorMessage(caught, "Failed to update role"));
     } finally {
@@ -289,7 +271,7 @@ function AddMemberDialog({
               <div className="flex flex-col gap-2">
                 {visibleResults.map((result) => {
                   const existingMember = membersList.find(
-                    (member) => member.user_id === result.user_id,
+                    (member) => member.user.user_id === result.user_id,
                   );
                   const pending = pendingUserId === result.user_id;
                   return (
@@ -586,14 +568,14 @@ export default function WorkspaceSettingsPage() {
     activeWorkspace,
     availableWorkspaces,
     setWorkspaceData,
-    user,
-    membership,
-    getMembersForWorkspace,
-    getMembersCache,
-    upsertMembers,
-    isLoadingMembers,
+    currentUser,
+    members,
+    getMembers,
+    upsertMember,
+    removeMember,
     clearWorkspaceCache,
   } = useDashboard();
+  const user = currentUser?.user ?? null;
 
   const [initialWorkspaceDetailsState, setInitialWorkspaceDetails] = useState<Workspace | null>(activeWorkspace);
   const [currentWorkspaceDetails, setWorkspaceDetails] = useState<Workspace | null>(activeWorkspace);
@@ -615,7 +597,7 @@ export default function WorkspaceSettingsPage() {
 
   useEffect(() => {
     if (!activeWorkspace) return;
-    void getMembersForWorkspace(activeWorkspace.workspace_id).catch((err) => {
+    void getMembers(activeWorkspace.workspace_id).catch((err) => {
       setMembersError(getErrorMessage(err, "Failed to load members"));
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -624,20 +606,23 @@ export default function WorkspaceSettingsPage() {
   if (
     !activeWorkspace ||
     !user ||
-    isLoadingMembers(activeWorkspace.workspace_id) ||
-    getMembersCache(activeWorkspace.workspace_id) === null
+    members.lastFetched === null
   ) {
-    return <WorkspaceSettingsLoading />;
+    return (
+      <>
+        <ScrollToTop />
+        <WorkspaceSettingsSkeleton />
+      </>
+    );
   }
 
   const workspaceId = activeWorkspace.workspace_id;
-  const membersList = getMembersCache(workspaceId) ?? [];
+  const membersList = members.items;
   const workspaceDetails = currentWorkspaceDetails ?? activeWorkspace;
   const initialWorkspaceDetails = initialWorkspaceDetailsState ?? activeWorkspace;
 
-  const currentRole = membership.find(
-    (entry) => entry.workspaceId === activeWorkspace.workspace_id,
-  )?.role;
+  const currentRole =
+    membersList.find((member) => member.user.user_id === user.user_id)?.role ?? null;
   const canManageMembers = can(currentRole, "manage-members");
   const canEditWorkspace = can(currentRole, "edit-workspace");
   const canDeleteWorkspace = can(currentRole, "delete-workspace");
@@ -712,13 +697,7 @@ export default function WorkspaceSettingsPage() {
         userId,
         role,
       );
-      const current = getMembersCache(workspaceId) ?? [];
-      upsertMembers(
-        workspaceId,
-        current.map((member) =>
-          member.user_id === userId ? { ...member, ...updated } : member,
-        ),
-      );
+      upsertMember({ user: updated.user, role: updated.role });
     } catch (caught) {
       const message = getErrorMessage(caught, "Failed to update role");
       if (source === "table") {
@@ -737,11 +716,7 @@ export default function WorkspaceSettingsPage() {
     setMembersPending(true);
     try {
       await workspaceService.removeMember(workspaceId, userId);
-      const current = getMembersCache(workspaceId) ?? [];
-      upsertMembers(
-        workspaceId,
-        current.filter((member) => member.user_id !== userId),
-      );
+      removeMember(userId);
     } catch (caught) {
       setMembersError(getErrorMessage(caught, "Failed to remove member"));
     } finally {
@@ -768,11 +743,11 @@ export default function WorkspaceSettingsPage() {
 
   return (
     <div className="content-max mx-auto w-full space-y-8 flex flex-col gap-2 pt-5">
-      <div className="flex">
-        <div className="flex-1">
-          <p className="font-medium">Logo</p>
-          <p className="text-muted-foreground">Looks nice on dashboard :)</p>
-        </div>
+      <SettingRow
+        title="Logo"
+        description="Looks nice on dashboard :)"
+        stackOnMobile={false}
+      >
         <WorkspaceLogo
           workspaceId={workspaceDetails.workspace_id}
           logoUrl={logoPreview}
@@ -788,15 +763,14 @@ export default function WorkspaceSettingsPage() {
           disabled={!canEditWorkspace}
           onChange={(event) => setImage(event.target.files?.[0] ?? null)}
         />
-      </div>
+      </SettingRow>
 
       <div className="border-t w-full" />
 
-      <div className="flex md:flex-row flex-col">
-        <div className="flex-1">
-          <p className="font-medium">Name</p>
-          <p className="text-muted-foreground">Name your workspace as you can have upto 5 of them</p>
-        </div>
+      <SettingRow
+        title="Name"
+        description="Name your workspace as you can have upto 5 of them"
+      >
         <Input
           className="md:w-60"
           id="workspace-name"
@@ -809,16 +783,16 @@ export default function WorkspaceSettingsPage() {
           }
           disabled={saveLoading || !canEditWorkspace}
         />
-      </div>
+      </SettingRow>
 
       <div className="border-t w-full" />
 
       <div className="flex flex-col gap-4">
-        <div className="flex md:flex-row flex-col gap-4">
-          <div className="flex-1">
-            <p className="font-medium">Members</p>
-            <p className="text-muted-foreground">Manage who has access to this workspace.</p>
-          </div>
+        <SettingRow
+          title="Members"
+          description="Manage who has access to this workspace."
+          className="gap-4"
+        >
           {canManageMembers && (
             <Button
               type="button"
@@ -829,7 +803,7 @@ export default function WorkspaceSettingsPage() {
               Add member
             </Button>
           )}
-        </div>
+        </SettingRow>
 
         <Table>
           <TableHeader>
@@ -858,7 +832,7 @@ export default function WorkspaceSettingsPage() {
                   <span className="rounded-xs leading-none text-xs px-2 py-1 bg-muted border">{member.role}</span>
                 </TableCell>
                 <TableCell className="text-muted-foreground text-right">
-                  {timeAgo(member.created_at)}
+                  {timeAgo(member.user.created_at)}
                 </TableCell>
                 {canManageMembers && (
                   <TableCell>
@@ -905,11 +879,10 @@ export default function WorkspaceSettingsPage() {
 
       <div className="border-t w-full" />
 
-      <div className="flex md:flex-row flex-col">
-        <div className="flex-1">
-          <p className="font-medium">Leave workspace</p>
-          <p className="text-muted-foreground">Leave this workspace and lose access to its providers, cards, usage logs.</p>
-        </div>
+      <SettingRow
+        title="Leave workspace"
+        description="Leave this workspace and lose access to its providers, cards, usage logs."
+      >
         <Button
           type="button"
           variant="secondary"
@@ -919,16 +892,15 @@ export default function WorkspaceSettingsPage() {
         >
           Leave workspace
         </Button>
-      </div>
+      </SettingRow>
       {leaveError && <p className="text-sm text-[red]">{leaveError}</p>}
 
       <div className="border-t w-full" />
 
-      <div className="flex md:flex-row flex-col">
-        <div className="flex-1">
-          <p className="font-medium">Burn my data</p>
-          <p className="text-muted-foreground">Wipes out your providers, cards, usage logs, members without deleting the workspace</p>
-        </div>
+      <SettingRow
+        title="Burn my data"
+        description="Wipes out your providers, cards, usage logs, members without deleting the workspace"
+      >
         <Button
           type="button"
           variant="secondary"
@@ -939,15 +911,14 @@ export default function WorkspaceSettingsPage() {
         >
           Burn my data
         </Button>
-      </div>
+      </SettingRow>
 
       <div className="border-t w-full" />
 
-      <div className="flex md:flex-row flex-col">
-        <div className="flex-1">
-          <p className="font-medium">Delete workspace</p>
-          <p className="text-muted-foreground">Deletes your workspace, providers, cards, usage logs, members.</p>
-        </div>
+      <SettingRow
+        title="Delete workspace"
+        description="Deletes your workspace, providers, cards, usage logs, members."
+      >
         <Button
           type="button"
           variant="destructive"
@@ -958,7 +929,7 @@ export default function WorkspaceSettingsPage() {
         >
           Delete workspace
         </Button>
-      </div>
+      </SettingRow>
 
       <SaveDetailsPopup
         visible={hasChanges}
