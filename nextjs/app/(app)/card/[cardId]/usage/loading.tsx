@@ -1,5 +1,5 @@
 import { UsageViewSkeleton } from "@/components/usage/usage-view-skeleton";
 
-export default function UsageLoading() {
+export default function CardUsageLoading() {
   return <UsageViewSkeleton />;
 }
