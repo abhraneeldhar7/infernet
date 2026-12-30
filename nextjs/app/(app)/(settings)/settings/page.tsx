@@ -3,6 +3,7 @@
 import { useRef, useState } from "react";
 import { useDashboard } from "@/components/context/dashboard-provider";
 import SaveDetailsPopup from "@/components/shared/save-details-popup";
+import SettingRow from "@/components/shared/setting-row";
 import { UserAvatar } from "@/components/ui/user-avatar";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -10,10 +11,12 @@ import { getErrorMessage } from "@/lib/errors";
 import { USER_NAME_MAX, USER_NAME_MIN } from "@/lib/limits";
 import { userService } from "@/lib/services/user";
 import { cn } from "@/lib/utils";
+import ScrollToTop from "@/components/shared/scrollToTop";
 import UserSettingsLoading from "./loading";
 
 export default function UserSettingsPage() {
-  const { user, setUser, logout } = useDashboard();
+  const { currentUser, setCurrentUser, logout } = useDashboard();
+  const user = currentUser?.user ?? null;
   const [name, setName] = useState<string | null>(null);
   const [image, setImage] = useState<File | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -22,7 +25,12 @@ export default function UserSettingsPage() {
   const [saveLoading, setSaveLoading] = useState(false);
 
   if (!user) {
-    return <UserSettingsLoading />;
+    return (
+      <>
+        <ScrollToTop />
+        <UserSettingsLoading />
+      </>
+    );
   }
 
   const displayName = name ?? user.name;
@@ -51,7 +59,9 @@ export default function UserSettingsPage() {
         name: trimmed,
         image: image ?? undefined,
       });
-      setUser(updated);
+      if (currentUser) {
+        setCurrentUser({ ...currentUser, user: updated });
+      }
       setName(null);
       setImage(null);
       if (fileInput.current) {
@@ -66,11 +76,11 @@ export default function UserSettingsPage() {
 
   return (
     <div className="content-max mx-auto w-full space-y-8 flex flex-col gap-2 pt-5">
-      <div className="flex">
-        <div className="flex-1">
-          <p className="font-medium">Profile picture</p>
-          <p className="text-muted-foreground">Looks nice on dashboard :)</p>
-        </div>
+      <SettingRow
+        title="Profile picture"
+        description="Looks nice on dashboard :)"
+        stackOnMobile={false}
+      >
         <button
           type="button"
           aria-label="Pick a profile picture"
@@ -94,15 +104,14 @@ export default function UserSettingsPage() {
           disabled={saveLoading}
           onChange={(event) => setImage(event.target.files?.[0] ?? null)}
         />
-      </div>
+      </SettingRow>
 
       <div className="border-t w-full" />
 
-      <div className="flex md:flex-row flex-col">
-        <div className="flex-1">
-          <p className="font-medium">Name</p>
-          <p className="text-muted-foreground">This is the name shown across the dashboard</p>
-        </div>
+      <SettingRow
+        title="Name"
+        description="This is the name shown across the dashboard"
+      >
         <Input
           className="md:w-60"
           id="user-name"
@@ -112,25 +121,23 @@ export default function UserSettingsPage() {
           onChange={(event) => setName(event.target.value)}
           disabled={saveLoading}
         />
-      </div>
+      </SettingRow>
 
       <div className="border-t w-full" />
 
-      <div className="flex md:flex-row flex-col">
-        <div className="flex-1">
-          <p className="font-medium">Email</p>
-          <p className="text-muted-foreground">Your account email address</p>
-        </div>
+      <SettingRow
+        title="Email"
+        description="Your account email address"
+      >
         <Input className="md:w-60" id="user-email" value={user.email} disabled />
-      </div>
+      </SettingRow>
 
       <div className="border-t w-full" />
 
-      <div className="flex md:flex-row flex-col">
-        <div className="flex-1">
-          <p className="font-medium">Log out</p>
-          <p className="text-muted-foreground">Sign out of your account on this device</p>
-        </div>
+      <SettingRow
+        title="Log out"
+        description="Sign out of your account on this device"
+      >
         <Button
           type="button"
           variant="destructive"
@@ -138,7 +145,7 @@ export default function UserSettingsPage() {
         >
           Log out
         </Button>
-      </div>
+      </SettingRow>
 
       <SaveDetailsPopup
         visible={hasChanges}
