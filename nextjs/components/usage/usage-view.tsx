@@ -5,6 +5,7 @@ import { useParams } from "next/navigation";
 
 import { useDashboard } from "@/components/context/dashboard-provider";
 import UsageRangeSelector from "@/components/usage/usage-range-selector";
+import type { UsageLog } from "@/lib/entity";
 import {
   usageService,
   USAGE_PAGE_SIZE,
@@ -15,6 +16,7 @@ import {
   usageRangeDates,
   type UsageRangeSelection,
 } from "@/lib/usage/range";
+import { resolveUsageLogs } from "@/lib/usage/resolve";
 import UsageChartView from "./usage-chart-view";
 import UsageLogsView from "./usage-logs-view";
 
@@ -29,11 +31,31 @@ export default function UsageView({
   initialLogs,
   initialTotal,
 }: UsageViewProps) {
-  const { activeWorkspace, resolveUsageLogs } = useDashboard();
+  const {
+    activeWorkspace,
+    getCardsForWorkspace,
+    getConnectedProviders,
+    getMembers,
+    getModelById,
+  } = useDashboard();
   const params = useParams();
   const workspaceId = activeWorkspace?.workspace_id;
   const cardId = typeof params?.cardId === "string" ? params.cardId : undefined;
   const providerId = typeof params?.providerId === "string" ? params.providerId : undefined;
+
+  const resolveLogs = async (items: UsageLog[], targetWorkspaceId: string) => {
+    const [cardsData, providersData, membersData] = await Promise.all([
+      getCardsForWorkspace(),
+      getConnectedProviders(),
+      getMembers(targetWorkspaceId),
+    ]);
+    return resolveUsageLogs(items, {
+      cards: cardsData,
+      providers: providersData,
+      members: membersData,
+      getModelById,
+    });
+  };
 
   const [range, setRange] = useState<UsageRangeSelection>(initialRange);
   const [logs, setLogs] = useState(initialLogs);
@@ -63,7 +85,7 @@ export default function UsageView({
       })
       .then(async (result) => {
         if (requestId.current !== id) return;
-        const resolvedLogs = await resolveUsageLogs(result.items);
+        const resolvedLogs = await resolveLogs(result.items, workspaceId);
         if (requestId.current !== id) return;
         setLogs(resolvedLogs);
         setVisibleCount(USAGE_PAGE_SIZE);
@@ -102,7 +124,7 @@ export default function UsageView({
       })
       .then(async (result) => {
         if (requestId.current !== id) return;
-        const resolvedLogs = await resolveUsageLogs(result.items);
+        const resolvedLogs = await resolveLogs(result.items, workspaceId);
         if (requestId.current !== id) return;
         setLogs((prev) => [...prev, ...resolvedLogs]);
         setVisibleCount((prev) => prev + resolvedLogs.length);

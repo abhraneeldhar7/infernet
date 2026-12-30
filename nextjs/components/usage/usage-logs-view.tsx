@@ -2,6 +2,7 @@
 
 import { format } from "date-fns";
 
+import EmptyState from "@/components/shared/empty-state";
 import { UsageLogsSkeleton } from "@/components/usage/usage-view-skeleton";
 import { Button } from "@/components/ui/button";
 import {
@@ -168,7 +169,7 @@ export default function UsageLogsView({
       ) : (
         <>
           {logs.length === 0 ? (
-            <p className="py-4 text-sm text-muted-foreground text-center">No usage in this range.</p>
+            <EmptyState className="h-50" msg="No usage in this range." />
           ) : (
             <Table>
               <TableHeader>

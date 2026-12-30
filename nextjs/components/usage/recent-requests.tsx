@@ -2,6 +2,7 @@
 
 import { ArrowRightIcon } from "lucide-react";
 
+import EmptyState from "@/components/shared/empty-state";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { ProviderLogo } from "@/components/ui/provider-logo";
@@ -55,19 +56,23 @@ export default function RecentRequests({ logs }: RecentRequestsProps) {
           <Button variant="secondary" className="w-fit justify-end" size="sm">Show all <ArrowRightIcon /></Button>
         </Link>
       </div>
-      <div className="flex flex-col gap-5">
-        <div className="flex justify-end gap-[3px] overflow-hidden">
-          {Array.from({ length: MAX_BARS }).map((_, index) => {
-            const log = recentDesc[MAX_BARS - 1 - index];
-            return <UsageBar key={index} status={log?.status} />;
-          })}
+      {recentLogs.length === 0 ? (
+        <EmptyState className="h-full" msg="No requests yet." />
+      ) : (
+        <div className="flex flex-col gap-5">
+          <div className="flex justify-end gap-[3px] overflow-hidden">
+            {Array.from({ length: MAX_BARS }).map((_, index) => {
+              const log = recentDesc[MAX_BARS - 1 - index];
+              return <UsageBar key={index} status={log?.status} />;
+            })}
+          </div>
+          <div className="flex flex-col gap-1">
+            {recentLogs.map((log) => (
+              <RecentRequestRow key={log.usage_id} log={log} />
+            ))}
+          </div>
         </div>
-        <div className="flex flex-col gap-1">
-          {recentLogs.map((log) => (
-            <RecentRequestRow key={log.usage_id} log={log} />
-          ))}
-        </div>
-      </div>
+      )}
     </div>
   );
 }
