@@ -122,7 +122,23 @@ x is to remove it from filter.
 fallbk /workspace route. show list of available wokrspaces. create button. next slide for create, accept details, set as active and /dashboard.
 create workspace button in ribbon also sends to same place with query params, which sets active screen to "create-workspace" automatically.
 
-
 public models explorer page.
 
-navigations still very slow.
+navigations still very slow. done
+
+if we were to add  ORDER BY, LIMIT, OFFSET, etc things. to base repository list function then how many things will be uniformed and removed from above service functions layer which are manually implementing that??
+
+selected entityId passed down in usage screens so card is constant, others can be compared.
+
+usage chart loading disable tooltip with a prop. done
+
+make the prefetches for tabs actually work. done
+
+connectproviders table disable toggle.
+
+OpenRouter for your free credits. Connect every provider account you have once. Point any AI app at one endpoint.
+
+
+---
+
+if we add list reading/write support with redis.
