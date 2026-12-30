@@ -2,15 +2,11 @@
 
 import { useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
-import { CheckIcon, CopyIcon, KeySquareIcon } from "lucide-react";
 
-import {
-  CardAllowedProviders,
-  CardModeSelector,
-  CardTokenLimit,
-} from "@/components/cards/card-options";
+import { SaveCardKeyFields, SaveCardKeyHeader } from "@/components/cards/create-card-form";
 import { useDashboard } from "@/components/context/dashboard-provider";
 import SaveDetailsPopup from "@/components/shared/save-details-popup";
+import SettingRow from "@/components/shared/setting-row";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -21,12 +17,10 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import type { Model } from "@/lib/entity";
 import { getErrorMessage } from "@/lib/errors";
 import { can } from "@/lib/permissions";
 import { cardService, type CardDetails } from "@/lib/services/card";
-import { providerService } from "@/lib/services/provider";
-import { copyToClipboard } from "@/lib/utils";
+import ScrollToTop from "@/components/shared/scrollToTop";
 import CardSettingsLoading from "./loading";
 
 export default function CardSettingsPage() {
@@ -35,26 +29,18 @@ export default function CardSettingsPage() {
   const router = useRouter();
   const {
     activeWorkspace,
-    membership,
-    getCard,
-    getConnectedProviders,
-    getAvailableProviders,
-    getMembersForWorkspace,
-    getCardCache,
-    getConnectedProvidersCache,
-    getAvailableProvidersCache,
+    currentUser,
+    cards,
+    members,
+    cardsLoading,
+    getCardById,
+    getMembers,
     upsertCard,
     removeCard,
-    isLoadingCard,
-    isLoadingConnectedProviders,
-    isLoadingAvailableProviders,
   } = useDashboard();
-  const card = getCardCache(cardId);
+  const card = cards.items.find((item) => item.card_id === cardId) ?? null;
   const initialCardDetails = card ? (card as CardDetails) : null;
-  const connectedUserProviders = getConnectedProvidersCache() ?? [];
-  const catalogue = getAvailableProvidersCache() ?? [];
 
-  const [modelsByProvider, setModelsByProvider] = useState<Record<string, Model[]>>({});
   const [cardDetails, setCardDetails] = useState<CardDetails | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [saveLoading, setSaveLoading] = useState(false);
@@ -63,7 +49,6 @@ export default function CardSettingsPage() {
   const [resetLoading, setResetLoading] = useState(false);
   const [resetError, setResetError] = useState<string | null>(null);
   const [resetKey, setResetKey] = useState<string | null>(null);
-  const [copied, setCopied] = useState(false);
 
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
@@ -74,22 +59,11 @@ export default function CardSettingsPage() {
     let active = true;
     const load = async () => {
       const [cardData] = await Promise.all([
-        getCard(cardId),
-        getConnectedProviders(),
-        getAvailableProviders(),
-        getMembersForWorkspace(activeWorkspace.workspace_id),
+        getCardById(cardId),
+        getMembers(activeWorkspace.workspace_id),
       ]);
       if (!active) return;
       setCardDetails(cardData);
-
-      const modelEntries = await Promise.all(
-        (getConnectedProvidersCache() ?? []).map(async (provider) => [
-          provider.provider_id,
-          await providerService.models(provider.provider_id).catch(() => []),
-        ] as const),
-      );
-      if (!active) return;
-      setModelsByProvider(Object.fromEntries(modelEntries));
     };
     load();
     return () => {
@@ -101,32 +75,25 @@ export default function CardSettingsPage() {
   if (
     !cardId ||
     !activeWorkspace ||
-    isLoadingCard(cardId) ||
-    isLoadingConnectedProviders ||
-    isLoadingAvailableProviders ||
+    cardsLoading ||
+    members.lastFetched === null ||
     !cardDetails ||
     !initialCardDetails
   ) {
-    return <CardSettingsLoading />;
+    return (
+      <>
+        <ScrollToTop />
+        <CardSettingsLoading />
+      </>
+    );
   }
 
-  const role = membership.find(
-    (entry) => entry.workspaceId === cardDetails.workspace_id,
-  )?.role;
+  const role =
+    members.items.find((member) => member.user.user_id === currentUser?.user.user_id)
+      ?.role ?? null;
   const canEditCard = can(role, "edit-card");
   const canDeleteCard = can(role, "delete-card");
-  const hasChanges =
-    cardDetails.name !== initialCardDetails.name ||
-    cardDetails.status !== initialCardDetails.status ||
-    cardDetails.mode !== initialCardDetails.mode ||
-    cardDetails.fixed_model_id !== initialCardDetails.fixed_model_id ||
-    cardDetails.token_limit !== initialCardDetails.token_limit ||
-    cardDetails.token_limit_window !== initialCardDetails.token_limit_window ||
-    cardDetails.allowed_provider_ids.length !==
-      initialCardDetails.allowed_provider_ids.length ||
-    cardDetails.allowed_provider_ids.some(
-      (id, index) => id !== initialCardDetails.allowed_provider_ids[index],
-    );
+  const hasChanges = cardDetails.name !== initialCardDetails.name;
 
   const updateCardDetails = (changes: Partial<CardDetails>) => {
     setCardDetails((previous) => (previous ? { ...previous, ...changes } : previous));
@@ -177,16 +144,10 @@ export default function CardSettingsPage() {
     }
   };
 
-  const handleCopyKey = async () => {
-    if (!resetKey) return;
-    setCopied(await copyToClipboard(resetKey));
-  };
-
   const closeResetDialog = () => {
     setResetOpen(false);
     setResetKey(null);
     setResetError(null);
-    setCopied(false);
   };
 
   const handleDelete = async () => {
@@ -208,11 +169,10 @@ export default function CardSettingsPage() {
 
   return (
     <div className="content-max mx-auto w-full space-y-8 flex flex-col gap-2 pt-5">
-      <div className="flex md:flex-row flex-col">
-        <div className="flex-1">
-          <p className="font-medium">Card name</p>
-          <p className="text-muted-foreground">Display name for this card.</p>
-        </div>
+      <SettingRow
+        title="Card name"
+        description="Display name for this card."
+      >
         <Input
           className="md:w-60"
           id="card-name"
@@ -221,44 +181,14 @@ export default function CardSettingsPage() {
           onChange={(event) => updateCardDetails({ name: event.target.value })}
           disabled={saveLoading || !canEditCard}
         />
-      </div>
+      </SettingRow>
 
       <div className="border-t w-full" />
 
-      <CardModeSelector
-        card={cardDetails}
-        onChange={updateCardDetails}
-        disabled={!canEditCard}
-        connectedUserProviders={connectedUserProviders}
-        modelsByProvider={modelsByProvider}
-      />
-
-      <div className="border-t w-full" />
-
-      <CardTokenLimit
-        card={cardDetails}
-        initialCard={initialCardDetails}
-        onChange={updateCardDetails}
-        disabled={!canEditCard}
-      />
-
-      <div className="border-t w-full" />
-
-      <CardAllowedProviders
-        card={cardDetails}
-        onChange={updateCardDetails}
-        disabled={!canEditCard}
-        connectedUserProviders={connectedUserProviders}
-        catalogue={catalogue}
-      />
-
-      <div className="border-t w-full" />
-
-      <div className="flex md:flex-row flex-col">
-        <div className="flex-1">
-          <p className="font-medium">Reset key</p>
-          <p className="text-muted-foreground">Generate a new key. Your current key will stop working.</p>
-        </div>
+      <SettingRow
+        title="Reset key"
+        description="Generate a new key. Your current key will stop working."
+      >
         <Button
           type="button"
           variant="secondary"
@@ -266,21 +196,19 @@ export default function CardSettingsPage() {
           onClick={() => {
             setResetError(null);
             setResetKey(null);
-            setCopied(false);
             setResetOpen(true);
           }}
         >
           Reset key
         </Button>
-      </div>
+      </SettingRow>
 
       <div className="border-t w-full" />
 
-      <div className="flex md:flex-row flex-col">
-        <div className="flex-1">
-          <p className="font-medium">Delete card</p>
-          <p className="text-muted-foreground">Deletes your card and revokes its access key.</p>
-        </div>
+      <SettingRow
+        title="Delete card"
+        description="Deletes your card and revokes its access key."
+      >
         <Button
           type="button"
           variant="destructive"
@@ -292,7 +220,7 @@ export default function CardSettingsPage() {
         >
           Delete card
         </Button>
-      </div>
+      </SettingRow>
 
       <SaveDetailsPopup
         visible={hasChanges}
@@ -306,42 +234,27 @@ export default function CardSettingsPage() {
       <Dialog
         open={resetOpen}
         onOpenChange={(next) => {
-          if (resetLoading) return;
+          if (resetLoading || resetKey) return;
           if (!next) {
             closeResetDialog();
           }
         }}
       >
-        <DialogContent showCloseButton={!resetLoading}>
+        <DialogContent showCloseButton={!resetLoading && !resetKey}>
           {resetKey ? (
             <>
               <DialogHeader>
-                <DialogTitle>Save your key</DialogTitle>
-                <DialogDescription>This key will power any app that supports infernet.</DialogDescription>
+                <SaveCardKeyHeader />
               </DialogHeader>
-              <div className="mt-3 flex gap-2">
-                <div className="relative flex-1">
-                  <Input
-                    type="password"
-                    value={resetKey}
-                    readOnly
-                    className="w-full bg-background pl-9"
-                  />
-                  <div className="absolute top-0 left-0 h-full z-2 p-2.5 flex items-center justify-center text-muted-foreground">
-                    <KeySquareIcon size={18} />
-                  </div>
-                </div>
-                <Button className="w-25" type="button" onClick={() => void handleCopyKey()}>
-                  {copied ? (
-                    <>Copied <CheckIcon /></>
-                  ) : (
-                    <>Copy <CopyIcon /></>
-                  )}
-                </Button>
-              </div>
-              <DialogFooter>
-                <Button type="button" className="w-full" variant="secondary" onClick={closeResetDialog}>
-                  Done
+              <SaveCardKeyFields apiKey={resetKey} />
+              <DialogFooter grid={false}>
+                <Button
+                  type="button"
+                  className="w-full bg-background"
+                  variant="secondary"
+                  onClick={closeResetDialog}
+                >
+                  I have copied the key
                 </Button>
               </DialogFooter>
             </>

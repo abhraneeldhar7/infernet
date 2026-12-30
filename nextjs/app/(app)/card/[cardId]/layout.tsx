@@ -18,6 +18,7 @@ export default async function CardLayout({
 
   const tabs: ScreenTab[] = [
     { label: "Overview", href: `/card/${activeCardId}` },
+    { label: "Usage", href: `/card/${activeCardId}/usage` },
     { label: "Settings", href: `/card/${activeCardId}/settings` },
   ];
 
