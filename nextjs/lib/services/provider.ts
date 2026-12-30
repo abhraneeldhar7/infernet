@@ -37,11 +37,25 @@ export type UpdateProviderInput = {
   status?: ProviderStatus;
 };
 
+let catalogueCache: ProviderInfo[] | null = null;
+let cataloguePromise: Promise<ProviderInfo[]> | null = null;
+
 export const providerService = {
   catalogue: async (): Promise<ProviderInfo[]> => {
-    const res = await apiRequest<ProviderInfo[]>(ENDPOINTS.provider.catalogue());
-    if (!res.ok) throw new Error(res.error);
-    return res.data;
+    if (catalogueCache) return catalogueCache;
+    if (!cataloguePromise) {
+      cataloguePromise = apiRequest<ProviderInfo[]>(ENDPOINTS.provider.catalogue())
+        .then((res) => {
+          if (!res.ok) throw new Error(res.error);
+          catalogueCache = res.data;
+          return res.data;
+        })
+        .catch((err) => {
+          cataloguePromise = null;
+          throw err;
+        });
+    }
+    return cataloguePromise;
   },
 
   list: async (workspaceId: string): Promise<UserProviderDetails[]> => {
