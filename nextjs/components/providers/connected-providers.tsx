@@ -6,6 +6,7 @@ import { toast } from "sonner";
 
 import CellUsageChart from "@/components/usage/cell-usage-chart";
 import { useDashboard } from "@/components/context/dashboard-provider";
+import EmptyState from "@/components/shared/empty-state";
 import { ProviderLogo } from "@/components/ui/provider-logo";
 import { Spinner } from "@/components/ui/spinner";
 import { Switch } from "@/components/ui/switch";
@@ -68,6 +69,7 @@ type ConnectedProvidersProps = {
   providers: UserProviderDetails[];
   catalogue: ProviderInfo[];
   logs?: UsageLog[];
+  logsLoading?: boolean;
   switchLabel?: string;
   isEnabled?: (provider: UserProviderDetails) => boolean;
   onToggle?: (provider: UserProviderDetails, checked: boolean) => void | Promise<void>;
@@ -80,6 +82,7 @@ export default function ConnectedProviders({
   providers: connectedUserProviders,
   catalogue,
   logs = [],
+  logsLoading = false,
   switchLabel = "Enabled",
   isEnabled,
   onToggle,
@@ -114,6 +117,10 @@ export default function ConnectedProviders({
       setInternalPendingIds((prev) => prev.filter((id) => id !== provider.provider_id));
     }
   };
+
+  if (connectedUserProviders.length === 0) {
+    return <EmptyState msg="No providers connected." />;
+  }
 
   return (
     <Table>
@@ -187,7 +194,7 @@ export default function ConnectedProviders({
               </TableCell>
               <TableCell>
                 <div className="flex items-center gap-3">
-                  <CellUsageChart data={usage} />
+                  <CellUsageChart data={logsLoading ? [0] : usage} />
                 </div>
               </TableCell>
               <TableCell className="text-muted-foreground text-right">
