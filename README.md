@@ -1,4 +1,3 @@
-<h1><img src="./nextjs/public/logos/infernet_logo_light_transparent.png" alt="Infernet logo" width="60" height="60" /> Infernet</h1>
 
 ![Infernet Footer](/assets/infernet_footer.png)
 
