@@ -11,6 +11,7 @@ from app.providers.providers import get_provider
 from app.providers.usage import _EMPTY_USAGE, has_usage, normalize_usage
 from app.services.errors import InvalidProvider
 from app.services.pricing_service import cost_of, pricing_service
+from app.services.routing_service import InferenceTarget
 from app.services.usage_service import usage_service
 from utils.helpers import utcnow
 
@@ -30,9 +31,9 @@ def _api_key(provider: entity.UserProvider) -> str | None:
     return cipher().decrypt(provider.encrypted_key)
 
 
-def _locked_body(body: dict, model_id: str) -> dict:
+def _locked_body(body: dict, model_key: str) -> dict:
     """the resolved model always wins over what the client sent"""
-    return {**body, "model": model_id}
+    return {**body, "model": model_key}
 
 
 def _cost(price: entity.Model | None, tokens: dict[str, int]) -> tuple[Decimal, entity.CostSource]:
@@ -61,7 +62,7 @@ async def complete(
     card: entity.Card,
     provider: entity.UserProvider,
     body: dict,
-    model_id: str,
+    model: entity.Model,
 ) -> dict:
     """non streaming call. usage and cost are settled after the provider answers."""
     started = time.perf_counter()
@@ -70,19 +71,19 @@ async def complete(
     api_key = _api_key(provider)
 
     try:
-        result = await adapter.chat(api_key, _locked_body(body, model_id))
+        result = await adapter.chat(api_key, _locked_body(body, model.model_key))
     except ProviderError as exc:
-        await _record(db, card, provider, model_id, _EMPTY_USAGE,
+        await _record(db, card, provider, model, _EMPTY_USAGE,
                       status=entity.UsageStatus.ERROR, http_status=exc.status, error_code="provider_error",
                       latency_ms=_elapsed(started), created_at=started_at)
         raise
     except Exception:
-        await _record(db, card, provider, model_id, _EMPTY_USAGE,
+        await _record(db, card, provider, model, _EMPTY_USAGE,
                       status=entity.UsageStatus.ERROR, http_status=502, error_code="provider_unreachable",
                       latency_ms=_elapsed(started), created_at=started_at)
         raise
 
-    await _record(db, card, provider, model_id, normalize_usage(result),
+    await _record(db, card, provider, model, normalize_usage(result),
                   reported_cost=_reported_cost(result),
                   status=entity.UsageStatus.OK, http_status=200, finish_reason=_finish_reason(result),
                   latency_ms=_elapsed(started), created_at=started_at)
@@ -94,7 +95,7 @@ async def stream(
     card: entity.Card,
     provider: entity.UserProvider,
     body: dict,
-    model_id: str,
+    model: entity.Model,
 ) -> AsyncIterator[bytes]:
     """re-emits the provider stream unchanged and settles when it ends.
 
@@ -115,7 +116,7 @@ async def stream(
     started_streaming = False
 
     try:
-        async for chunk in adapter.stream(api_key, _locked_body(body, model_id)):
+        async for chunk in adapter.stream(api_key, _locked_body(body, model.model_key)):
             if not started_streaming:
                 started_streaming = True
             found, reason, cost = _inspect_frame(chunk)
@@ -137,7 +138,7 @@ async def stream(
         else:
             raise
     finally:
-        await _record(db, card, provider, model_id, tokens,
+        await _record(db, card, provider, model, tokens,
                       reported_cost=reported_cost,
                       status=status, http_status=200, error_code=error_code,
                       finish_reason=finish_reason, streamed=True,
@@ -148,7 +149,7 @@ async def _record(
     db,
     card: entity.Card,
     provider: entity.UserProvider,
-    model_id: str,
+    model: entity.Model,
     tokens: dict[str, int],
     reported_cost: Decimal | None = None,
     **kwargs,
@@ -162,14 +163,14 @@ async def _record(
         if reported_cost is not None:
             cost, source = reported_cost, entity.CostSource.REPORTED
         else:
-            price = await pricing_service.resolve_price(db, model_id, provider.provider_key)
+            price = await pricing_service.resolve_price(db, model.model_id)
             cost, source = _cost(price, tokens)
         await usage_service.record(
             db,
             workspace_id=card.workspace_id,
             card_id=card.card_id,
             provider_id=provider.provider_id,
-            model_id=model_id,
+            model_id=model.model_id,
             tokens=tokens,
             cost_usd=cost,
             cost_source=source,
@@ -179,6 +180,46 @@ async def _record(
     except Exception:  # noqa: BLE001, the answer already went out
         await db.rollback()
         logger.exception("usage row failed")
+
+
+def can_fallback(exc: Exception) -> bool:
+    if not isinstance(exc, ProviderError):
+        return True
+    return exc.status in {401, 402, 403, 404, 408, 429} or exc.status >= 500
+
+
+async def stream_targets(
+    db,
+    card: entity.Card,
+    targets: list[InferenceTarget],
+    body: dict,
+) -> AsyncIterator[bytes]:
+    """try each target until one starts streaming or every target fails"""
+    last_error: Exception | None = None
+    for target in targets:
+        started = False
+        try:
+            async for chunk in stream(
+                db, card, target.provider, body, target.model
+            ):
+                started = True
+                yield chunk
+            return
+        except ProviderError as exc:
+            if started or not can_fallback(exc):
+                yield sse_error_frame(exc.message, exc.status)
+                return
+            last_error = exc
+        except Exception:
+            if started:
+                yield sse_error_frame("upstream stream interrupted")
+                return
+            last_error = None
+
+    if isinstance(last_error, ProviderError):
+        yield sse_error_frame(last_error.message, last_error.status)
+    else:
+        yield sse_error_frame("provider unreachable", 502)
 
 
 def _elapsed(started: float) -> int:
