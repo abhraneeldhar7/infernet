@@ -142,3 +142,30 @@ OpenRouter for your free credits. Connect every provider account you have once. 
 ---
 
 if we add list reading/write support with redis.
+
+public pages:
+landingpage
+about us
+contact us
+privacypoliy
+termsofservice
+usecases
+blogs
+customers
+status
+docs
+guides
+listed apps
+compare (openrouter, other gateways)
+
+
+---
+
+
+assets reference:
+stripe
+nanocode
+makingsoftware
+linear
+explore ai gen art/graphics/images/scenaries/assets 
+opencode
