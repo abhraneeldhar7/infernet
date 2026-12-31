@@ -33,6 +33,7 @@ export function SignUpForm({
   const [formValid, setFormValid] = useState(false);
   const [account, setAccount] = useState({ name: "", email: "", password: "", confirmPassword: "" });
   const isDisabled = saveLoading || globalLoading;
+  const authLoaded = clerk.loaded && !!clerk.client;
 
   const update = (key: keyof typeof account, value: string) => {
     const next = { ...account, [key]: value };
@@ -52,10 +53,7 @@ export function SignUpForm({
       toast.error("Passwords do not match");
       return;
     }
-    if (!clerk.loaded || !clerk.client) {
-      toast.error("Auth is still loading. Please try again.");
-      return;
-    }
+    if (!clerk.loaded || !clerk.client) return;
     setSaveLoading(true);
     try {
       const parts = account.name.trim().split(/\s+/);
@@ -128,7 +126,7 @@ export function SignUpForm({
             required
           />
         </Field>
-        <Button type="submit" className="w-full fadeInUp" style={{ animationDelay: "400ms" }} disabled={isDisabled || !formValid}>
+        <Button type="submit" className="w-full fadeInUp" style={{ animationDelay: "400ms" }} disabled={isDisabled || !authLoaded || !formValid}>
           Create account
         </Button>
       </FieldGroup>
@@ -157,6 +155,7 @@ export function SignInForm({
   const [formValid, setFormValid] = useState(false);
   const [account, setAccount] = useState({ email: "", password: "" });
   const isDisabled = saveLoading || globalLoading;
+  const authLoaded = clerk.loaded && !!clerk.client;
 
   const update = (key: keyof typeof account, value: string) => {
     const next = { ...account, [key]: value };
@@ -167,10 +166,7 @@ export function SignInForm({
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (isDisabled) return;
-    if (!clerk.loaded || !clerk.client) {
-      toast.error("Auth is still loading. Please try again.");
-      return;
-    }
+    if (!clerk.loaded || !clerk.client) return;
     setSaveLoading(true);
     try {
       const result = await clerk.client.signIn.create({
@@ -226,7 +222,7 @@ export function SignInForm({
             required
           />
         </Field>
-        <Button type="submit" className="w-full fadeInUp" style={{ animationDelay: "200ms" }} disabled={isDisabled || !formValid}>
+        <Button type="submit" className="w-full fadeInUp" style={{ animationDelay: "200ms" }} disabled={isDisabled || !authLoaded || !formValid}>
           Sign in
         </Button>
       </FieldGroup>
@@ -249,6 +245,7 @@ export function VerifyForm({ email, mode, redirectUrl, globalLoading, saveLoadin
   const [code, setCode] = useState("");
   const [resending, setResending] = useState(false);
   const isDisabled = saveLoading || globalLoading;
+  const authLoaded = clerk.loaded && !!clerk.client;
 
   const verify = async (value: string) => {
     if (isDisabled || value.length !== AUTH_CODE_LENGTH) return;
@@ -321,7 +318,7 @@ export function VerifyForm({ email, mode, redirectUrl, globalLoading, saveLoadin
       </InputOTP>
 
       <div className="flex w-full flex-col gap-2">
-        <Button type="submit" className="w-full" disabled={isDisabled || code.length !== AUTH_CODE_LENGTH}>
+        <Button type="submit" className="w-full" disabled={isDisabled || !authLoaded || code.length !== AUTH_CODE_LENGTH}>
           Verify code
         </Button>
         {mode === "signup" && (
@@ -329,7 +326,7 @@ export function VerifyForm({ email, mode, redirectUrl, globalLoading, saveLoadin
             type="button"
             variant="secondary"
             className="w-full"
-            disabled={isDisabled || resending}
+            disabled={isDisabled || !authLoaded || resending}
             onClick={handleResend}
           >
             Resend code

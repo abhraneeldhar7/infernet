@@ -37,6 +37,7 @@ export function LoginScreen() {
   const [email, setEmail] = useState("");
 
   const isAnyLoading = pendingOAuth !== null || signInLoading || signUpLoading;
+  const authLoaded = clerk.loaded && !!clerk.client;
 
   const switchMode = (next: Mode) => {
     if (isAnyLoading) return;
@@ -45,10 +46,7 @@ export function LoginScreen() {
   };
 
   const handleOAuth = async (strategy: OAuthStrategy) => {
-    if (!clerk.loaded || !clerk.client) {
-      toast.error("Auth is still loading. Please try again.");
-      return;
-    }
+    if (!clerk.loaded || !clerk.client) return;
     setPendingOAuth(strategy);
     try {
       await clerk.client.signIn.authenticateWithRedirect({
@@ -108,7 +106,7 @@ export function LoginScreen() {
                   key={strategy}
                   variant="ghost"
                   loading={pendingOAuth == strategy}
-                  disabled={isAnyLoading}
+                  disabled={isAnyLoading || !authLoaded}
                   className="fadeInUp"
                   style={{ animationDelay: `${index + 2}00ms` }}
                   onClick={() => handleOAuth(strategy)}
