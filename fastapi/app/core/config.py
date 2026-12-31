@@ -13,7 +13,7 @@ class Settings(BaseSettings):
         extra="ignore",
     )
 
-    DATABASE_URL: str
+    NEONDB_DATABASE_URL: str
     CLERK_SECRET_KEY: str
     CLERK_JWT_KEY: str | None = None
     CLERK_AUTHORIZED_PARTIES: str = "http://localhost:3000"
@@ -23,11 +23,11 @@ class Settings(BaseSettings):
     CORS_ORIGINS: list[str] = ["http://localhost:3000"]
     PRICE_SYNC_SECRET: str
 
-    AWS_ENDPOINT_URL_S3: str
-    AWS_ACCESS_KEY_ID: str
-    AWS_SECRET_ACCESS_KEY: str
-    AWS_REGION: str
-    AWS_S3_BUCKET_NAME: str
+    NEONDB_S3_ENDPOINT_URL: str
+    NEONDB_S3_ACCESS_KEY_ID: str
+    NEONDB_S3_SECRET_ACCESS_KEY: str
+    NEONDB_S3_REGION: str
+    NEONDB_S3_BUCKET_NAME: str
 
     REDIS_URL: str
     REDIS_KEY_PREFIX: str = "infernet:"

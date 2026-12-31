@@ -26,7 +26,7 @@ def _async_url(raw: str) -> tuple[str, dict]:
     return clean, connect_args
 
 
-_url, _connect_args = _async_url(get_settings().DATABASE_URL)
+_url, _connect_args = _async_url(get_settings().NEONDB_DATABASE_URL)
 
 engine = create_async_engine(_url, connect_args=_connect_args, pool_pre_ping=True)
 

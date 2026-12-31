@@ -11,14 +11,14 @@ from app.core.config import get_settings
 class ObjectStorage:
     def __init__(self) -> None:
         settings = get_settings()
-        self._bucket = settings.AWS_S3_BUCKET_NAME
-        self._base_url = f"{settings.AWS_ENDPOINT_URL_S3.rstrip('/')}/{self._bucket}"
+        self._bucket = settings.NEONDB_S3_BUCKET_NAME
+        self._base_url = f"{settings.NEONDB_S3_ENDPOINT_URL.rstrip('/')}/{self._bucket}"
         self._client = boto3.client(
             "s3",
-            endpoint_url=settings.AWS_ENDPOINT_URL_S3,
-            aws_access_key_id=settings.AWS_ACCESS_KEY_ID,
-            aws_secret_access_key=settings.AWS_SECRET_ACCESS_KEY,
-            region_name=settings.AWS_REGION,
+            endpoint_url=settings.NEONDB_S3_ENDPOINT_URL,
+            aws_access_key_id=settings.NEONDB_S3_ACCESS_KEY_ID,
+            aws_secret_access_key=settings.NEONDB_S3_SECRET_ACCESS_KEY,
+            region_name=settings.NEONDB_S3_REGION,
             config=Config(s3={"addressing_style": "path"}),
         )
 
