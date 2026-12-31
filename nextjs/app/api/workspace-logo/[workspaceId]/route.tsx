@@ -14,16 +14,17 @@ function getLogoDataUrl(): Promise<string> {
 }
 
 const COLORS = [
-  "#ff2d55",
   "#0a0a0a",
-  "#ff3b30",
-  "#ff9500",
-  "#ffcc00",
-  "#34c759",
-  "#00c7be",
-  "#007aff",
-  "#5856d6",
-  "#af52de",
+  "#4d31ff"
+  // "#ff2d55",
+  // "#ff3b30",
+  // "#ff9500",
+  // "#ffcc00",
+  // "#34c759",
+  // "#00c7be",
+  // "#007aff",
+  // "#5856d6",
+  // "#af52de",
 ];
 
 function pickColor(seed: string): string {
