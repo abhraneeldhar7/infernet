@@ -20,6 +20,7 @@ import { usageService } from "@/lib/services/usage";
 import { DEFAULT_USAGE_RANGE, usageRangeDates } from "@/lib/usage/range";
 import ScrollToTop from "@/components/shared/scrollToTop";
 import ProviderLoading from "./loading";
+import SettingRow from "@/components/shared/setting-row";
 
 export default function ProviderPage() {
   const params = useParams();
@@ -138,28 +139,21 @@ export default function ProviderPage() {
       </div>
 
       <div className="space-y-5">
-        <div className="flex md:flex-row flex-col">
-          <div className="flex-1">
-            <p className="font-medium">Owner</p>
-            <p className="text-muted-foreground">Who connected this provider account.</p>
-          </div>
+        <SettingRow title="Owner" description="Who connected this provider account.">
           <div className="flex items-center gap-2">
             <UserAvatar user={owner} size="sm" />
             <span>{owner?.name ?? "Unknown"}</span>
           </div>
-        </div>
+        </SettingRow>
 
         <div className="border-t w-full" />
 
-        <div className="flex md:flex-row flex-col">
-          <div className="flex-1">
-            <p className="font-medium">Connected at</p>
-            <p className="text-muted-foreground">When this provider account was connected.</p>
-          </div>
+        <SettingRow title="Connected at" description="When this provider account was connected.">
           <span className="text-muted-foreground">
             {format(new Date(providerDetails.created_at), "MMM d, yyyy")}
           </span>
-        </div>
+        </SettingRow>
+
       </div>
 
       <div>
