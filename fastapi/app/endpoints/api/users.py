@@ -7,7 +7,7 @@ from pydantic import BaseModel
 from app.core.clerk import ClerkError, update_session_claim
 from app.endpoints.deps import Auth, Session
 from app.core.entity import ClerkMembership, User, Workspace
-from app.services.access_control import require_access
+from app.core.access_control import require_access
 from app.services.user_service import user_service
 from app.services.workspace_service import workspace_service
 from utils.images import compress_image
@@ -83,6 +83,8 @@ async def update_me(
 @router.post("/onboarding", status_code=status.HTTP_204_NO_CONTENT)
 # mark onboarding complete in clerk metadata so the session claim flips
 async def complete_onboarding(auth: Auth) -> None:
+    if auth.isOnboardingComplete:
+        return
     try:
         await update_session_claim(auth.user_id, is_onboarding_complete=True)
     except ClerkError as exc:
