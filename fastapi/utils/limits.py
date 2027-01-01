@@ -1,4 +1,4 @@
-# single source of truth for input length limits, mirrored in nextjs/lib/limits.ts
+# mirrored in nextjs/lib/limits.ts
 
 USER_NAME_MIN = 2
 USER_NAME_MAX = 50
