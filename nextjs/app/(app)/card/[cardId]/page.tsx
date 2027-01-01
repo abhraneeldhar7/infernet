@@ -81,7 +81,7 @@ export default function CardPage() {
         Promise.all(
           providersData.map(async (provider) => [
             provider.provider_id,
-            await providerService.models(provider.provider_id).catch(() => []),
+            await providerService.models(provider.provider_key).catch(() => []),
           ] as const),
         ),
         usageService
@@ -242,7 +242,10 @@ export default function CardPage() {
         </div>
 
         <div className="flex flex-col gap-5 md:max-w-[400px] w-full">
-          <AccessCard card={{ ...cardDetails, model_name: modelName }} className="w-full" />
+          <AccessCard
+            card={{ ...cardDetails, model_name: modelName, used_tokens: tokensToday }}
+            className="w-full"
+          />
         </div>
       </div>
 

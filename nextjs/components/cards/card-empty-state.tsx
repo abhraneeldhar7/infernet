@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 import AccessCard from "@/components/cards/access-card";
 import type { CardDetails } from "@/lib/services/card";
 
-type DummyCard = CardDetails & { model_name: string | null };
+type DummyCard = CardDetails & { model_name: string | null; used_tokens: number };
 
 const DUMMY_CARDS: DummyCard[] = [
   {

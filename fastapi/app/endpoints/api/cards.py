@@ -5,8 +5,8 @@ from pydantic import BaseModel
 
 from app.endpoints.deps import Auth, Session
 from app.core.entity import Card
-from app.services.access_control import require_access
-from app.services.card_service import CardResponse, card_service
+from app.core.access_control import require_access
+from app.services.card_service import CardResponse, card_service, hide_card_key
 
 
 class CardCreateResponse(BaseModel):
@@ -43,7 +43,7 @@ async def create_card(
         name=payload.name,
         mode=payload.mode,
         allowed_provider_ids=payload.allowed_provider_ids,
-        fixed_model_id=payload.fixed_model_id,
+        fixed_model_ids=payload.fixed_model_ids,
         status=payload.status,
         token_limit=payload.token_limit,
         token_limit_window=payload.token_limit_window,
@@ -54,9 +54,9 @@ async def create_card(
 @router.get("/{card_id}")
 # get a single card by id
 async def read_card(card_id: uuid.UUID, auth: Auth, db: Session) -> CardResponse:
-    card = await card_service.get_card_with_details(db, card_id)
+    card = await card_service.get_by_id(db, card_id)
     require_access(auth, str(card.workspace_id), "view-card")
-    return card
+    return hide_card_key([card])[0]
 
 
 @router.patch("/{card_id}")
@@ -70,7 +70,7 @@ async def update_card(
         "name",
         "mode",
         "allowed_provider_ids",
-        "fixed_model_id",
+        "fixed_model_ids",
         "status",
         "token_limit",
         "token_limit_window",

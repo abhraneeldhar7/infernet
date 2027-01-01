@@ -4,7 +4,6 @@ import type { Card } from "@/lib/entity";
 
 export type CardSummary = Omit<Card, "key_hash"> & {
   key_hash: null;
-  used_tokens: number | null;
 };
 
 export type CardDetails = CardSummary;
@@ -16,7 +15,7 @@ export type CreateCardResponse = {
 
 export type CreateCardInput = Pick<
   Card,
-  "workspace_id" | "owner_id" | "key_hash" | "name" | "mode" | "allowed_provider_ids" | "fixed_model_id"
+  "workspace_id" | "owner_id" | "key_hash" | "name" | "mode" | "allowed_provider_ids" | "fixed_model_ids"
 > &
   Partial<Pick<Card, "status" | "token_limit" | "token_limit_window">>;
 

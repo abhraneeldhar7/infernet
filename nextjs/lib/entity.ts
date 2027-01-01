@@ -98,7 +98,7 @@ export interface Card {
   name: string;
   mode: InferenceMode;
   allowed_provider_ids: string[]; // UUIDs
-  fixed_model_id: string | null; // UUID
+  fixed_model_ids: string[]; // UUIDs
   status: CardStatus;
   key_hash: string;
   token_limit: number | null;

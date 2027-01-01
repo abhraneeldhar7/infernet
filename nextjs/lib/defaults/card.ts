@@ -10,7 +10,7 @@ export const NEW_CARD_DEFAULTS = {
 export type PreviewCard = {
   name: string;
   mode: InferenceMode;
-  fixed_model_id: string | null;
+  fixed_model_ids: string[];
   model_name: string | null;
   used_tokens: number;
   token_limit: number | null;
@@ -19,20 +19,20 @@ export type PreviewCard = {
 export function buildPreviewCard({
   name,
   mode,
-  fixedModelId,
+  fixedModelIds,
   modelName,
   tokenLimit,
 }: {
   name: string;
   mode: InferenceMode;
-  fixedModelId: string | null;
+  fixedModelIds: string[];
   modelName: string | null;
   tokenLimit: number | null;
 }): PreviewCard {
   return {
     name,
     mode,
-    fixed_model_id: fixedModelId,
+    fixed_model_ids: fixedModelIds,
     model_name: modelName,
     used_tokens: 0,
     token_limit: tokenLimit,

@@ -138,7 +138,7 @@ class Card(SQLModel):
     name: str
     mode: InferenceMode = InferenceMode.AUTO
     allowed_provider_ids: list[uuid.UUID] = Field(default_factory=list)
-    fixed_model_id: uuid.UUID | None = None
+    fixed_model_ids: list[uuid.UUID] = Field(default_factory=list)
     status: CardStatus = CardStatus.ACTIVE
     key_hash: str
     token_limit: int | None = None

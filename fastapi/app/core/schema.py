@@ -83,6 +83,10 @@ class CardTable(entity.Card, table=True):
         default_factory=list,
         sa_column=Column(ARRAY(Uuid), nullable=False, default=list),
     )
+    fixed_model_ids: list[uuid.UUID] = Field(
+        default_factory=list,
+        sa_column=Column(ARRAY(Uuid), nullable=False, default=list),
+    )
     key_hash: str = Field(unique=True)
     status: CardStatus = Field(default=CardStatus.ACTIVE, sa_type=String(16))
     token_limit_window: TokenLimitWindow | None = Field(default=None, sa_type=String(16))

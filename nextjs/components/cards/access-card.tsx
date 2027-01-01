@@ -6,9 +6,10 @@ import type { CardSummary } from "@/lib/services/card";
 
 type AccessCardData = Pick<
   CardSummary,
-  "name" | "mode" | "fixed_model_id" | "used_tokens" | "token_limit"
+  "name" | "mode" | "fixed_model_id" | "token_limit"
 > & {
   model_name?: string | null;
+  used_tokens?: number | null;
 };
 
 export interface AccessCardProps {

@@ -202,9 +202,9 @@ async def _load_combos(db, workspace_id: uuid.UUID | None) -> list[Combo]:
             ).scalars().all()
             if not models:
                 continue
-            if card.fixed_model_id:
+            if card.fixed_model_ids:
                 model = next(
-                    (item for item in models if item.model_id == card.fixed_model_id),
+                    (item for item in models if item.model_id in card.fixed_model_ids),
                     None,
                 )
             else:
