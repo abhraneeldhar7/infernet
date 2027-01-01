@@ -14,8 +14,6 @@ import ScrollToTop from "@/components/shared/scrollToTop";
 import InboxLoading from "./loading";
 import EmptyState from "@/components/shared/empty-state";
 
-const PAGE_SIZE = 20;
-
 export default function InboxPage() {
   const searchParams = useSearchParams();
   const openId = searchParams.get("openId") ?? undefined;
@@ -29,7 +27,6 @@ export default function InboxPage() {
   const items = inbox.items;
 
   const [scope, setScope] = useState<"user" | "workspace">("user");
-  const [page, setPage] = useState(1);
   const [selectedInbox, setSelectedInbox] = useState<InboxItem | null>(
     () => (openId ? (items.find((item) => item.inbox_id === openId) ?? null) : null),
   );
@@ -82,12 +79,6 @@ export default function InboxPage() {
   }
 
   const scopedItems = items.filter((item) => item.scope === scope);
-  const hasMore = scopedItems.length === page * PAGE_SIZE;
-
-  const selectScope = (nextScope: "user" | "workspace") => {
-    setScope(nextScope);
-    setPage(1);
-  };
 
   const setOpenIdParam = (inboxId: string | null) => {
     const url = new URL(window.location.href);
@@ -118,17 +109,6 @@ export default function InboxPage() {
     setOpenIdParam(null);
   };
 
-  const loadMore = async () => {
-    const nextPage = page + 1;
-    const result = await inboxService.list({
-      workspaceId,
-      limit: nextPage * PAGE_SIZE,
-      offset: 0,
-    });
-    upsertInbox([...result.user, ...result.workspace]);
-    setPage(nextPage);
-  };
-
   return (
     <div className="content-max mx-auto flex md:gap-10">
       <div
@@ -138,13 +118,13 @@ export default function InboxPage() {
         )}
       >
         <div className="rounded-sm border border-border/70 flex p-1 w-fit">
-          <Button size="sm" variant={scope === "user" ? "secondary" : "ghost"} onClick={() => selectScope("user")}>
+          <Button size="sm" variant={scope === "user" ? "secondary" : "ghost"} onClick={() => setScope("user")}>
             Me
           </Button>
           <Button
             size="sm"
             variant={scope === "workspace" ? "secondary" : "ghost"}
-            onClick={() => selectScope("workspace")}
+            onClick={() => setScope("workspace")}
           >
             Workspace
           </Button>
@@ -180,12 +160,6 @@ export default function InboxPage() {
             </button>
           ))}
         </div>
-
-        {hasMore && (
-          <Button size="sm" variant="ghost" className="w-fit" onClick={loadMore}>
-            Load more
-          </Button>
-        )}
       </div>
 
       <div className={cn("min-w-0 overflow-hidden md:mt-12", selectedInbox ? "block flex-2 md:dark:bg-muted/20 md:bg-muted/70 md:p-4 md:rounded-md" : "hidden md:block flex-0")}>

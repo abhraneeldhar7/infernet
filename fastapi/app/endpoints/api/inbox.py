@@ -1,10 +1,10 @@
 import uuid
 
-from fastapi import APIRouter, HTTPException, Query, Response, status
+from fastapi import APIRouter, HTTPException, Response, status
 
 from app.core.entity import InboxItem, InboxScope
 from app.endpoints.deps import Auth, Session
-from app.services.access_control import require_access
+from app.core.access_control import require_access
 from app.services.inbox_service import InboxListResponse, inbox_service
 
 router = APIRouter(prefix="/inbox", tags=["inbox"])
@@ -17,12 +17,10 @@ async def list_inbox(
     db: Session,
     response: Response,
     workspace_id: uuid.UUID | None = None,
-    limit: int = Query(default=20, ge=1, le=100),
-    offset: int = Query(default=0, ge=0),
 ) -> InboxListResponse:
     if workspace_id is not None:
         require_access(auth, str(workspace_id), "view-workspace")
-    items = await inbox_service.list(db, auth.user_id, workspace_id, limit, offset)
+    items = await inbox_service.list(db, auth.user_id, workspace_id)
     response.headers["Vary"] = "Authorization"
     response.headers["Cache-Control"] = "private, max-age=600"
     return items

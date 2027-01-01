@@ -14,7 +14,8 @@ from app.repositories.base import (
     workspace_repository,
 )
 from app.services.card_service import card_service
-from app.services.errors import NotFound
+from app.core.errors import NotFound
+from app.services.inbox_service import inbox_service
 from app.services.provider_service import provider_service
 from app.services.system_log_service import log_action
 from app.services.usage_service import usage_service
@@ -145,8 +146,10 @@ class WorkspaceService:
     async def delete(
         self, db: AsyncSession, workspace_id: uuid.UUID, actor_id: str | None = None
     ) -> None:
-        await card_service.invalidate_for_workspace(db, workspace_id)
-        await provider_service.invalidate_for_workspace(db, workspace_id)
+        await usage_service.delete_for_workspace(db, workspace_id)
+        await card_service.delete_for_workspace(db, workspace_id)
+        await provider_service.delete_for_workspace(db, workspace_id)
+        await inbox_service.invalidate_workspace(db, workspace_id)
         for member in await self.list_members(db, workspace_id):
             await self.remove_member(db, workspace_id, member.user_id, actor_id=actor_id)
         await workspace_repository.delete(db, workspace_id=workspace_id)

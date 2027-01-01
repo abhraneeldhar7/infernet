@@ -59,9 +59,13 @@ class UserService:
 
     async def delete_by_id(self, db: AsyncSession, user_id: str) -> bool:
         from app.services.card_service import card_service
+        from app.services.inbox_service import inbox_service
+        from app.services.provider_service import provider_service
 
         await get_storage().delete(f"users/{user_id}/avatar")
         await card_service.invalidate_for_owner(db, user_id)
+        await provider_service.invalidate_for_owner(db, user_id)
+        await inbox_service.invalidate_user(db, user_id)
         result = await user_repository.delete(db, user_id=user_id) > 0
         if result:
             await get_cache().invalidate_user(user_id)

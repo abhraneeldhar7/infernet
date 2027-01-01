@@ -9,8 +9,6 @@ export type InboxListResponse = {
 
 export type InboxFilters = {
   workspaceId?: string;
-  limit?: number;
-  offset?: number;
 };
 
 export const inboxService = {
@@ -18,8 +16,6 @@ export const inboxService = {
     const res = await apiRequest<InboxListResponse>(
       ENDPOINTS.inbox.list({
         workspace_id: filters.workspaceId,
-        limit: filters.limit,
-        offset: filters.offset,
       }),
     );
     if (!res.ok) throw new Error(res.error);

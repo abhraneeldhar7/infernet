@@ -1,7 +1,7 @@
 import json
 from collections.abc import Iterable
 
-from app.core.entity import Card, Model, User, UserProvider, Workspace
+from app.core.entity import Card, InboxItem, Model, User, UserProvider, Workspace
 from app.core.redis import get_redis_client
 
 
@@ -10,11 +10,7 @@ CACHE_TTL_SECONDS = 600
 
 
 class Cache:
-    """Typed cache layer with JSON serialization.
-
-    Keys are prefixed by RedisClient with REDIS_KEY_PREFIX (default: infernet:)
-    """
-
+    
     def __init__(self) -> None:
         self._redis = get_redis_client()
         self._ttl = CACHE_TTL_SECONDS
@@ -37,6 +33,22 @@ class Cache:
 
     def _card_hash_key(self, key_hash: str) -> str:
         return f"card:key:{key_hash}"
+    
+
+    def _cards_for_workspace_key(self, workspace_id: str) -> str:
+        return f"cards:workspace:{workspace_id}"
+
+    def _providers_for_workspace_key(self, workspace_id: str) -> str:
+        return f"providers:workspace:{workspace_id}"
+
+    def _inbox_key(self, inbox_id: str) -> str:
+        return f"inbox:id:{inbox_id}"
+
+    def _inbox_for_user_key(self, user_id: str) -> str:
+        return f"inbox:user:{user_id}"
+
+    def _inbox_for_workspace_key(self, workspace_id: str) -> str:
+        return f"inbox:workspace:{workspace_id}"
 
     # Generic serialization
     def _serialize( self, obj: User | Model | Workspace | Card | UserProvider | list) -> str:
@@ -50,7 +62,8 @@ class Cache:
         parsed = json.loads(data)
         return model_cls.model_validate(parsed)
 
-    # User cache
+    
+    
     async def get_user(self, user_id: str) -> User | None:
         data = await self._redis.get(self._user_key(user_id))
         if data is None:
@@ -63,7 +76,8 @@ class Cache:
     async def invalidate_user(self, user_id: str) -> None:
         await self._redis.delete(self._user_key(user_id))
 
-    # Model cache (by model id)
+    
+    
     async def get_model(self, model_id: str) -> Model | None:
         data = await self._redis.get(self._model_key(model_id))
         if data is None:
@@ -78,7 +92,8 @@ class Cache:
         if keys:
             await self._redis.delete(*keys)
 
-    # UserProvider cache (by id)
+    
+    
     async def get_provider_by_id(self, provider_id: str) -> UserProvider | None:
         data = await self._redis.get(self._provider_key(provider_id))
         if data is None:
@@ -93,7 +108,8 @@ class Cache:
     async def invalidate_provider(self, provider_id: str) -> None:
         await self._redis.delete(self._provider_key(provider_id))
 
-    # Workspace cache
+    
+    
     async def get_workspace(self, workspace_id: str) -> Workspace | None:
         data = await self._redis.get(self._workspace_key(workspace_id))
         if data is None:
@@ -106,7 +122,8 @@ class Cache:
     async def invalidate_workspace(self, workspace_id: str) -> None:
         await self._redis.delete(self._workspace_key(workspace_id))
 
-    # Card cache (same card stored under id key and key_hash key)
+    
+    
     async def get_card_by_id(self, card_id: str) -> Card | None:
         data = await self._redis.get(self._card_id_key(card_id))
         if data is None:
@@ -126,6 +143,95 @@ class Cache:
 
     async def invalidate_card(self, card_id: str, key_hash: str) -> None:
         await self._redis.delete(self._card_id_key(card_id), self._card_hash_key(key_hash))
+
+    
+    
+    async def get_cards_for_workspace(self, workspace_id: str) -> list[Card] | None:
+        data = await self._redis.get(self._cards_for_workspace_key(workspace_id))
+        if data is None:
+            return None
+        return [Card.model_validate(item) for item in json.loads(data)]
+
+    async def set_cards_for_workspace(self, workspace_id: str, cards: Iterable[Card]) -> None:
+        values = [card.model_dump(mode="json") for card in cards]
+        await self._redis.set(
+            self._cards_for_workspace_key(workspace_id), json.dumps(values), ex=self._ttl
+        )
+
+    async def invalidate_cards_for_workspace(self, workspace_id: str) -> None:
+        await self._redis.delete(self._cards_for_workspace_key(workspace_id))
+
+
+
+    async def get_providers_for_workspace(self, workspace_id: str) -> list[UserProvider] | None:
+        data = await self._redis.get(self._providers_for_workspace_key(workspace_id))
+        if data is None:
+            return None
+        return [UserProvider.model_validate(item) for item in json.loads(data)]
+
+    async def set_providers_for_workspace(
+        self, workspace_id: str, providers: Iterable[UserProvider]
+    ) -> None:
+        values = [provider.model_dump(mode="json") for provider in providers]
+        await self._redis.set(
+            self._providers_for_workspace_key(workspace_id), json.dumps(values), ex=self._ttl
+        )
+
+    async def invalidate_providers_for_workspace(self, workspace_id: str) -> None:
+        await self._redis.delete(self._providers_for_workspace_key(workspace_id))
+
+    
+    
+    
+    async def get_inbox(self, inbox_id: str) -> InboxItem | None:
+        data = await self._redis.get(self._inbox_key(inbox_id))
+        if data is None:
+            return None
+        return self._deserialize(data, InboxItem)
+
+    async def set_inbox(self, item: InboxItem) -> None:
+        await self._redis.set(
+            self._inbox_key(str(item.inbox_id)), self._serialize(item), ex=self._ttl
+        )
+
+    async def invalidate_inbox(self, inbox_id: str) -> None:
+        await self._redis.delete(self._inbox_key(inbox_id))
+
+
+
+    async def get_inbox_for_user(self, user_id: str) -> list[InboxItem] | None:
+        data = await self._redis.get(self._inbox_for_user_key(user_id))
+        if data is None:
+            return None
+        return [InboxItem.model_validate(item) for item in json.loads(data)]
+
+    async def set_inbox_for_user(self, user_id: str, items: Iterable[InboxItem]) -> None:
+        values = [item.model_dump(mode="json") for item in items]
+        await self._redis.set(
+            self._inbox_for_user_key(user_id), json.dumps(values), ex=self._ttl
+        )
+
+    async def invalidate_inbox_for_user(self, user_id: str) -> None:
+        await self._redis.delete(self._inbox_for_user_key(user_id))
+
+   
+   
+    async def get_inbox_for_workspace(self, workspace_id: str) -> list[InboxItem] | None:
+        data = await self._redis.get(self._inbox_for_workspace_key(workspace_id))
+        if data is None:
+            return None
+        return [InboxItem.model_validate(item) for item in json.loads(data)]
+
+    async def set_inbox_for_workspace(
+        self, workspace_id: str, items: Iterable[InboxItem]
+    ) -> None:
+        values = [item.model_dump(mode="json") for item in items]
+        await self._redis.set(
+            self._inbox_for_workspace_key(workspace_id), json.dumps(values), ex=self._ttl
+        )
+
+    async def invalidate_inbox_for_workspace(self, workspace_id: str) -> None:
+        await self._redis.delete(self._inbox_for_workspace_key(workspace_id))
 
 
 _cache: Cache | None = None
