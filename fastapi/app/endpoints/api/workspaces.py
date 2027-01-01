@@ -7,7 +7,7 @@ from pydantic import BaseModel
 
 from app.core.entity import Workspace, WorkspaceMemberRole, WorkspaceType
 from app.endpoints.deps import Auth, Session
-from app.services.access_control import require_access
+from app.core.access_control import require_access
 from app.services.user_service import user_service
 from app.services.workspace_service import WorkspaceMemberResponse, workspace_service
 from utils.images import compress_image

@@ -9,7 +9,7 @@ from app.core.crypto import cipher
 from app.providers.openai_compatible import OpenAICompatibleAdapter, ProviderError, sse_error_frame
 from app.providers.providers import get_provider
 from app.providers.usage import _EMPTY_USAGE, has_usage, normalize_usage
-from app.services.errors import InvalidProvider
+from app.core.errors import InvalidProvider
 from app.services.pricing_service import cost_of, pricing_service
 from app.services.routing_service import InferenceTarget
 from app.services.usage_service import usage_service

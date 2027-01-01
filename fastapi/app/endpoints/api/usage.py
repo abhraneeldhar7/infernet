@@ -5,7 +5,7 @@ from fastapi import APIRouter, Query, Response
 
 from app.core.entity import UsageStatus
 from app.endpoints.deps import Auth, Session
-from app.services.access_control import require_access
+from app.core.access_control import require_access
 from app.services.usage_service import UsageLogPageResponse, usage_service
 
 router = APIRouter(prefix="/usage", tags=["usage"])

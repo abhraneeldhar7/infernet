@@ -12,7 +12,7 @@ from app.core.config import get_settings
 from app.core.database import dispose_engine, engine
 from app.core.redis import close_redis
 from app.providers.openai_compatible import close_http
-from app.services.errors import AppError
+from app.core.errors import AppError
 from sqlmodel import SQLModel
 
 logging.basicConfig(level=logging.INFO)
