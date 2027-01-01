@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import type { ClerkMembership, InboxItem, Model, User, Workspace, WorkspaceMemberRole } from "@/lib/entity";
 import type { CardSummary } from "@/lib/services/card";
 import type { UserProviderDetails } from "@/lib/services/provider";
-import { getClientBootstrap } from "@/lib/services/bootstrap-client";
+import { bootstrapService } from "@/lib/services/bootstrap";
 import { workspaceService } from "@/lib/services/workspace";
 import { providerService } from "@/lib/services/provider";
 import { cardService } from "@/lib/services/card";
@@ -117,7 +117,7 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
     cacheRef.current[key] as CachedArray<T>;
 
   const setArray = <T,>(key: EntityKey, value: CachedArray<T>) => {
-    (cacheRef.current as Record<string, CachedArray<unknown>>)[key] = value;
+    (cacheRef.current as unknown as Record<string, CachedArray<unknown>>)[key] = value;
   };
 
   const isLoading = (key: EntityKey): boolean => {
@@ -423,7 +423,8 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!isLoaded || !isSignedIn) return;
     let active = true;
-    void getClientBootstrap()
+    void bootstrapService
+      .get()
       .then((bootstrap) => {
         if (!active) return;
         setActiveWorkspaceState(bootstrap.active_workspace);
