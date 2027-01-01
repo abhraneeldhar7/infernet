@@ -108,6 +108,7 @@ export default function ProviderPage() {
     setStatusPending(true);
     try {
       const updated = await providerService.update(providerDetails.provider_id, {
+        ...providerDetails,
         status: next,
       });
       upsertProvider(updated);

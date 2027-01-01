@@ -48,9 +48,9 @@ export const ENDPOINTS = {
     remove: (workspaceId: string) => build("/api/workspaces/:workspaceId", { workspaceId }),
   },
   model: {
-    list: (params: Params) => build("/api/providers/models", params),
-    get: (providerKey: string | undefined, modelId: string) =>
-      build("/api/providers/models", { provider_key: providerKey, model_id: modelId }),
+    list: (providerKey: string) =>
+      build("/api/providers/models", { provider_key: providerKey }),
+    get: (modelId: string) => build("/api/models/:modelId", { modelId }),
   },
   provider: {
     list: (workspaceId: string) => build("/api/providers", { workspace_id: workspaceId }),

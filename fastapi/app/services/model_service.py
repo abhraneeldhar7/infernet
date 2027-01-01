@@ -1,6 +1,6 @@
 import uuid
 
-from sqlalchemy import func, select
+from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 from utils.helpers import chunks, utcnow
@@ -8,21 +8,36 @@ from utils.helpers import chunks, utcnow
 from app.core import entity
 from app.core.cache import get_cache
 from app.core.schema import ModelTable
+from app.core.static_data import static_data
 from app.repositories.base import model_repository
 
 
 class ModelService:
     async def list_all(self, db: AsyncSession) -> list[entity.Model]:
+        cached = static_data.get_models_all()
+        if cached is not None:
+            return cached
         statement = select(ModelTable).order_by(ModelTable.provider_key, ModelTable.model_key)
-        return list((await db.execute(statement)).scalars().all())
+        models = list((await db.execute(statement)).scalars().all())
+        static_data.set_models_all(models)
+        groups: dict[str, list[entity.Model]] = {}
+        for model in models:
+            groups.setdefault(model.provider_key, []).append(model)
+        static_data.set_models_by_provider(groups)
+        return models
 
     async def list_for_provider(self, db: AsyncSession, provider_key: str) -> list[entity.Model]:
+        cached = static_data.get_models_for_provider(provider_key)
+        if cached is not None:
+            return cached
         statement = (
             select(ModelTable)
             .where(ModelTable.provider_key == provider_key)
             .order_by(ModelTable.model_key)
         )
-        return list((await db.execute(statement)).scalars().all())
+        models = list((await db.execute(statement)).scalars().all())
+        static_data.set_models_for_provider(provider_key, models)
+        return models
 
     async def get(self, db: AsyncSession, model_id: uuid.UUID) -> entity.Model | None:
         cached = await get_cache().get_model(str(model_id))
@@ -32,31 +47,6 @@ class ModelService:
         if model is not None:
             await get_cache().set_model(model)
         return model
-
-    async def catalogue_counts(
-        self, db: AsyncSession, provider_keys: list[str]
-    ) -> tuple[dict[str, int], dict[str, int]]:
-        total_stmt = (
-            select(ModelTable.provider_key, func.count(ModelTable.model_id))
-            .where(
-                ModelTable.provider_key.in_(provider_keys),
-                ModelTable.is_deprecated.is_(False),
-            )
-            .group_by(ModelTable.provider_key)
-        )
-        free_stmt = (
-            select(ModelTable.provider_key, func.count(ModelTable.model_id))
-            .where(
-                ModelTable.provider_key.in_(provider_keys),
-                ModelTable.is_deprecated.is_(False),
-                ModelTable.input_per_1m == 0,
-                ModelTable.output_per_1m == 0,
-            )
-            .group_by(ModelTable.provider_key)
-        )
-        total_rows = {row.provider_key: row[1] for row in (await db.execute(total_stmt)).all()}
-        free_rows = {row.provider_key: row[1] for row in (await db.execute(free_stmt)).all()}
-        return total_rows, free_rows
 
     async def upsert_models(self, db: AsyncSession, provider_key: str, records: list[dict]) -> int:
         """one write per provider, repeated runs overwrite instead of skipping"""

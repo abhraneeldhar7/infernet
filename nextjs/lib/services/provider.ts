@@ -1,6 +1,6 @@
 import { apiRequest } from "@/lib/api/client";
 import { ENDPOINTS } from "@/lib/endpoints";
-import type { Model, ProviderStatus, UserProvider } from "@/lib/entity";
+import type { Model, UserProvider } from "@/lib/entity";
 
 export type UserProviderDetails = UserProvider & {
   encrypted_key: null;
@@ -30,11 +30,6 @@ export type ConnectProviderInput = {
   provider_key: string;
   api_key: string;
   name: string;
-};
-
-export type UpdateProviderInput = {
-  name?: string;
-  status?: ProviderStatus;
 };
 
 let catalogueCache: ProviderInfo[] | null = null;
@@ -82,7 +77,7 @@ export const providerService = {
 
   update: async (
     providerId: string,
-    input: UpdateProviderInput,
+    input: UserProvider,
   ): Promise<UserProviderDetails> => {
     const res = await apiRequest<UserProviderDetails>(
       ENDPOINTS.provider.update(providerId),
@@ -109,20 +104,14 @@ export const providerService = {
     return res.data;
   },
 
-  models: async (providerId: string): Promise<Model[]> => {
-    const res = await apiRequest<Model[]>(ENDPOINTS.model.list({ provider_id: providerId }));
-    if (!res.ok) throw new Error(res.error);
-    return res.data;
-  },
-
-  model: async (providerKey: string, modelId: string): Promise<Model> => {
-    const res = await apiRequest<Model>(ENDPOINTS.model.get(providerKey, modelId));
+  models: async (providerKey: string): Promise<Model[]> => {
+    const res = await apiRequest<Model[]>(ENDPOINTS.model.list(providerKey));
     if (!res.ok) throw new Error(res.error);
     return res.data;
   },
 
   getModel: async (modelId: string): Promise<Model> => {
-    const res = await apiRequest<Model>(ENDPOINTS.model.get(undefined, modelId));
+    const res = await apiRequest<Model>(ENDPOINTS.model.get(modelId));
     if (!res.ok) throw new Error(res.error);
     return res.data;
   },
