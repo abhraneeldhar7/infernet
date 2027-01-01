@@ -1,4 +1,3 @@
-from dataclasses import dataclass
 from typing import Annotated
 
 from fastapi import Depends, Header, HTTPException, Request, status
@@ -9,11 +8,6 @@ from app.core.crypto import card_keys
 from app.core.database import get_db
 from app.core.security import VerifiedRequest, get_verified_request
 from app.services.card_service import card_service
-
-
-@dataclass
-class GatewayCaller:
-    card: entity.Card
 
 
 async def require_auth(request: Request) -> VerifiedRequest:
@@ -32,10 +26,10 @@ Auth = Annotated[VerifiedRequest, Depends(require_auth)]
 Session = Annotated[AsyncSession, Depends(get_db)]
 
 
-async def get_gateway_caller(
+async def get_gateway_card(
     api_key: Annotated[str | None, Header(alias="api-key")] = None,
     db: AsyncSession = Depends(get_db),
-) -> GatewayCaller:
+) -> entity.Card:
     """app facing auth. the header is api-key, never a user session token."""
     if not api_key:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="missing api-key header")
@@ -46,4 +40,4 @@ async def get_gateway_caller(
     if not card.allowed_provider_ids:
         raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail="card has no allowed providers")
 
-    return GatewayCaller(card=card)
+    return card

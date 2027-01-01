@@ -3,7 +3,8 @@ from fastapi.responses import JSONResponse, StreamingResponse
 from pydantic import BaseModel, ConfigDict
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.endpoints.deps import GatewayCaller, get_gateway_caller
+from app.core.entity import Card
+from app.endpoints.deps import get_gateway_card
 from app.core.database import get_db
 from app.providers.openai_compatible import ProviderError
 from app.services import gateway_service
@@ -51,7 +52,7 @@ async def list_models(response: Response, db: AsyncSession = Depends(get_db)) ->
 # openai-compatible chat completions with usage tracking and streaming
 async def chat_completions(
     body: ChatBody,
-    caller: GatewayCaller = Depends(get_gateway_caller),
+    card: Card = Depends(get_gateway_card),
     db: AsyncSession = Depends(get_db),
 ):
     payload = body.model_dump()
@@ -59,14 +60,14 @@ async def chat_completions(
         return _error(400, "messages is required", "messages_required")
 
     try:
-        targets = await resolve_targets(db, caller.card, payload)
+        targets = await resolve_targets(db, card, payload)
     except RouteError as exc:
         error_type = "provider_error" if exc.status >= 500 else "invalid_request_error"
         return _error(exc.status, exc.message, exc.code, error_type)
 
     if payload.get("stream"):
         return StreamingResponse(
-            gateway_service.stream_targets(db, caller.card, targets, payload),
+            gateway_service.stream_targets(db, card, targets, payload),
             media_type="text/event-stream",
             headers={"X-Accel-Buffering": "no"},
         )
@@ -75,7 +76,7 @@ async def chat_completions(
     for target in targets:
         try:
             result = await gateway_service.complete(
-                db, caller.card, target.provider, payload, target.model
+                db, card, target.provider, payload, target.model
             )
         except ProviderError as exc:
             last_error = exc
