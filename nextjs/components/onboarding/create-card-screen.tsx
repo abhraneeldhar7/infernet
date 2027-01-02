@@ -37,7 +37,7 @@ export default function CreateCardScreen({
     name: NEW_CARD_DEFAULTS.name,
     mode: "auto",
     allowed_provider_ids: initialProvider ? [initialProvider.provider_id] : [],
-    fixed_model_id: null,
+    fixed_model_ids: [],
     token_limit: null,
     token_limit_window: NEW_CARD_DEFAULTS.token_limit_window,
   });

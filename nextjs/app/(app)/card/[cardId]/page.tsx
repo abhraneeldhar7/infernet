@@ -92,9 +92,11 @@ export default function CardPage() {
             limit: 1000,
           })
           .catch(() => ({ items: [] as UsageLogDetails[], total: 0 })),
-        cardData.fixed_model_id
-          ? getModelById(cardData.fixed_model_id).catch(() => null)
-          : Promise.resolve(null),
+        Promise.all(
+          cardData.fixed_model_ids.map((modelId) =>
+            getModelById(modelId).catch(() => null),
+          ),
+        ),
       ]);
       if (!active) return;
       const resolvedLogs = await resolveUsageLogs(logsRes.items, {
@@ -148,9 +150,16 @@ export default function CardPage() {
   const errorsToday = initialLogs.filter((log) => log.status === "error").length;
 
   const owner = getUserById(cardDetails.owner_id);
-  const modelName = cardDetails.fixed_model_id
-    ? models.items.find((model) => model.model_id === cardDetails.fixed_model_id)?.display_name ?? null
-    : null;
+  const modelName =
+    cardDetails.fixed_model_ids.length > 0
+      ? cardDetails.fixed_model_ids
+          .map(
+            (modelId) =>
+              models.items.find((model) => model.model_id === modelId)?.display_name ??
+              modelId,
+          )
+          .join(", ")
+      : null;
   const role =
     members.items.find((member) => member.user.user_id === currentUser?.user.user_id)
       ?.role ?? null;
@@ -158,7 +167,10 @@ export default function CardPage() {
   const hasChanges =
     cardDetails.status !== initialCardDetails.status ||
     cardDetails.mode !== initialCardDetails.mode ||
-    cardDetails.fixed_model_id !== initialCardDetails.fixed_model_id ||
+    cardDetails.fixed_model_ids.length !== initialCardDetails.fixed_model_ids.length ||
+    cardDetails.fixed_model_ids.some(
+      (id, index) => id !== initialCardDetails.fixed_model_ids[index],
+    ) ||
     cardDetails.token_limit !== initialCardDetails.token_limit ||
     cardDetails.token_limit_window !== initialCardDetails.token_limit_window ||
     cardDetails.allowed_provider_ids.length !==
@@ -288,6 +300,7 @@ export default function CardPage() {
         disabled={!canEditCard}
         connectedUserProviders={connectedUserProviders}
         catalogue={catalogue}
+        modelsByProvider={modelsByProvider}
         logs={initialLogs}
       />
 

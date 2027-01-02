@@ -39,7 +39,7 @@ async def create_card(
     card, api_key = await card_service.create(
         db,
         workspace_id,
-        owner_id=payload.owner_id,
+        owner_id=auth.user_id,
         name=payload.name,
         mode=payload.mode,
         allowed_provider_ids=payload.allowed_provider_ids,

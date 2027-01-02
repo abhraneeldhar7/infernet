@@ -6,7 +6,7 @@ import type { CardSummary } from "@/lib/services/card";
 
 type AccessCardData = Pick<
   CardSummary,
-  "name" | "mode" | "fixed_model_id" | "token_limit"
+  "name" | "mode" | "fixed_model_ids" | "token_limit"
 > & {
   model_name?: string | null;
   used_tokens?: number | null;
@@ -23,7 +23,7 @@ export default function AccessCard({
 }: AccessCardProps) {
   const providerModel =
     card.mode === "fixed"
-      ? card.model_name || card.fixed_model_id || "Fixed model"
+      ? card.model_name || (card.fixed_model_ids.length > 0 ? card.fixed_model_ids.join(", ") : "Fixed model")
       : card.mode === "free"
         ? "Free models"
         : "Auto";
