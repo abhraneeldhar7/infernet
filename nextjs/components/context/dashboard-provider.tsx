@@ -307,8 +307,6 @@ export function DashboardProvider({ children }: { children: ReactNode }) {
       async () => {
         const result = await inboxService.list({
           workspaceId: targetWorkspaceId,
-          limit: 20,
-          offset: 0,
         });
         return [...result.user, ...result.workspace];
       },
