@@ -1,7 +1,7 @@
 "use client";
 
 import { Suspense, useEffect, useState } from "react";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import { useAuth } from "@clerk/nextjs";
 
 import { UserDetailsScreen } from "@/components/onboarding/user-details-screen";
@@ -45,7 +45,6 @@ export default function WelcomePage() {
 }
 
 function WelcomePageContent() {
-  const router = useRouter();
   const { getToken } = useAuth();
   const searchParams = useSearchParams();
   const redirectUrl = normalizeRedirect(searchParams.get("redirect_url") ?? "");
@@ -59,6 +58,7 @@ function WelcomePageContent() {
   useEffect(() => {
     let mounted = true;
     fetchWithRetry(async () => {
+      await getToken({ skipCache: true });
       const bootstrap = await bootstrapService.get();
       return {
         user: bootstrap.user,
@@ -77,6 +77,7 @@ function WelcomePageContent() {
     return () => {
       mounted = false;
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   if (!user||!activeWorkspace) {
@@ -86,7 +87,7 @@ function WelcomePageContent() {
   const handleFinishOnboarding = async () => {
     await userService.completeOnboarding();
     await getToken({ skipCache: true });
-    router.push(redirectUrl);
+    window.location.assign(redirectUrl);
   };
 
   return (
