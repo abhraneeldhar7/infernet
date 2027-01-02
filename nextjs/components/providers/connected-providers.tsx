@@ -107,6 +107,7 @@ export default function ConnectedProviders({
     setInternalPendingIds((prev) => [...prev, provider.provider_id]);
     try {
       const updated = await providerService.update(provider.provider_id, {
+        ...provider,
         status: checked ? "enabled" : "disabled",
       });
       upsertProvider(updated);

@@ -113,6 +113,7 @@ export default function ProviderSettingsPage() {
     setSaveLoading(true);
     try {
       const updated = await providerService.update(provider.provider_id, {
+        ...provider,
         name: trimmed,
       });
       setName(updated.name);
