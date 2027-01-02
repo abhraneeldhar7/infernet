@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, Response
+from fastapi import APIRouter, Depends, Request, Response
 from fastapi.responses import JSONResponse, StreamingResponse
 from pydantic import BaseModel, ConfigDict
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -10,6 +10,9 @@ from app.providers.openai_compatible import ProviderError
 from app.services import gateway_service
 from app.services.model_service import model_service
 from app.services.routing_service import RouteError, resolve_targets
+from app.services.usage_service import usage_service
+from utils.helpers import limiter
+from utils.limits import GATEWAY_RATE_LIMIT
 
 router = APIRouter(prefix="/v1", tags=["gateway"])
 
@@ -49,8 +52,10 @@ async def list_models(response: Response, db: AsyncSession = Depends(get_db)) ->
 
 
 @router.post("/chat/completions")
+@limiter.limit(GATEWAY_RATE_LIMIT)
 # openai-compatible chat completions with usage tracking and streaming
 async def chat_completions(
+    request: Request,
     body: ChatBody,
     card: Card = Depends(get_gateway_card),
     db: AsyncSession = Depends(get_db),
@@ -64,6 +69,20 @@ async def chat_completions(
     except RouteError as exc:
         error_type = "provider_error" if exc.status >= 500 else "invalid_request_error"
         return _error(exc.status, exc.message, exc.code, error_type)
+
+    if card.token_limit is not None and card.token_limit_window is not None:
+        usage = await usage_service.card_usage(db, card)
+        if usage.used >= card.token_limit:
+            target = targets[0]
+            await gateway_service.record_limit_blocked(
+                card, target.provider, target.model
+            )
+            return _error(
+                429,
+                f"token limit exceeded for this",
+                "token_limit_exceeded",
+                "rate_limit_error",
+            )
 
     if payload.get("stream"):
         return StreamingResponse(

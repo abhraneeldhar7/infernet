@@ -145,6 +145,29 @@ async def stream(
                       latency_ms=_elapsed(started), created_at=started_at)
 
 
+async def record_limit_blocked(
+    card: entity.Card,
+    provider: entity.UserProvider,
+    model: entity.Model,
+) -> None:
+    try:
+        await usage_service.record(
+            workspace_id=card.workspace_id,
+            card_id=card.card_id,
+            provider_id=provider.provider_id,
+            model_id=model.model_id,
+            tokens={},
+            cost_usd=Decimal("0"),
+            window=card.token_limit_window,
+            cost_source=entity.CostSource.UNPRICED,
+            status=entity.UsageStatus.LIMIT_BLOCKED,
+            http_status=429,
+            error_code="token_limit_exceeded",
+        )
+    except Exception:  # noqa: BLE001
+        logger.exception("limit blocked usage row failed")
+
+
 async def _record(
     db,
     card: entity.Card,
@@ -166,19 +189,17 @@ async def _record(
             price = await pricing_service.resolve_price(db, model.model_id)
             cost, source = _cost(price, tokens)
         await usage_service.record(
-            db,
             workspace_id=card.workspace_id,
             card_id=card.card_id,
             provider_id=provider.provider_id,
             model_id=model.model_id,
             tokens=tokens,
             cost_usd=cost,
+            window=card.token_limit_window,
             cost_source=source,
             **kwargs,
         )
-        await db.commit()
     except Exception:  # noqa: BLE001, the answer already went out
-        await db.rollback()
         logger.exception("usage row failed")
 
 

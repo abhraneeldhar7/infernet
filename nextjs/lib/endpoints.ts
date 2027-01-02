@@ -72,6 +72,7 @@ export const ENDPOINTS = {
   },
   usage: {
     logs: (filters: Params) => build("/api/usage/logs", filters),
+    cardUsage: (cardId: string) => build("/api/usage/card/:cardId", { cardId }),
   },
   inbox: {
     list: (params: Params) => build("/api/inbox", params),

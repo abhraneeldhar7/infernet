@@ -20,6 +20,14 @@ export type UsageLogPage = {
   offset: number;
 };
 
+export type CardUsage = {
+  card_id: string;
+  window: string | null;
+  since: string | null;
+  used: number;
+  limit: number | null;
+};
+
 export type UsageFilters = {
   workspaceId: string;
   cardIds?: string[];
@@ -49,6 +57,11 @@ function params(filters: UsageFilters): Record<string, string | number | string[
 export const usageService = {
   logs: async (filters: UsageFilters): Promise<UsageLogPage> => {
     const res = await apiRequest<UsageLogPage>(ENDPOINTS.usage.logs(params(filters)));
+    if (!res.ok) throw new Error(res.error);
+    return res.data;
+  },
+  cardUsage: async (cardId: string): Promise<CardUsage> => {
+    const res = await apiRequest<CardUsage>(ENDPOINTS.usage.cardUsage(cardId));
     if (!res.ok) throw new Error(res.error);
     return res.data;
   },

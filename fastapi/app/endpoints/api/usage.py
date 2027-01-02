@@ -6,7 +6,12 @@ from fastapi import APIRouter, Query, Response
 from app.core.entity import UsageStatus
 from app.endpoints.deps import Auth, Session
 from app.core.access_control import require_access
-from app.services.usage_service import UsageLogPageResponse, usage_service
+from app.services.card_service import card_service
+from app.services.usage_service import (
+    CardUsageResponse,
+    UsageLogPageResponse,
+    usage_service,
+)
 
 router = APIRouter(prefix="/usage", tags=["usage"])
 
@@ -33,7 +38,7 @@ def _parse_to(value: str | None) -> datetime | None:
     if "T" in value:
         return _parse_datetime(value)
     d = date.fromisoformat(value)
-    return datetime.combine(d + timedelta(days=1), time.min, tzinfo=timezone.utc) - timedelta(microseconds=1)
+    return datetime.combine(d + timedelta(days=1), time.min, tzinfo=timezone.utc)
 
 
 @router.get("/logs")
@@ -68,5 +73,17 @@ async def usage_logs(
         offset,
     )
     response.headers["Vary"] = "Authorization"
-    response.headers["Cache-Control"] = "private, max-age=120"
+    response.headers["Cache-Control"] = "private, max-age=60"
     return page
+
+
+@router.get("/card/{card_id}")
+# total tokens used by a card in its current limit window
+async def card_usage(
+    card_id: uuid.UUID,
+    auth: Auth,
+    db: Session,
+) -> CardUsageResponse:
+    card = await card_service.get_by_id(db, card_id)
+    require_access(auth, str(card.workspace_id), "view-usage")
+    return await usage_service.card_usage(db, card)

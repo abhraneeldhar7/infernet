@@ -33,6 +33,9 @@ class Cache:
 
     def _card_hash_key(self, key_hash: str) -> str:
         return f"card:key:{key_hash}"
+
+    def card_usage_key(self, card_id: str) -> str:
+        return f"card:usage:{card_id}"
     
 
     def _cards_for_workspace_key(self, workspace_id: str) -> str:
@@ -143,6 +146,17 @@ class Cache:
 
     async def invalidate_card(self, card_id: str, key_hash: str) -> None:
         await self._redis.delete(self._card_id_key(card_id), self._card_hash_key(key_hash))
+        await self.invalidate_card_usage(card_id)
+
+    async def get_card_usage(self, card_id: str) -> int | None:
+        data = await self._redis.get(self.card_usage_key(card_id))
+        return int(data) if data is not None else None
+
+    async def set_card_usage(self, card_id: str, value: int) -> None:
+        await self._redis.set(self.card_usage_key(card_id), str(value), ex=self._ttl)
+
+    async def invalidate_card_usage(self, card_id: str) -> None:
+        await self._redis.delete(self.card_usage_key(card_id))
 
     
     
