@@ -17,6 +17,9 @@ class RedisClient:
     def _key(self, key: str) -> str:
         return f"{self._prefix}{key}"
 
+    async def ping(self) -> bool:
+        return bool(await self._client.ping())
+
     async def get(self, key: str) -> str | None:
         return await self._client.get(self._key(key))
 

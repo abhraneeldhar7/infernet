@@ -13,3 +13,15 @@ CARD_MODEL_ID_MAX = 200
 
 AUTH_PASSWORD_MIN = 6
 AUTH_CODE_LENGTH = 6
+
+# request body and upload limits
+MAX_JSON_BYTES = 1 * 1024 * 1024
+MAX_MULTIPART_BYTES = 6 * 1024 * 1024
+AVATAR_MAX_BYTES = 5 * 1024 * 1024
+LOGO_MAX_BYTES = 5 * 1024 * 1024
+
+# slowapi limits, per process and per client IP
+GATEWAY_RATE_LIMIT = "300/minute"
+AUTH_RATE_LIMIT = "120/minute"
+PROVIDER_RATE_LIMIT = "10/minute"
+UPLOAD_RATE_LIMIT = "20/minute"

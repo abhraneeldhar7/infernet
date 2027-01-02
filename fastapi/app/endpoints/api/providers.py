@@ -1,6 +1,6 @@
 import uuid
 
-from fastapi import APIRouter, Response, status
+from fastapi import APIRouter, Request, Response, status
 from pydantic import BaseModel
 
 from app.core.entity import Model, UserProvider
@@ -16,6 +16,8 @@ from app.services.provider_service import (
     hide_provider_key,
     provider_service,
 )
+from utils.helpers import limiter
+from utils.limits import PROVIDER_RATE_LIMIT
 
 
 class ProviderConnectRequest(BaseModel):
@@ -72,7 +74,9 @@ async def list_providers(
 
 
 @router.post("/connect", status_code=status.HTTP_201_CREATED)
+@limiter.limit(PROVIDER_RATE_LIMIT)
 async def connect_provider(
+    request: Request,
     payload: ProviderConnectRequest,
     auth: Auth,
     db: Session,
@@ -143,8 +147,10 @@ async def update_provider(
 
 
 @router.patch("/{provider_id}/api-key")
+@limiter.limit(PROVIDER_RATE_LIMIT)
 # change the stored api key after checking it with the provider
 async def change_provider_api_key(
+    request: Request,
     provider_id: uuid.UUID,
     payload: ProviderKeyRequest,
     auth: Auth,

@@ -1,6 +1,6 @@
 import io
 
-from fastapi import APIRouter, File, Form, HTTPException, Query, UploadFile, status
+from fastapi import APIRouter, File, Form, HTTPException, Query, Request, UploadFile, status
 from PIL import Image
 from pydantic import BaseModel
 
@@ -10,8 +10,9 @@ from app.core.entity import ClerkMembership, User, Workspace
 from app.core.access_control import require_access
 from app.services.user_service import user_service
 from app.services.workspace_service import workspace_service
+from utils.helpers import limiter, read_upload_limited
 from utils.images import compress_image
-from utils.limits import USER_NAME_MAX, USER_NAME_MIN
+from utils.limits import AVATAR_MAX_BYTES, AUTH_RATE_LIMIT, UPLOAD_RATE_LIMIT, USER_NAME_MAX, USER_NAME_MIN
 
 router = APIRouter(prefix="/users", tags=["users"])
 
@@ -38,8 +39,9 @@ async def current_user(auth: Auth, db: Session) -> User:
 
 
 @router.get("/me")
+@limiter.limit(AUTH_RATE_LIMIT)
 # get the current authenticated user with the workspace membership claims
-async def read_me(auth: Auth, db: Session) -> UserMeResponse:
+async def read_me(request: Request, auth: Auth, db: Session) -> UserMeResponse:
     user = await current_user(auth, db)
     return UserMeResponse(user=user, membership=auth.membership)
 
@@ -51,8 +53,10 @@ async def search_users(auth: Auth, db: Session, q: str = Query(min_length=2)) ->
 
 
 @router.patch("/me")
+@limiter.limit(UPLOAD_RATE_LIMIT)
 # update the current user's name and avatar (email changes must go through Clerk)
 async def update_me(
+    request: Request,
     auth: Auth,
     db: Session,
     name: str | None = Form(default=None, min_length=USER_NAME_MIN, max_length=USER_NAME_MAX),
@@ -61,11 +65,9 @@ async def update_me(
     user = await current_user(auth, db)
     changes: dict = {}
     if image is not None:
-        raw = await image.read()
+        raw = await read_upload_limited(image, AVATAR_MAX_BYTES)
         if not raw or not (image.content_type or "").startswith("image/"):
             raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="avatar must be an image")
-        if len(raw) > 5 * 1024 * 1024:
-            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="avatar must be under 5MB")
         try:
             content = compress_image(raw, 200, 200, crop=True, output_format="JPEG")
             with Image.open(io.BytesIO(content)) as opened:
@@ -81,19 +83,23 @@ async def update_me(
 
 
 @router.post("/onboarding", status_code=status.HTTP_204_NO_CONTENT)
+@limiter.limit(AUTH_RATE_LIMIT)
 # mark onboarding complete in clerk metadata so the session claim flips
-async def complete_onboarding(auth: Auth) -> None:
+async def complete_onboarding(request: Request, auth: Auth) -> None:
     if auth.isOnboardingComplete:
         return
     try:
         await update_session_claim(auth.user_id, is_onboarding_complete=True)
     except ClerkError as exc:
-        raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail=str(exc))
+        raise HTTPException(
+            status_code=status.HTTP_502_BAD_GATEWAY, detail="could not update onboarding state"
+        ) from exc
 
 
 @router.get("/bootstrap")
+@limiter.limit(AUTH_RATE_LIMIT)
 # authenticated app shell: current user, available workspaces and active workspace
-async def read_bootstrap(auth: Auth, db: Session) -> UserBootstrapResponse:
+async def read_bootstrap(request: Request, auth: Auth, db: Session) -> UserBootstrapResponse:
     user = await user_service.get(db, auth.user_id)
     if user is None:
         raise HTTPException(

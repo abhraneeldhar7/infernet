@@ -1,4 +1,5 @@
 import asyncio
+import logging
 import uuid
 
 from utils.helpers import utcnow
@@ -7,6 +8,7 @@ from app.core.database import AsyncSessionLocal
 from app.core.entity import SystemLog, SystemLogEntity
 from app.repositories.base import system_log_repository
 
+logger = logging.getLogger(__name__)
 _tasks: set[asyncio.Task] = set()
 
 
@@ -47,5 +49,23 @@ async def _write(
                 ),
             )
             await db.commit()
-    except Exception:
-        pass
+    except Exception:  # noqa: BLE001
+        logger.exception(
+            "system log write failed",
+            extra={
+                "workspace_id": str(workspace_id),
+                "actor_id": actor_id,
+                "entity_type": str(entity_type),
+                "entity_id": str(entity_id),
+                "action": action,
+            },
+        )
+
+
+async def drain_system_logs(timeout: float = 5.0) -> None:
+    if not _tasks:
+        return
+    try:
+        await asyncio.wait_for(asyncio.gather(*list(_tasks), return_exceptions=True), timeout=timeout)
+    except TimeoutError:
+        logger.warning("system log drain timed out")

@@ -1,7 +1,7 @@
 import io
 import uuid
 
-from fastapi import APIRouter, Body, File, Form, HTTPException, UploadFile, status
+from fastapi import APIRouter, Body, File, Form, HTTPException, Request, UploadFile, status
 from PIL import Image
 from pydantic import BaseModel
 
@@ -10,8 +10,9 @@ from app.endpoints.deps import Auth, Session
 from app.core.access_control import require_access
 from app.services.user_service import user_service
 from app.services.workspace_service import WorkspaceMemberResponse, workspace_service
+from utils.helpers import limiter, read_upload_limited
 from utils.images import compress_image
-from utils.limits import WORKSPACE_NAME_MAX, WORKSPACE_NAME_MIN
+from utils.limits import LOGO_MAX_BYTES, UPLOAD_RATE_LIMIT, WORKSPACE_NAME_MAX, WORKSPACE_NAME_MIN
 
 
 router = APIRouter(prefix="/workspaces", tags=["workspaces"])
@@ -125,9 +126,11 @@ async def delete_workspace(workspace_id: uuid.UUID, auth: Auth, db: Session) -> 
 
 
 @router.patch("/{workspace_id}")
+@limiter.limit(UPLOAD_RATE_LIMIT)
 # update workspace name and logo
 async def update_workspace(
     workspace_id: uuid.UUID,
+    request: Request,
     auth: Auth,
     db: Session,
     name: str | None = Form(default=None, min_length=WORKSPACE_NAME_MIN, max_length=WORKSPACE_NAME_MAX),
@@ -140,11 +143,9 @@ async def update_workspace(
     workspace = await workspace_service.get(db, workspace_id)
     changes: dict = {}
     if image is not None:
-        raw = await image.read()
+        raw = await read_upload_limited(image, LOGO_MAX_BYTES)
         if not raw or not (image.content_type or "").startswith("image/"):
             raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="logo must be an image")
-        if len(raw) > 5 * 1024 * 1024:
-            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="logo must be under 5MB")
         try:
             content = compress_image(raw, 200, 200, crop=True, output_format="JPEG")
             with Image.open(io.BytesIO(content)) as opened:

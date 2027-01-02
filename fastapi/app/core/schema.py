@@ -1,6 +1,6 @@
 import uuid
 
-from sqlalchemy import ARRAY, Column, String, UniqueConstraint, Uuid
+from sqlalchemy import ARRAY, Column, Index, String, UniqueConstraint, Uuid
 from sqlmodel import Field
 
 from app.core import entity
@@ -34,6 +34,7 @@ class WorkspaceTable(entity.Workspace, table=True):
 
 class WorkspaceMemberTable(entity.WorkspaceMember, table=True):
     __tablename__ = "workspace_members"
+    __table_args__ = (Index("ix_workspace_members_user_id", "user_id"),)
 
     workspace_id: uuid.UUID = Field(
         primary_key=True,
@@ -50,6 +51,10 @@ class WorkspaceMemberTable(entity.WorkspaceMember, table=True):
 
 class UserProviderTable(entity.UserProvider, table=True):
     __tablename__ = "user_providers"
+    __table_args__ = (
+        Index("ix_user_providers_workspace_id", "workspace_id"),
+        Index("ix_user_providers_owner_id", "owner_id"),
+    )
 
     provider_id: uuid.UUID = Field(default_factory=uuid.uuid4, primary_key=True)
     workspace_id: uuid.UUID = Field(foreign_key="workspaces.workspace_id", ondelete="CASCADE")
@@ -74,6 +79,10 @@ class ModelTable(entity.Model, table=True):
 
 class CardTable(entity.Card, table=True):
     __tablename__ = "cards"
+    __table_args__ = (
+        Index("ix_cards_workspace_id", "workspace_id"),
+        Index("ix_cards_owner_id", "owner_id"),
+    )
 
     card_id: uuid.UUID = Field(default_factory=uuid.uuid4, primary_key=True)
     workspace_id: uuid.UUID = Field(foreign_key="workspaces.workspace_id", ondelete="CASCADE")
@@ -94,6 +103,10 @@ class CardTable(entity.Card, table=True):
 
 class UsageLogTable(entity.UsageLog, table=True):
     __tablename__ = "usage_logs"
+    __table_args__ = (
+        Index("ix_usage_logs_workspace_created_at", "workspace_id", "created_at"),
+        Index("ix_usage_logs_card_created_at", "card_id", "created_at"),
+    )
 
     usage_id: uuid.UUID = Field(default_factory=uuid.uuid4, primary_key=True)
     workspace_id: uuid.UUID = Field(foreign_key="workspaces.workspace_id", ondelete="CASCADE")
@@ -105,6 +118,10 @@ class UsageLogTable(entity.UsageLog, table=True):
 
 class InboxItemTable(entity.InboxItem, table=True):
     __tablename__ = "inbox_items"
+    __table_args__ = (
+        Index("ix_inbox_items_user_id", "user_id"),
+        Index("ix_inbox_items_workspace_id", "workspace_id"),
+    )
 
     inbox_id: uuid.UUID = Field(default_factory=uuid.uuid4, primary_key=True)
     scope: InboxScope = Field(sa_type=String(16))
@@ -119,11 +136,9 @@ class InboxItemTable(entity.InboxItem, table=True):
 
 class SystemLogTable(entity.SystemLog, table=True):
     __tablename__ = "system_logs"
+    __table_args__ = (Index("ix_system_logs_workspace_id", "workspace_id"),)
 
     log_id: uuid.UUID = Field(default_factory=uuid.uuid4, primary_key=True)
     workspace_id: uuid.UUID = Field(foreign_key="workspaces.workspace_id", ondelete="CASCADE")
-    actor_id: str | None = Field(
-        default=None,
-        foreign_key="users.user_id",
-    )
+    actor_id: str | None = Field(default=None)
     entity_type: SystemLogEntity = Field(sa_type=String(40))
